@@ -11,7 +11,7 @@
         position: relative;
         opacity: 0;
         transform: translateY(50px);
-        transition: all 0.6s ease-in-out;
+        transition: transform 0.6s ease-in-out, opacity 0.6s ease-in-out, box-shadow 0.6s ease-in-out, background-color 0.6s ease-in-out;
     }
 
     .page-section.visible {
@@ -57,7 +57,7 @@
         border: none;
         border-radius: 1.5rem;
         box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
-        transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+        transition: transform 0.4s cubic-bezier(0.165, 0.84, 0.44, 1), opacity 0.4s cubic-bezier(0.165, 0.84, 0.44, 1), box-shadow 0.4s cubic-bezier(0.165, 0.84, 0.44, 1), background-color 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
     }
 
     .content-card:hover {
@@ -145,7 +145,7 @@
         display: flex;
         align-items: center;
         cursor: pointer;
-        transition: all 0.3s ease;
+        transition: transform 0.3s ease, opacity 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease;
         padding: 0.5rem 1rem;
         border-radius: 2rem;
         background: rgba(var(--tblr-bg-surface-rgb), 0.9);
@@ -214,7 +214,7 @@
         border: none;
         border-radius: 1.5rem;
         box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
-        transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+        transition: transform 0.4s cubic-bezier(0.165, 0.84, 0.44, 1), opacity 0.4s cubic-bezier(0.165, 0.84, 0.44, 1), box-shadow 0.4s cubic-bezier(0.165, 0.84, 0.44, 1), background-color 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
         overflow: hidden;
     }
 

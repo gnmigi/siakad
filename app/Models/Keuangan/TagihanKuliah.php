@@ -37,6 +37,9 @@ class TagihanKuliah extends Model
     protected $casts = [
         'due_date' => 'date',
         'amount' => 'decimal:2',
+        'original_amount' => 'decimal:2',
+        'potongan_beasiswa' => 'decimal:2',
+        'beasiswa_persen' => 'integer',
         'paid_amount' => 'decimal:2',
         'remaining_amount' => 'decimal:2',
         'paid_at' => 'datetime',
@@ -199,6 +202,12 @@ class TagihanKuliah extends Model
         return $this->belongsTo(Mahasantri::class, 'mahasiswa_id');
     }
 
+    // Relasi dengan Transaksi Pembayaran
+    public function paymentTransactions()
+    {
+        return $this->hasMany(PaymentTransaction::class, 'tagihan_id');
+    }
+
     // Relasi dengan Tahun Akademik
     public function tahunAkademik()
     {
@@ -215,6 +224,35 @@ class TagihanKuliah extends Model
     public function biayaPmb()
     {
         return $this->belongsTo(BiayaPendaftaran::class, 'biaya_pmb');
+    }
+
+    // Relasi dengan Beasiswa
+    public function beasiswa()
+    {
+        return $this->belongsTo(\App\Models\Beasiswa\MahasiswaBeasiswa::class, 'beasiswa_id');
+    }
+
+    public function hasBeasiswa(): bool
+    {
+        return (float) $this->potongan_beasiswa > 0 || !empty($this->beasiswa_id) || (int) $this->beasiswa_persen > 0;
+    }
+
+    /**
+     * Get label beasiswa: jika $isAdmin = true menampilkan rincian internal, jika false hanya 'Beasiswa'
+     */
+    public function getBeasiswaDisplayLabel($isAdmin = false): string
+    {
+        if (!$this->hasBeasiswa()) {
+            return '';
+        }
+
+        if ($isAdmin) {
+            $ket = $this->beasiswa_keterangan ?: ($this->beasiswa ? $this->beasiswa->nama_beasiswa_internal : 'Beasiswa');
+            $persen = $this->beasiswa_persen ? " ({$this->beasiswa_persen}%)" : '';
+            return $ket . $persen;
+        }
+
+        return $this->beasiswa_label_publik ?: 'Beasiswa';
     }
 
     // Scope untuk filter berdasarkan status pembayaran
@@ -335,6 +373,11 @@ class TagihanKuliah extends Model
     }
 
     // Method untuk update status overdue
+    public function setOverdueStatusAttribute($value)
+    {
+        $this->attributes['overdue_status'] = $value ?: self::STATUS_ON_TIME;
+    }
+
     public function updateOverdueStatus()
     {
         if ($this->status !== self::PAYMENT_PENDING) {
@@ -604,6 +647,23 @@ class TagihanKuliah extends Model
         }
         
         return $this->due_date->format('d M Y');
+    }
+
+    /**
+     * Get clean title/name for the bill (prefer individual description like "SPP SEMESTER 1", fallback to billing template or group name)
+     */
+    public function getJudulAttribute()
+    {
+        if (!empty(trim($this->desc ?? ''))) {
+            return trim($this->desc);
+        }
+        if ($this->group && $this->group->billingTemplate && !empty(trim($this->group->billingTemplate->name ?? ''))) {
+            return trim($this->group->billingTemplate->name);
+        }
+        if ($this->group && !empty(trim($this->group->name ?? ''))) {
+            return trim($this->group->name);
+        }
+        return 'Tagihan Kuliah';
     }
 
     // Method untuk mengecek apakah tagihan memiliki due date

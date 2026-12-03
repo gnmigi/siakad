@@ -27,9 +27,43 @@ class AuthController extends Controller
     }
     public function renderSignin()
     {
-        $user = Auth::user() ?: Auth::guard('dosen')->user() ?: Auth::guard('mahasiswa')->user();
-        $data['webs'] = WebSetting::first();
-        $data['spref'] = $user ? $user->prefix : '';
+        if (Auth::guard('mahasiswa')->check()) {
+            $mhs = Auth::guard('mahasiswa')->user();
+            if ($mhs && $mhs->raw_type == 3 && \Illuminate\Support\Facades\Route::has('alumni.dashboard-render')) {
+                return redirect()->route('alumni.dashboard-render');
+            }
+            if ($mhs && $mhs->raw_type == 0 && \Illuminate\Support\Facades\Route::has('camaba.dashboard-render')) {
+                return redirect()->route('camaba.dashboard-render');
+            }
+            return redirect()->route('mahasiswa.dashboard-render');
+        }
+
+        if (Auth::guard('dosen')->check()) {
+            $dosenUser = Auth::guard('dosen')->user();
+            if ($dosenUser && (int)$dosenUser->raw_type === 2) {
+                return redirect()->route('asdos.dashboard-render');
+            }
+            return redirect()->route('dosen.dashboard-render');
+        }
+
+        if (Auth::guard('web')->check()) {
+            $user = Auth::guard('web')->user();
+            if ($user && !empty($user->prefix) && \Illuminate\Support\Facades\Route::has($user->prefix . 'dashboard-render')) {
+                return redirect()->route($user->prefix . 'dashboard-render');
+            }
+            return redirect('/');
+        }
+
+        if (Auth::guard('pendaftar')->check()) {
+            if (\Illuminate\Support\Facades\Route::has('camaba.dashboard-render')) {
+                return redirect()->route('camaba.dashboard-render');
+            }
+            return redirect('/camaba/dashboard');
+        }
+
+        $user = null;
+        $data['webs'] = WebSetting::getSettings();
+        $data['spref'] = '';
         $data['menus'] = "Login";
         $data['pages'] = "Siakad";
         $data['academy'] = $data['webs']->school_apps . ' oleh ' . $data['webs']->school_name;
@@ -40,7 +74,7 @@ class AuthController extends Controller
     public function handleSignin(Request $request)
     {
         // Get web settings to check if CAPTCHA is enabled
-        $webSettings = WebSetting::first();
+        $webSettings = WebSetting::getSettings();
         
         // Base validation rules
         $validationRules = [
@@ -71,6 +105,19 @@ class AuthController extends Controller
         
         // 1. Try Login as User/Staff/Admin first
         if (Auth::attempt(array($fieldType => $login, 'password' => $password))) {
+            $user = Auth::user();
+
+            // Cek apakah sistem sedang dalam mode pemeliharaan (Maintenance Mode)
+            if ($webSettings && $webSettings->maintenance_mode) {
+                $rawType = isset($user->raw_type) ? (int)$user->raw_type : -1;
+                $typeName = $user->type ?? '';
+                if ($rawType !== 0 && $rawType !== 4 && $typeName !== 'Web Administrator' && $typeName !== 'Departement Infrastruktur & IT') {
+                    Auth::logout();
+                    Alert::error('Mode Maintenance Aktif', 'Sistem sedang dalam pemeliharaan berkala. Akses departemen ditutup sementara kecuali Administrator.');
+                    return back()->withInput();
+                }
+            }
+
             // Authentication successful for User table
             \App\Services\LogAktivitasService::logAuthEvent(Auth::user(), 'user', 'login', 'Berhasil login ke sistem');
             Alert::toast('Kamu telah berhasil login sebagai ' . Auth::user()->name, 'success');
@@ -85,13 +132,24 @@ class AuthController extends Controller
 
         // 2. Try Login as Dosen
         if (Auth::guard('dosen')->attempt(array($fieldType => $login, 'password' => $password))) {
+            // Blokir akses login jika maintenance mode aktif
+            if ($webSettings && $webSettings->maintenance_mode) {
+                Auth::guard('dosen')->logout();
+                Alert::error('Mode Maintenance Aktif', 'Sistem sedang dalam pemeliharaan berkala. Akses portal Dosen ditutup sementara.');
+                return back()->withInput();
+            }
+
             // Authentication successful for Dosen table
             \App\Services\LogAktivitasService::logAuthEvent(Auth::guard('dosen')->user(), 'dosen', 'login', 'Berhasil login ke sistem');
-            $rawType = Auth::guard('dosen')->user()->raw_type;
-            if($rawType != 1){
+            $rawType = (int)Auth::guard('dosen')->user()->raw_type;
+            if($rawType === 0){
                 Auth::guard('dosen')->logout();
                 Alert::error('Error', 'Mohon Maaf, akun dosen Anda tidak aktif.');
                 return back();
+            }
+            if($rawType === 2){
+                Alert::toast('Kamu telah berhasil login sebagai Asisten Dosen: ' . Auth::guard('dosen')->user()->name, 'success');
+                return redirect()->route('asdos.dashboard-render');
             }
             Alert::toast('Kamu telah berhasil login sebagai ' . Auth::guard('dosen')->user()->name, 'success');
             return redirect()->route('dosen.dashboard-render');
@@ -107,6 +165,13 @@ class AuthController extends Controller
 
         foreach ($mahasiswaAttempts as $credentials) {
             if (Auth::guard('mahasiswa')->attempt($credentials)) {
+                // Blokir akses login jika maintenance mode aktif
+                if ($webSettings && $webSettings->maintenance_mode) {
+                    Auth::guard('mahasiswa')->logout();
+                    Alert::error('Mode Maintenance Aktif', 'Sistem sedang dalam pemeliharaan berkala. Akses portal Mahasiswa ditutup sementara.');
+                    return back()->withInput();
+                }
+
                 // Authentication successful for Mahasantri table
                 $mahasiswa = Auth::guard('mahasiswa')->user();
                 \App\Services\LogAktivitasService::logAuthEvent($mahasiswa, 'mahasiswa', 'login', 'Berhasil login ke sistem');
@@ -171,6 +236,13 @@ class AuthController extends Controller
 
         foreach ($pendaftarAttempts as $credentials) {
             if (Auth::guard('pendaftar')->attempt($credentials)) {
+                // Blokir akses login jika maintenance mode aktif
+                if ($webSettings && $webSettings->maintenance_mode) {
+                    Auth::guard('pendaftar')->logout();
+                    Alert::error('Mode Maintenance Aktif', 'Sistem sedang dalam pemeliharaan berkala. Portal pendaftaran mahasiswa baru ditutup sementara.');
+                    return back()->withInput();
+                }
+
                 // Authentication successful for Pendaftar table
                 $pendaftar = Auth::guard('pendaftar')->user();
                 \App\Services\LogAktivitasService::logAuthEvent($pendaftar, 'pendaftar', 'login', 'Berhasil login ke sistem');
@@ -214,6 +286,7 @@ class AuthController extends Controller
         }
 
         // If all authentication attempts failed
+        \App\Services\LogAktivitasService::logFailedLogin((string) $login);
         Alert::error('Error', 'Mohon Maaf, Username/Email/Phone atau password salah.');
         return back();
     }
@@ -223,7 +296,7 @@ class AuthController extends Controller
      */
     public function showForgotPasswordForm()
     {
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = '';
         $data['menus'] = "Lupa Password";
         $data['pages'] = "Reset Password";
@@ -238,7 +311,7 @@ class AuthController extends Controller
     public function handleForgotPassword(Request $request)
     {
         // Get web settings to check if CAPTCHA is enabled
-        $webSettings = WebSetting::first();
+        $webSettings = WebSetting::getSettings();
         
         // Base validation rules
         $validationRules = [
@@ -293,7 +366,7 @@ class AuthController extends Controller
             }
 
             if (!$userFound) {
-                Alert::error('Error', 'Email tidak ditemukan dalam sistem. Pastikan Anda menggunakan email yang terdaftar sebagai dosen, mahasiswa, atau calon mahasiswa.');
+                Alert::info('Cek Email Anda', 'Jika email terdaftar dalam sistem, kode verifikasi reset password telah dikirim.');
                 return redirect()->back()->withInput();
             }
 
@@ -353,7 +426,7 @@ class AuthController extends Controller
             return redirect()->route('auth.forgot-password');
         }
 
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = '';
         $data['menus'] = "Verifikasi Reset Password";
         $data['pages'] = "Reset Password";
@@ -477,30 +550,29 @@ class AuthController extends Controller
         if (Auth::check()) {
             \App\Services\LogAktivitasService::logAuthEvent(Auth::user(), 'user', 'logout', 'Berhasil logout dari sistem');
             Auth::logout();
-            Alert::success('Berhasil!', 'Logout telah sukses!');
-            return redirect()->route('auth.render-signin');
         } elseif (Auth::guard('dosen')->check()) {
             \App\Services\LogAktivitasService::logAuthEvent(Auth::guard('dosen')->user(), 'dosen', 'logout', 'Berhasil logout dari sistem');
             Auth::guard('dosen')->logout();
-            Alert::success('Berhasil!', 'Logout telah sukses!');
-            return redirect()->route('auth.render-signin');
-
         } elseif (Auth::guard('mahasiswa')->check()) {
             \App\Services\LogAktivitasService::logAuthEvent(Auth::guard('mahasiswa')->user(), 'mahasiswa', 'logout', 'Berhasil logout dari sistem');
             Auth::guard('mahasiswa')->logout();
-            Alert::success('Berhasil!', 'Logout telah sukses!');
-            return redirect()->route('auth.render-signin');
-
         } elseif (Auth::guard('pendaftar')->check()) {
             \App\Services\LogAktivitasService::logAuthEvent(Auth::guard('pendaftar')->user(), 'pendaftar', 'logout', 'Berhasil logout dari sistem');
             Auth::guard('pendaftar')->logout();
-            Alert::success('Berhasil!', 'Logout calon mahasiswa telah sukses!');
-            return redirect()->route('auth.render-signin');
-
         } else {
-
-            Alert::error('Gagal!', 'Logout gagal, Silahkan coba lagi!');
-            return back();
+            Auth::logout();
         }
+
+        try {
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        } catch (\Throwable $e) {}
+
+        Alert::success('Berhasil!', 'Logout telah sukses!');
+        return redirect()->route('auth.render-signin');
+    }
+
+    public function logout(Request $request) {
+        return $this->handleLogout($request);
     }
 }

@@ -25,29 +25,38 @@ class KrsController extends Controller
         // Check if student is in terminal status
         if ($mahasiswa->isTerminal()) {
             $terminalInfo = $mahasiswa->getTerminalInfo();
-            $message = 'Akses KRS tidak tersedia. Anda sedang dalam status terminal.';
+            $message = 'Akses KRS tidak tersedia karena akun Anda sedang dibekukan.';
             if ($terminalInfo && $terminalInfo['reason']) {
                 $message .= ' Alasan: ' . $terminalInfo['reason'];
             }
             return redirect()->route('mahasiswa.dashboard-render')
                 ->with('error', $message)
                 ->with('alert-type', 'error')
-                ->with('alert-title', 'Akses Ditolak');
+                ->with('alert-title', 'Akun Dibekukan');
         }
         
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['mahasiswa'] = $mahasiswa;
         $data['pages'] = "KRS";
         $data['menus'] = "Kartu Rencana Studi";
-        $data['academy'] = $data['webs']->school_apps . ' oleh ' . $data['webs']->school_name;
-
+        $data['academy'] = ($data['webs'] && $data['webs']->school_apps ? $data['webs']->school_apps : 'SIAKAD') . ' oleh ' . ($data['webs'] && $data['webs']->school_name ? $data['webs']->school_name : config('app.name', 'Maal Amin'));
         // Get semester from request or default to current semester
         $semester = $request->input('semester', $mahasiswa->semester);
+
+        // Check if student has approved cuti for selected semester
+        $activeCuti = \App\Models\Akademik\PengajuanCuti::where('mahasiswa_id', $mahasiswa->id)
+            ->where('semester', $semester)
+            ->where('status', 'disetujui')
+            ->first();
+        $data['activeCuti'] = $activeCuti;
+
+        $data['isKrsLocked'] = $data['webs'] ? $data['webs']->isKrsLocked($semester) : false;
+        $data['krsLockMessage'] = $data['webs'] ? $data['webs']->getKrsLockMessage() : 'Silahkan tunggu sampai pemberitahuan bisa isi KRS.';
 
         // Get KRS for selected semester
         $currentKrs = KrsMahasiswa::where('mahasiswa_id', $mahasiswa->id)
             ->where('semester', $semester)
-            ->with(['details.mataKuliah', 'tahunAkademik'])
+            ->with(['details.mataKuliah.dosen1', 'tahunAkademik', 'approvedBy', 'rejectedBy'])
             ->first();
 
         $data['currentKrs'] = $currentKrs;
@@ -56,7 +65,7 @@ class KrsController extends Controller
         // Get available courses for selected semester
         $availableCourses = RencanaStudi::where('semester', $semester)
             ->with(['mataKuliahs' => function($query) use ($mahasiswa) {
-                $query->where('prodi_id', $mahasiswa->prodi_id);
+                $query->where('prodi_id', $mahasiswa->prodi_id)->with('dosen1');
             }])
             ->first();
 
@@ -85,22 +94,40 @@ class KrsController extends Controller
         // Check if student is in terminal status
         if ($mahasiswa->isTerminal()) {
             $terminalInfo = $mahasiswa->getTerminalInfo();
-            $message = 'Akses KRS tidak tersedia. Anda sedang dalam status terminal.';
+            $message = 'Akses KRS tidak tersedia karena akun Anda sedang dibekukan.';
             if ($terminalInfo && $terminalInfo['reason']) {
                 $message .= ' Alasan: ' . $terminalInfo['reason'];
             }
-            Alert::error('Akses Ditolak', $message);
+            Alert::error('Akun Dibekukan', $message);
+            return redirect()->route('mahasiswa.krs.index');
+        }
+
+        // Get semester from request or default to current semester
+        $semester = $request->input('semester', $mahasiswa->semester);
+
+        // Check if student has approved cuti for selected semester
+        $activeCuti = \App\Models\Akademik\PengajuanCuti::where('mahasiswa_id', $mahasiswa->id)
+            ->where('semester', $semester)
+            ->where('status', 'disetujui')
+            ->first();
+
+        if ($activeCuti) {
+            Alert::warning('Status Cuti Akademik', 'Anda tidak dapat mengisi KRS karena sedang berstatus Cuti Akademik pada Semester ' . $semester . '.');
+            return redirect()->route('mahasiswa.krs.index');
+        }
+
+        // Check if KRS filling is locked by admin for this semester
+        $webs = WebSetting::getSettings();
+        if ($webs && $webs->isKrsLocked($semester)) {
+            Alert::warning('Pemberitahuan', $webs->getKrsLockMessage());
             return redirect()->route('mahasiswa.krs.index');
         }
         
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['mahasiswa'] = $mahasiswa;
         $data['pages'] = "Buat KRS";
         $data['menus'] = "Kartu Rencana Studi";
         $data['academy'] = $data['webs']->school_apps . ' oleh ' . $data['webs']->school_name;
-
-        // Get semester from request or default to current semester
-        $semester = $request->input('semester', $mahasiswa->semester);
         
         // Validate semester (should be between 1 and current semester or max 8)
         if ($semester < 1 || $semester > max($mahasiswa->semester, 8)) {
@@ -143,16 +170,24 @@ class KrsController extends Controller
     {
         $mahasiswaId = Auth::guard('mahasiswa')->id();
         $mahasiswa = Mahasantri::with(['prodi', 'kelas', 'taka'])->find($mahasiswaId);
-        $data['webs'] = WebSetting::first();
-        $data['mahasiswa'] = $mahasiswa;
-        $data['pages'] = "Edit KRS";
-        $data['menus'] = "Kartu Rencana Studi";
-        $data['academy'] = $data['webs']->school_apps . ' oleh ' . $data['webs']->school_name;
+        $webs = WebSetting::getSettings();
 
         $krs = KrsMahasiswa::where('id', $id)
             ->where('mahasiswa_id', $mahasiswaId)
             ->with('details')
             ->firstOrFail();
+
+        // Check if KRS filling is locked by admin for this semester
+        if ($webs && $webs->isKrsLocked($krs->semester)) {
+            Alert::warning('Pemberitahuan', $webs->getKrsLockMessage());
+            return redirect()->route('mahasiswa.krs.index');
+        }
+
+        $data['webs'] = $webs;
+        $data['mahasiswa'] = $mahasiswa;
+        $data['pages'] = "Edit KRS";
+        $data['menus'] = "Kartu Rencana Studi";
+        $data['academy'] = $data['webs']->school_apps . ' oleh ' . $data['webs']->school_name;
 
         // Get available courses for the semester and program
         $availableCourses = MataKuliah::where('semester', $krs->semester)
@@ -176,29 +211,45 @@ class KrsController extends Controller
 
     public function update(Request $request, $id)
     {
-        $request->validate([
-            'mata_kuliah_ids' => 'required|array',
-            'mata_kuliah_ids.*' => 'exists:mata_kuliahs,id'
-        ]);
-
         $mahasiswa = Auth::guard('mahasiswa')->user();
 
         $krs = KrsMahasiswa::where('id', $id)
             ->where('mahasiswa_id', $mahasiswa->id)
             ->firstOrFail();
 
+        // Check if KRS filling is locked by admin for this semester
+        $webs = WebSetting::getSettings();
+        if ($webs && $webs->isKrsLocked($krs->semester)) {
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $webs->getKrsLockMessage()
+                ], 403);
+            }
+            Alert::warning('Pemberitahuan', $webs->getKrsLockMessage());
+            return redirect()->route('mahasiswa.krs.index');
+        }
+
         if ($krs->status !== 'draft') {
             Alert::error('Error', 'KRS tidak dapat diubah karena sudah disubmit atau disetujui.');
             return redirect()->back();
         }
+
+        $request->validate([
+            'mata_kuliah_ids' => 'required|array|min:1',
+            'mata_kuliah_ids.*' => 'integer|exists:mata_kuliahs,id',
+        ]);
 
         // Delete existing details
         $krs->details()->delete();
 
         // Add updated courses
         $totalSks = 0;
-        foreach ($request->mata_kuliah_ids as $mataKuliahId) {
+        foreach (array_unique($request->mata_kuliah_ids) as $mataKuliahId) {
             $mataKuliah = MataKuliah::find($mataKuliahId);
+            if (!$mataKuliah) {
+                continue;
+            }
             $sks = (int)($mataKuliah->bsks ?? $mataKuliah->sks ?? 0);
 
             KrsDetailMahasiswa::create([
@@ -232,6 +283,22 @@ class KrsController extends Controller
 
     public function store(Request $request)
     {
+        $isAjax = $request->expectsJson() || $request->ajax();
+        $targetSemester = $request->input('semester');
+
+        // Check if KRS filling is locked by admin for this semester
+        $webs = WebSetting::getSettings();
+        if ($webs && $webs->isKrsLocked($targetSemester)) {
+            if ($isAjax) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $webs->getKrsLockMessage()
+                ], 403);
+            }
+            Alert::warning('Pemberitahuan', $webs->getKrsLockMessage());
+            return redirect()->route('mahasiswa.krs.index');
+        }
+
         $request->validate([
             'mata_kuliah_ids' => 'required|array',
             'mata_kuliah_ids.*' => 'exists:mata_kuliahs,id',
@@ -240,7 +307,24 @@ class KrsController extends Controller
 
         $mahasiswa = Auth::guard('mahasiswa')->user();
         $semester = $request->input('semester');
-        $isAjax = $request->expectsJson() || $request->ajax();
+
+        // Check if student has approved cuti for selected semester
+        $activeCuti = \App\Models\Akademik\PengajuanCuti::where('mahasiswa_id', $mahasiswa->id)
+            ->where('semester', $semester)
+            ->where('status', 'disetujui')
+            ->first();
+
+        if ($activeCuti) {
+            if ($isAjax) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Pengisian KRS ditolak karena Anda berstatus Cuti Akademik pada Semester ' . $semester . '.'
+                ], 422);
+            }
+
+            Alert::warning('Status Cuti Akademik', 'Pengisian KRS ditolak karena Anda berstatus Cuti Akademik pada Semester ' . $semester . '.');
+            return redirect()->route('mahasiswa.krs.index');
+        }
 
         // Validate semester (should be between 1 and current semester or max 8)
         if ($semester < 1 || $semester > max($mahasiswa->semester, 8)) {
@@ -334,10 +418,10 @@ class KrsController extends Controller
         $mahasiswa = Auth::guard('mahasiswa')->user();
         $krs = KrsMahasiswa::where('id', $id)
             ->where('mahasiswa_id', $mahasiswa->id)
-            ->with(['details.mataKuliah.dosen1', 'tahunAkademik'])
+            ->with(['details.mataKuliah.dosen1', 'details.mataKuliah.dosen2', 'tahunAkademik', 'approvedBy', 'rejectedBy'])
             ->firstOrFail();
 
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['mahasiswa'] = $mahasiswa;
         $data['pages'] = "Detail KRS";
         $data['menus'] = "Kartu Rencana Studi";
@@ -352,7 +436,7 @@ class KrsController extends Controller
         $mahasiswa = Auth::guard('mahasiswa')->user();
         $krs = KrsMahasiswa::where('id', $id)
             ->where('mahasiswa_id', $mahasiswa->id)
-            ->with(['details.mataKuliah.dosen1', 'tahunAkademik'])
+            ->with(['details.mataKuliah.dosen1', 'details.mataKuliah.dosen2', 'tahunAkademik', 'approvedBy', 'rejectedBy'])
             ->firstOrFail();
 
         if (!$krs->canBePrinted()) {
@@ -360,7 +444,7 @@ class KrsController extends Controller
             return redirect()->back();
         }
 
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['mahasiswa'] = $mahasiswa;
         $data['krs'] = $krs;
 
@@ -375,6 +459,19 @@ class KrsController extends Controller
         $krs = KrsMahasiswa::where('id', $id)
             ->where('mahasiswa_id', $mahasiswa->id)
             ->firstOrFail();
+
+        // Check if KRS filling is locked by admin for this semester
+        $webs = WebSetting::getSettings();
+        if ($webs && $webs->isKrsLocked($krs->semester)) {
+            if ($isAjax) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $webs->getKrsLockMessage()
+                ], 403);
+            }
+            Alert::warning('Pemberitahuan', $webs->getKrsLockMessage());
+            return redirect()->route('mahasiswa.krs.index');
+        }
 
         if ($krs->status !== 'draft') {
             if ($isAjax) {
@@ -426,7 +523,7 @@ class KrsController extends Controller
             return redirect()->back();
         }
 
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['mahasiswa'] = $mahasiswa;
         $data['krs'] = $krs;
 

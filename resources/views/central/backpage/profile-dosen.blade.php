@@ -71,35 +71,64 @@
         }
 
         @media (max-width: 767.98px) {
+            .profile-tabs-card-body {
+                padding: 12px 14px 12px 14px !important;
+                background: rgba(0, 0, 0, 0.12);
+                border-bottom: 1px solid var(--tblr-border-color, rgba(255, 255, 255, 0.08));
+                overflow: hidden;
+            }
             #profileTabs {
-                border-bottom: 1px solid var(--tblr-border-color);
-                padding-bottom: 8px;
+                display: flex !important;
+                flex-direction: row !important;
+                flex-wrap: nowrap !important;
+                overflow-x: auto !important;
+                -webkit-overflow-scrolling: touch !important;
+                scrollbar-width: none !important;
+                -ms-overflow-style: none !important;
+                padding: 2px 0 4px 0 !important;
+                margin: 0 !important;
+                gap: 8px;
+                border-bottom: none !important;
+                width: 100% !important;
+            }
+            #profileTabs::-webkit-scrollbar {
+                display: none !important;
+                width: 0 !important;
+                height: 0 !important;
             }
             #profileTabs .list-group-item {
-                border: 1px solid var(--tblr-border-color);
-                border-radius: 20px !important;
-                margin-right: 8px;
-                padding: 6px 16px;
-                white-space: nowrap;
+                display: inline-flex !important;
+                align-items: center !important;
+                width: auto !important;
+                max-width: max-content !important;
+                flex: 0 0 auto !important;
+                border: 1px solid rgba(255, 255, 255, 0.15) !important;
+                border-radius: 9999px !important;
+                margin: 0 !important;
+                padding: 6px 14px !important;
+                white-space: nowrap !important;
+                font-size: 0.85rem !important;
+                background: rgba(255, 255, 255, 0.05);
+                color: var(--tblr-body-color);
             }
             #profileTabs .list-group-item.active {
-                background-color: #4b6cb7 !important;
-                color: white !important;
-                border-color: #4b6cb7;
+                background: linear-gradient(135deg, #0f766e, #0d9488) !important;
+                color: #ffffff !important;
+                border-color: #0f766e !important;
+                box-shadow: 0 4px 12px rgba(15, 118, 110, 0.35);
             }
         }
     </style>
 @endsection
 
 @section('content')
-    <div class="card">
-
-
+    <div class="card overflow-hidden">
         <div class="row g-0">
             <div class="col-12 col-md-3 border-end">
-                <div class="card-body">
-                    <h4 class="subheader d-none d-md-block">Profile Settings</h4>
-                    <div class="list-group list-group-transparent flex-row flex-md-column overflow-auto flex-nowrap mb-3 mb-md-0" id="profileTabs" role="tablist">
+                <div class="card-body p-3 p-md-3 profile-tabs-card-body">
+                    <h4 class="subheader d-none d-md-block mb-3">Profile Settings</h4>
+
+                    <div class="list-group list-group-transparent flex-row flex-md-column overflow-auto flex-nowrap mb-0" id="profileTabs" role="tablist">
                         <a class="list-group-item list-group-item-action d-flex align-items-center active" id="personal-tab" data-bs-toggle="tab" href="#personal" role="tab">
                             <i class="fas fa-user me-2"></i> Personal Info
                         </a>
@@ -615,7 +644,8 @@
             tabLinks.forEach(link => {
                 link.addEventListener('click', function(e) {
                     e.preventDefault();
-                    const target = document.querySelector(this.getAttribute('href'));
+                    const targetHref = this.getAttribute('href');
+                    const target = document.querySelector(targetHref);
                     
                     // Remove active class from all tabs and links
                     document.querySelectorAll('.tab-pane').forEach(tab => tab.classList.remove('show', 'active'));
@@ -623,7 +653,10 @@
                     
                     // Add active class to current tab and link
                     this.classList.add('active');
-                    target.classList.add('show', 'active');
+                    if (target) target.classList.add('show', 'active');
+
+                    // Smooth scroll pill into view on mobile
+                    this.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
                 });
             });
 

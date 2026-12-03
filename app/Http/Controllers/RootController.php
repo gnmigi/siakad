@@ -64,28 +64,70 @@ class RootController extends Controller
             $spref = 'camaba.';
         }
 
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $spref;
         $data['menus'] = null;
         $data['pages'] = "Beranda";
         $data['academy'] = $data['webs']->school_apps;
 
-        // Load published announcements for homepage - limited to 2 items
-        $pengumuman = Pengumuman::where('status', 'Publish')
-            ->with('kategori')
-            ->latest()
-            ->take(2)
-            ->get();
+        $homepageData = \Illuminate\Support\Facades\Cache::remember('homepage_public_data', 300, function () {
+            $pengumuman = Pengumuman::where('status', 'Publish')
+                ->with('kategori')
+                ->latest()
+                ->take(2)
+                ->get();
 
-        $berita = Berita::where('status', 'Publish')
-            ->with('kategori')
-            ->latest()
-            ->take(2)
-            ->get();
+            $berita = Berita::where('status', 'Publish')
+                ->with('kategori')
+                ->latest()
+                ->take(2)
+                ->get();
 
-        // Pass pengumuman and berita separately to the view
-        $data['pengumuman'] = $pengumuman;
-        $data['berita'] = $berita;
+            try {
+                $programStudis = ProgramStudi::where('status', 'active')
+                    ->with('kategori')
+                    ->latest()
+                    ->take(3)
+                    ->get();
+
+                $programs = $programStudis->map(function ($program) {
+                    return [
+                        'name' => $program->name,
+                        'description' => $program->description,
+                        'image' => $program->photo,
+                        'code' => $program->code
+                    ];
+                })->toArray();
+            } catch (\Exception $e) {
+                $programs = [];
+            }
+
+            try {
+                $galeriData = Galeri::where('status', 'Publish')
+                    ->with('kategori')
+                    ->latest()
+                    ->take(6)
+                    ->get();
+
+                $gallery = $galeriData->map(function ($galeri) {
+                    return [
+                        'title' => $galeri->name,
+                        'description' => strip_tags($galeri->content),
+                        'image' => $galeri->photo,
+                        'code' => $galeri->code
+                    ];
+                })->toArray();
+            } catch (\Exception $e) {
+                $gallery = [];
+            }
+
+            return compact('pengumuman', 'berita', 'programs', 'gallery');
+        });
+
+        $data['pengumuman'] = $homepageData['pengumuman'];
+        $data['berita'] = $homepageData['berita'];
+        $data['programs'] = $homepageData['programs'];
+        $data['gallery'] = $homepageData['gallery'];
 
         // Load homepage settings from database
         $data['hero_title'] = $data['webs']->hero_title ?? 'Universitas Masa Depan';
@@ -102,28 +144,6 @@ class RootController extends Controller
         $data['stat_partners'] = $data['webs']->stat_partners_count ?? '100+';
         $data['stat_partners_label'] = $data['webs']->stat_partners_label ?? 'Mitra Industri';
 
-        // Programs section - Load from database with error handling - limited to 3 items for slider
-        try {
-            $programStudis = ProgramStudi::where('status', 'active')
-                ->with('kategori')
-                ->latest()
-                ->take(3)
-                ->get();
-
-            // Convert to array format for compatibility with existing view
-            $data['programs'] = $programStudis->map(function($program) {
-                return [
-                    'name' => $program->name,
-                    'description' => $program->description,
-                    'image' => $program->photo,
-                    'code' => $program->code
-                ];
-            })->toArray();
-        } catch (\Exception $e) {
-            // Fallback to empty array if table doesn't exist
-            $data['programs'] = [];
-        }
-
         // News section
         $data['news_main_title'] = $data['webs']->news_main_title;
         $data['news_main_content'] = $data['webs']->news_main_content;
@@ -133,28 +153,6 @@ class RootController extends Controller
 
         // Features section
         $data['features'] = $data['webs']->features_section ? json_decode($data['webs']->features_section, true) : null;
-
-        // Gallery section - Load from database with error handling
-        try {
-            $galeriData = Galeri::where('status', 'Publish')
-                ->with('kategori')
-                ->latest()
-                ->take(6)
-                ->get();
-
-            // Convert to array format for compatibility with existing view
-            $data['gallery'] = $galeriData->map(function($galeri) {
-                return [
-                    'title' => $galeri->name,
-                    'description' => strip_tags($galeri->content),
-                    'image' => $galeri->photo,
-                    'code' => $galeri->code
-                ];
-            })->toArray();
-        } catch (\Exception $e) {
-            // Fallback to empty array if table doesn't exist
-            $data['gallery'] = [];
-        }
 
         // FAQ section
         $data['faq'] = $data['webs']->faq_section ? json_decode($data['webs']->faq_section, true) : null;
@@ -173,8 +171,8 @@ class RootController extends Controller
         $berita = Berita::where('slug', $slug)->where('status', 'Publish')->firstOrFail();
         $menus = null;
         $pages = 'Berita';
-        $academy = WebSetting::first()->school_apps . ' oleh ' . WebSetting::first()->school_name;
-        $webs = WebSetting::first();
+        $academy = WebSetting::getSettings()->school_apps . ' oleh ' . WebSetting::getSettings()->school_name;
+        $webs = WebSetting::getSettings();
 
         // Check authentication from all guards
         $user = null;
@@ -221,8 +219,8 @@ class RootController extends Controller
         $pengumuman = Pengumuman::where('slug', $slug)->where('status', 'Publish')->firstOrFail();
         $menus = null;
         $pages = 'Pengumuman';
-        $academy = WebSetting::first()->school_apps . ' oleh ' . WebSetting::first()->school_name;
-        $webs = WebSetting::first();
+        $academy = WebSetting::getSettings()->school_apps . ' oleh ' . WebSetting::getSettings()->school_name;
+        $webs = WebSetting::getSettings();
 
         // Check authentication from all guards
         $user = null;
@@ -269,8 +267,8 @@ class RootController extends Controller
         $programStudi = ProgramStudi::where('code', $code)->where('status', 'active')->firstOrFail();
         $menus = null;
         $pages = 'Program Studi';
-        $academy = WebSetting::first()->school_apps . ' oleh ' . WebSetting::first()->school_name;
-        $webs = WebSetting::first();
+        $academy = WebSetting::getSettings()->school_apps . ' oleh ' . WebSetting::getSettings()->school_name;
+        $webs = WebSetting::getSettings();
 
         // Check authentication from all guards
         $user = null;
@@ -324,8 +322,8 @@ class RootController extends Controller
 
         $menus = null;
         $pages = 'Semua Pengumuman';
-        $academy = WebSetting::first()->school_apps . ' oleh ' . WebSetting::first()->school_name;
-        $webs = WebSetting::first();
+        $academy = WebSetting::getSettings()->school_apps . ' oleh ' . WebSetting::getSettings()->school_name;
+        $webs = WebSetting::getSettings();
 
         // Check authentication from all guards
         $user = null;
@@ -357,8 +355,8 @@ class RootController extends Controller
 
         $menus = null;
         $pages = 'Semua Berita';
-        $academy = WebSetting::first()->school_apps . ' oleh ' . WebSetting::first()->school_name;
-        $webs = WebSetting::first();
+        $academy = WebSetting::getSettings()->school_apps . ' oleh ' . WebSetting::getSettings()->school_name;
+        $webs = WebSetting::getSettings();
 
         // Check authentication from all guards
         $user = null;
@@ -391,8 +389,8 @@ class RootController extends Controller
 
         $menus = null;
         $pages = 'Profil Institusi';
-        $academy = WebSetting::first()->school_apps . ' oleh ' . WebSetting::first()->school_name;
-        $webs = WebSetting::first();
+        $academy = WebSetting::getSettings()->school_apps . ' oleh ' . WebSetting::getSettings()->school_name;
+        $webs = WebSetting::getSettings();
 
         // Check authentication from all guards
         $user = null;
@@ -422,8 +420,8 @@ class RootController extends Controller
 
         $menus = null;
         $pages = 'Visi Misi';
-        $academy = WebSetting::first()->school_apps . ' oleh ' . WebSetting::first()->school_name;
-        $webs = WebSetting::first();
+        $academy = WebSetting::getSettings()->school_apps . ' oleh ' . WebSetting::getSettings()->school_name;
+        $webs = WebSetting::getSettings();
 
         // Check authentication from all guards
         $user = null;
@@ -453,8 +451,8 @@ class RootController extends Controller
 
         $menus = null;
         $pages = 'Struktur Organisasi';
-        $academy = WebSetting::first()->school_apps . ' oleh ' . WebSetting::first()->school_name;
-        $webs = WebSetting::first();
+        $academy = WebSetting::getSettings()->school_apps . ' oleh ' . WebSetting::getSettings()->school_name;
+        $webs = WebSetting::getSettings();
 
         // Check authentication from all guards
         $user = null;
@@ -484,8 +482,8 @@ class RootController extends Controller
 
         $menus = null;
         $pages = 'Fasilitas';
-        $academy = WebSetting::first()->school_apps . ' oleh ' . WebSetting::first()->school_name;
-        $webs = WebSetting::first();
+        $academy = WebSetting::getSettings()->school_apps . ' oleh ' . WebSetting::getSettings()->school_name;
+        $webs = WebSetting::getSettings();
 
         // Check authentication from all guards
         $user = null;
@@ -514,8 +512,8 @@ class RootController extends Controller
 
         $menus = null;
         $pages = 'Galeri';
-        $academy = WebSetting::first()->school_apps . ' oleh ' . WebSetting::first()->school_name;
-        $webs = WebSetting::first();
+        $academy = WebSetting::getSettings()->school_apps . ' oleh ' . WebSetting::getSettings()->school_name;
+        $webs = WebSetting::getSettings();
 
         // Check authentication from all guards
         $user = null;
@@ -542,8 +540,8 @@ class RootController extends Controller
     {
         $menus = null;
         $pages = 'Profil Institusi';
-        $academy = WebSetting::first()->school_apps . ' oleh ' . WebSetting::first()->school_name;
-        $webs = WebSetting::first();
+        $academy = WebSetting::getSettings()->school_apps . ' oleh ' . WebSetting::getSettings()->school_name;
+        $webs = WebSetting::getSettings();
 
         // Check authentication from all guards
         $user = null;
@@ -660,7 +658,7 @@ class RootController extends Controller
             }
 
             // Get web settings for the view
-            $webs = WebSetting::first();
+            $webs = WebSetting::getSettings();
 
             // Render the content based on page type
             $html = view('public.institusi.partials.' . str_replace('-', '_', $pageType), compact('data', 'webs'))->render();
@@ -769,8 +767,8 @@ class RootController extends Controller
         $galeri = Galeri::where('code', $code)->where('status', 'Publish')->firstOrFail();
         $menus = null;
         $pages = 'Detail Galeri';
-        $academy = WebSetting::first()->school_apps . ' oleh ' . WebSetting::first()->school_name;
-        $webs = WebSetting::first();
+        $academy = WebSetting::getSettings()->school_apps . ' oleh ' . WebSetting::getSettings()->school_name;
+        $webs = WebSetting::getSettings();
 
         // Check authentication from all guards
         $user = null;
@@ -829,5 +827,12 @@ class RootController extends Controller
         } catch (\Exception $e) {
             return response()->json(['error' => 'Failed to load gallery detail: ' . $e->getMessage()], 500);
         }
+    }
+
+    public function underDevelopment(Request $request, $appName = null)
+    {
+        $appName = $appName ?: $request->query('appName', 'Modul Layanan');
+        $webs = WebSetting::getSettings();
+        return view('central.under-development', compact('appName', 'webs'));
     }
 }

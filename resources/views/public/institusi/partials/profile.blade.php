@@ -17,7 +17,7 @@
                             
                             @if($data['page']->image)
                                 <div class="text-center mb-4">
-                                    <img src="{{ asset($data['page']->image) }}" 
+                                    <img loading="lazy" decoding="async" src="{{ asset($data['page']->image) }}" 
                                          alt="{{ $data['page']->title }}" 
                                          class="img-fluid rounded-4">
                                 </div>

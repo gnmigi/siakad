@@ -1,5 +1,24 @@
 @extends('core-themes.core-backpage')
 
+@section('custom-css')
+<style>
+    [data-bs-theme="dark"] .text-muted,
+    .theme-dark .text-muted,
+    [data-bs-theme="dark"] small.text-muted,
+    .theme-dark small.text-muted {
+        color: #94a3b8 !important;
+    }
+    [data-bs-theme="dark"] .table th,
+    .theme-dark .table th {
+        color: #cbd5e1 !important;
+    }
+    [data-bs-theme="dark"] .table td,
+    .theme-dark .table td {
+        color: #f1f5f9 !important;
+    }
+</style>
+@endsection
+
 @section('content')
 <div class="row">
     <div class="col-12">
@@ -9,22 +28,26 @@
                 <div class="card-actions">
                     <div class="btn-group">
                         <button type="button" class="btn btn-primary dropdown-toggle" data-bs-toggle="dropdown">
-                            <i class="fas fa-download me-1"></i> Export
+                            <i class="fas fa-file-export me-1"></i> Ekspor Laporan
                         </button>
-                        <div class="dropdown-menu">
-                            <a class="dropdown-item" href="#" onclick="exportAnalysis('summary')">
-                                <i class="fas fa-file-excel me-1"></i> Export Summary
+                        <div class="dropdown-menu dropdown-menu-end">
+                            <a class="dropdown-item fw-bold text-danger" href="javascript:void(0)" onclick="exportPdf()">
+                                <i class="fas fa-file-pdf me-2"></i> Cetak Laporan Eksekutif (PDF)
                             </a>
-                            <a class="dropdown-item" href="#" onclick="exportAnalysis('trends')">
-                                <i class="fas fa-chart-line me-1"></i> Export Trends
+                            <div class="dropdown-divider"></div>
+                            <a class="dropdown-item" href="javascript:void(0)" onclick="exportAnalysis('summary')">
+                                <i class="fas fa-file-excel me-2 text-success"></i> Ekspor Ringkasan (Excel)
                             </a>
-                            <a class="dropdown-item" href="#" onclick="exportAnalysis('behavior')">
-                                <i class="fas fa-users me-1"></i> Export Behavior
+                            <a class="dropdown-item" href="javascript:void(0)" onclick="exportAnalysis('trends')">
+                                <i class="fas fa-chart-line me-2 text-primary"></i> Ekspor Tren Penerimaan (Excel)
+                            </a>
+                            <a class="dropdown-item" href="javascript:void(0)" onclick="exportAnalysis('behavior')">
+                                <i class="fas fa-user-check me-2 text-info"></i> Ekspor Kepatuhan Mahasantri (Excel)
                             </a>
                         </div>
                     </div>
-                    <button type="button" class="btn btn-info" data-bs-toggle="modal" data-bs-target="#trendsModal" id="btnTrendAnalysis">
-                        <i class="fas fa-chart-line me-1"></i> Trend Analysis
+                    <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#trendsModal" id="btnTrendAnalysis">
+                        <i class="fas fa-chart-area me-1"></i> Tren Interaktif
                     </button>
                 </div>
             </div>
@@ -76,10 +99,10 @@
                     <div class="col-12">
                         <div class="card">
                             <div class="card-header">
-                                <h4 class="card-title">Trend Pembayaran Bulanan</h4>
+                                <h4 class="card-title">Grafik Tren Penerimaan Pembayaran</h4>
                             </div>
                             <div class="card-body">
-                                <canvas id="monthlyTrendChart" height="400"></canvas>
+                                <canvas id="monthlyTrendChart" height="380"></canvas>
                             </div>
                         </div>
                     </div>
@@ -90,7 +113,7 @@
                     <div class="col-md-8">
                         <div class="card">
                             <div class="card-header">
-                                <h4 class="card-title">Performa Metode Pembayaran</h4>
+                                <h4 class="card-title">Performa Kanal / Metode Pembayaran</h4>
                             </div>
                             <div class="card-body">
                                 <div class="table-responsive">
@@ -98,10 +121,10 @@
                                         <thead>
                                             <tr>
                                                 <th>Metode Pembayaran</th>
-                                                <th>Total Amount</th>
+                                                <th>Total Nominal Masuk</th>
                                                 <th>Jumlah Transaksi</th>
-                                                <th>Rata-rata</th>
-                                                <th>Periode Aktif</th>
+                                                <th>Rata-rata Transaksi</th>
+                                                <th>Periode Transaksi</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -115,7 +138,7 @@
                                                             Rp {{ number_format($method->total_amount, 0, ',', '.') }}
                                                         </span>
                                                     </td>
-                                                    <td>{{ number_format($method->transaction_count) }}</td>
+                                                    <td>{{ number_format($method->transaction_count) }} transaksi</td>
                                                     <td>Rp {{ number_format($method->avg_amount, 0, ',', '.') }}</td>
                                                     <td>
                                                         <small class="text-muted">
@@ -134,7 +157,7 @@
                     <div class="col-md-4">
                         <div class="card">
                             <div class="card-header">
-                                <h4 class="card-title">Success Rate Analysis</h4>
+                                <h4 class="card-title">Tingkat Keberhasilan Kanal</h4>
                             </div>
                             <div class="card-body">
                                 @foreach($successRateAnalysis as $rate)
@@ -162,7 +185,7 @@
                     <div class="col-12">
                         <div class="card">
                             <div class="card-header">
-                                <h4 class="card-title">Analisis Perilaku Pembayaran Mahasiswa</h4>
+                                <h4 class="card-title">Pola & Kepatuhan Pembayaran Mahasantri</h4>
                             </div>
                             <div class="card-body">
                                 <div class="table-responsive">
@@ -170,13 +193,13 @@
                                         <thead>
                                             <tr>
                                                 <th>NIM</th>
-                                                <th>Nama</th>
+                                                <th>Nama Mahasantri</th>
                                                 <th>Program Studi</th>
-                                                <th>Total Pembayaran</th>
+                                                <th>Total Nominal Masuk</th>
                                                 <th>Frekuensi</th>
                                                 <th>Rata-rata</th>
                                                 <th>Rentang Waktu</th>
-                                                <th>Behavior Score</th>
+                                                <th>Skor Kepatuhan</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -186,7 +209,7 @@
                                                 @endphp
                                                 <tr>
                                                     <td>{{ $student->numb_nim }}</td>
-                                                    <td>{{ $student->name }}</td>
+                                                    <td><strong>{{ $student->name }}</strong></td>
                                                     <td>{{ $student->prodi_name ?? 'N/A' }}</td>
                                                     <td>
                                                         <span class="text-success fw-bold">
@@ -202,7 +225,7 @@
                                                     </td>
                                                     <td>
                                                         <span class="badge bg-{{ $behaviorScore >= 80 ? 'success' : ($behaviorScore >= 60 ? 'warning' : 'danger') }}">
-                                                            {{ number_format($behaviorScore, 1) }}
+                                                            {{ number_format($behaviorScore, 1) }}%
                                                         </span>
                                                     </td>
                                                 </tr>
@@ -229,8 +252,8 @@
                                             <tr>
                                                 <th>Program Studi</th>
                                                 <th>Total Tagihan</th>
-                                                <th>Overdue</th>
-                                                <th>Persentase</th>
+                                                <th>Tunggakan</th>
+                                                <th>% Tunggakan</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -239,7 +262,7 @@
                                                     $overduePercentage = $outstanding->total_bills > 0 ? ($outstanding->overdue_count / $outstanding->total_bills) * 100 : 0;
                                                 @endphp
                                                 <tr>
-                                                    <td>{{ $outstanding->prodi_name ?? 'N/A' }}</td>
+                                                    <td><strong>{{ $outstanding->prodi_name ?? 'N/A' }}</strong></td>
                                                     <td>
                                                         {{ $outstanding->total_bills }} tagihan<br>
                                                         <small class="text-muted">
@@ -248,7 +271,7 @@
                                                     </td>
                                                     <td>
                                                         {{ $outstanding->overdue_count }} tagihan<br>
-                                                        <small class="text-danger">
+                                                        <small class="text-danger fw-bold">
                                                             Rp {{ number_format($outstanding->overdue_amount, 0, ',', '.') }}
                                                         </small>
                                                     </td>
@@ -268,7 +291,7 @@
                     <div class="col-md-6">
                         <div class="card">
                             <div class="card-header">
-                                <h4 class="card-title">Peak Payment Times</h4>
+                                <h4 class="card-title">Distribusi Waktu Pembayaran (Jam Ramai)</h4>
                             </div>
                             <div class="card-body">
                                 <canvas id="peakTimesChart" height="300"></canvas>
@@ -290,22 +313,22 @@
                                         <thead>
                                             <tr>
                                                 <th>Program Studi</th>
-                                                <th>Total Mahasiswa</th>
-                                                <th>Mahasiswa Bayar</th>
-                                                <th>Collection Rate</th>
-                                                <th>Amount Collected</th>
-                                                <th>Amount Collection Rate</th>
+                                                <th>Total Mahasantri</th>
+                                                <th>Mahasantri Membayar</th>
+                                                <th>Partisipasi Bayar (%)</th>
+                                                <th>Nominal Terkumpul</th>
+                                                <th>% Capaian Nominal</th>
                                             </tr>
                                         </thead>
                                         <tbody>
                                             @foreach($collectionEfficiency as $efficiency)
                                                 <tr>
-                                                    <td>{{ $efficiency->prodi_name ?? 'N/A' }}</td>
+                                                    <td><strong>{{ $efficiency->prodi_name ?? 'N/A' }}</strong></td>
                                                     <td>{{ $efficiency->total_students }}</td>
                                                     <td>{{ $efficiency->paying_students }}</td>
                                                     <td>
                                                         <div class="d-flex align-items-center">
-                                                            <span class="me-2">{{ $efficiency->collection_rate }}%</span>
+                                                            <span class="me-2 fw-bold">{{ $efficiency->collection_rate }}%</span>
                                                             <div class="progress flex-fill" style="height: 8px;">
                                                                 <div class="progress-bar bg-{{ $efficiency->collection_rate >= 80 ? 'success' : ($efficiency->collection_rate >= 60 ? 'warning' : 'danger') }}" 
                                                                      style="width: {{ $efficiency->collection_rate }}%"></div>
@@ -313,11 +336,11 @@
                                                         </div>
                                                     </td>
                                                     <td>
-                                                        <span class="text-success">
+                                                        <span class="text-success fw-bold">
                                                             Rp {{ number_format($efficiency->collected_amount, 0, ',', '.') }}
                                                         </span><br>
                                                         <small class="text-muted">
-                                                            dari Rp {{ number_format($efficiency->total_billed_amount, 0, ',', '.') }}
+                                                            dari target Rp {{ number_format($efficiency->total_billed_amount, 0, ',', '.') }}
                                                         </small>
                                                     </td>
                                                     <td>
@@ -341,99 +364,159 @@
 @endsection
 
 @section('custom-js')
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="{{ asset('dist/assets/extensions/chart.js/chart.umd.js') }}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     // Monthly Trend Chart
-    const monthlyCtx = document.getElementById('monthlyTrendChart').getContext('2d');
-    const monthlyData = {!! json_encode($monthlyTrend) !!};
-    
-    new Chart(monthlyCtx, {
-        type: 'bar',
-        data: {
-            labels: monthlyData.map(item => `${item.year}-${String(item.month).padStart(2, '0')}`),
-            datasets: [{
-                label: 'Total Amount',
-                data: monthlyData.map(item => item.total_amount),
-                backgroundColor: 'rgba(54, 162, 235, 0.8)',
-                borderColor: 'rgba(54, 162, 235, 1)',
-                borderWidth: 1,
-                yAxisID: 'y'
-            }, {
-                label: 'Transaction Count',
-                data: monthlyData.map(item => item.transaction_count),
-                type: 'line',
-                borderColor: 'rgba(255, 99, 132, 1)',
-                backgroundColor: 'rgba(255, 99, 132, 0.2)',
-                yAxisID: 'y1',
-                tension: 0.1
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            scales: {
-                y: {
-                    type: 'linear',
-                    display: true,
-                    position: 'left',
-                    title: {
-                        display: true,
-                        text: 'Total Amount (Rp)'
+    const monthlyCanvas = document.getElementById('monthlyTrendChart');
+    if (monthlyCanvas) {
+        const monthlyCtx = monthlyCanvas.getContext('2d');
+        const monthlyData = {!! json_encode($monthlyTrend) !!};
+        
+        const labels = monthlyData.map(item => item.label || (item.year ? `${item.year}-${String(item.month).padStart(2, '0')}` : ''));
+        const amounts = monthlyData.map(item => item.total_amount || 0);
+        const counts = monthlyData.map(item => item.transaction_count || 0);
+
+        new Chart(monthlyCtx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: 'Total Penerimaan (Rp)',
+                        data: amounts,
+                        type: 'line',
+                        borderColor: '#206bc4',
+                        backgroundColor: 'rgba(32, 107, 196, 0.12)',
+                        borderWidth: 2.5,
+                        fill: true,
+                        tension: 0.35,
+                        pointBackgroundColor: '#206bc4',
+                        pointBorderColor: '#ffffff',
+                        pointBorderWidth: 2,
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                        yAxisID: 'y'
+                    },
+                    {
+                        label: 'Jumlah Transaksi',
+                        data: counts,
+                        type: 'bar',
+                        backgroundColor: 'rgba(47, 179, 68, 0.55)',
+                        borderColor: '#2fb344',
+                        borderWidth: 1,
+                        borderRadius: 4,
+                        barPercentage: 0.45,
+                        yAxisID: 'y1'
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: {
+                    mode: 'index',
+                    intersect: false
+                },
+                plugins: {
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                if (context.dataset.yAxisID === 'y') {
+                                    return context.dataset.label + ': Rp ' + new Intl.NumberFormat('id-ID').format(context.raw);
+                                }
+                                return context.dataset.label + ': ' + context.raw + ' transaksi';
+                            }
+                        }
                     }
                 },
-                y1: {
-                    type: 'linear',
-                    display: true,
-                    position: 'right',
-                    title: {
+                scales: {
+                    y: {
+                        type: 'linear',
                         display: true,
-                        text: 'Transaction Count'
+                        position: 'left',
+                        beginAtZero: true,
+                        title: {
+                            display: true,
+                            text: 'Total Penerimaan (Rp)'
+                        },
+                        ticks: {
+                            callback: function(value) {
+                                if (value >= 1000000) {
+                                    return 'Rp ' + (value / 1000000).toLocaleString('id-ID') + ' jt';
+                                } else if (value >= 1000) {
+                                    return 'Rp ' + (value / 1000).toLocaleString('id-ID') + ' rb';
+                                }
+                                return 'Rp ' + value;
+                            }
+                        }
                     },
-                    grid: {
-                        drawOnChartArea: false,
-                    },
+                    y1: {
+                        type: 'linear',
+                        display: true,
+                        position: 'right',
+                        beginAtZero: true,
+                        title: {
+                            display: true,
+                            text: 'Jumlah Transaksi'
+                        },
+                        grid: {
+                            drawOnChartArea: false
+                        },
+                        ticks: {
+                            stepSize: 1,
+                            precision: 0
+                        }
+                    }
                 }
             }
-        }
-    });
+        });
+    }
 
     // Peak Times Chart
-    const peakCtx = document.getElementById('peakTimesChart').getContext('2d');
-    const peakData = {!! json_encode($peakTimesAnalysis) !!};
-    
-    new Chart(peakCtx, {
-        type: 'bar',
-        data: {
-            labels: peakData.map(item => `${item.hour}:00`),
-            datasets: [{
-                label: 'Jumlah Transaksi',
-                data: peakData.map(item => item.transaction_count),
-                backgroundColor: 'rgba(75, 192, 192, 0.8)',
-                borderColor: 'rgba(75, 192, 192, 1)',
-                borderWidth: 1
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    title: {
-                        display: true,
-                        text: 'Jumlah Transaksi'
-                    }
-                },
-                x: {
-                    title: {
-                        display: true,
-                        text: 'Jam (24 Hour Format)'
+    const peakCanvas = document.getElementById('peakTimesChart');
+    if (peakCanvas) {
+        const peakCtx = peakCanvas.getContext('2d');
+        const peakData = {!! json_encode($peakTimesAnalysis) !!};
+        
+        new Chart(peakCtx, {
+            type: 'bar',
+            data: {
+                labels: peakData.map(item => `${String(item.hour).padStart(2, '0')}:00`),
+                datasets: [{
+                    label: 'Jumlah Transaksi',
+                    data: peakData.map(item => item.transaction_count),
+                    backgroundColor: 'rgba(66, 153, 225, 0.75)',
+                    borderColor: '#3182ce',
+                    borderWidth: 1,
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        title: {
+                            display: true,
+                            text: 'Jumlah Transaksi'
+                        },
+                        ticks: {
+                            stepSize: 1,
+                            precision: 0
+                        }
+                    },
+                    x: {
+                        title: {
+                            display: true,
+                            text: 'Waktu / Jam Pembayaran'
+                        }
                     }
                 }
             }
-        }
-    });
+        });
+    }
 
     // Trends Modal Logic
     const trendsModalEl = document.getElementById('trendsModal');
@@ -549,6 +632,11 @@ function exportAnalysis(type) {
     params.set('type', type);
     
     window.open('{{ route($spref . "keuangan.analisis-export") }}?' + params.toString(), '_blank');
+}
+
+function exportPdf() {
+    const params = new URLSearchParams(window.location.search);
+    window.open('{{ route($spref . "keuangan.analisis-export-pdf") }}?' + params.toString(), '_blank');
 }
 </script>
 @endsection

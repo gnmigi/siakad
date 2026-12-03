@@ -31,6 +31,13 @@ class MhsAccess
             return redirect()->route('auth.render-signin')->with('error', 'Akun mahasiswa tidak aktif');
         }
 
+        // Check if password was reset by admin, force them to set their own password first
+        if ($mahasiswa->must_change_password) {
+            if (!$request->routeIs('mahasiswa.force-change-password*') && !$request->routeIs('auth.handle-logout')) {
+                return redirect()->route('mahasiswa.force-change-password');
+            }
+        }
+
         return $next($request);
     }
 }

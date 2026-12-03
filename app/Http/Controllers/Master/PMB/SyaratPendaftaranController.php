@@ -15,7 +15,7 @@ class SyaratPendaftaranController extends Controller
 {
     public function index()
     {
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $routeParts = explode('.', request()->route()->getName());
         $validPrefixes = ['web-admin', 'akademik', 'finance', 'kemahasiswaan', 'it', 'library', 'umum', 'admisi'];
         $prefix = (!empty($routeParts[0]) && in_array($routeParts[0], $validPrefixes))
@@ -119,7 +119,7 @@ class SyaratPendaftaranController extends Controller
     
     public function uploads()
     {
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $routeParts = explode('.', request()->route()->getName());
         $validPrefixes = ['web-admin', 'akademik', 'finance', 'kemahasiswaan', 'it', 'library', 'umum', 'admisi'];
         $prefix = (!empty($routeParts[0]) && in_array($routeParts[0], $validPrefixes))

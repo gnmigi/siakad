@@ -1,8 +1,7 @@
 @extends('core-themes.core-backpage')
 
 @section('custom-css')
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.7/css/dataTables.bootstrap5.min.css">
+    <link rel="stylesheet" href="{{ asset('dist/assets/extensions/datatables.net-bs5/css/dataTables.bootstrap5.min.css') }}">
     <style>
         /* Stats cards */
         .bg-light-primary {
@@ -336,9 +335,20 @@
                                         </td>
                                         <td>
                                             <div class="btn-group" role="group">
-                                                <a href="#" data-bs-toggle="modal" data-bs-target="#editData{{ $method->code }}" class="btn btn-sm btn-primary" data-bs-toggle="tooltip" title="Edit Metode">
+                                                <button type="button" class="btn btn-sm btn-primary btn-edit-method"
+                                                    data-action="{{ route('keuangan.payment-methods-update', $method->code) }}"
+                                                    data-name="{{ $method->name }}"
+                                                    data-type="{{ $method->type }}"
+                                                    data-provider="{{ $method->provider }}"
+                                                    data-sort="{{ $method->sort_order }}"
+                                                    data-fee-pct="{{ $method->fee_percentage }}"
+                                                    data-fee-fixed="{{ $method->fee_fixed }}"
+                                                    data-desc="{{ $method->description }}"
+                                                    data-active="{{ $method->is_active ? '1' : '0' }}"
+                                                    data-auto="{{ $method->auto_verify ? '1' : '0' }}"
+                                                    title="Edit Metode">
                                                     <i class="fas fa-edit"></i>
-                                                </a>
+                                                </button>
                                                 <form action="{{ route('keuangan.payment-methods-toggle-status', $method->code) }}" method="POST" class="d-inline">
                                                     @csrf
                                                     <button type="submit" class="btn btn-sm btn-outline-{{ $method->is_active ? 'warning' : 'success' }}" data-bs-toggle="tooltip" title="{{ $method->is_active ? 'Nonaktifkan' : 'Aktifkan' }}">
@@ -421,115 +431,87 @@
         </div>
     </div>
 
-    <!-- Edit Modals -->
-    @foreach ($paymentMethods as $method)
-        <div class="modal fade" id="editData{{ $method->code }}" tabindex="-1" role="dialog" aria-labelledby="editModalLabel{{ $method->code }}" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
-                <div class="modal-content">
-                    <form action="{{ route('keuangan.payment-methods-update', $method->code) }}" method="POST">
-                        @method('patch')
-                        @csrf
-                        <div class="modal-header">
-                            <h5 class="modal-title" id="editModalLabel{{ $method->code }}">Edit Metode Pembayaran - {{ $method->name }}</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                        </div>
-                        <div class="modal-body">
-                            <div class="row">
-                                <div class="col-md-6 mb-3">
-                                    <label for="edit_name{{ $method->code }}" class="form-label">Nama Metode Pembayaran</label>
-                                    <input type="text" class="form-control" name="name" id="edit_name{{ $method->code }}" value="{{ $method->name }}" required>
-                                    @error('name')
-                                        <small class="text-danger">{{ $message }}</small>
-                                    @enderror
+    <!-- Single Shared Edit Modal -->
+    <div class="modal fade" id="editMethodModal" tabindex="-1" role="dialog" aria-labelledby="editMethodModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
+            <div class="modal-content">
+                <form id="editMethodForm" action="" method="POST">
+                    @method('patch')
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="editMethodModalLabel">Edit Metode Pembayaran - <span id="editMethodNameLabel"></span></h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="edit_method_name" class="form-label">Nama Metode Pembayaran</label>
+                                <input type="text" class="form-control" name="name" id="edit_method_name" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="edit_method_type" class="form-label">Tipe</label>
+                                <select class="form-select" name="type" id="edit_method_type" required>
+                                    <option value="bank_transfer">Bank Transfer</option>
+                                    <option value="virtual_account">Virtual Account</option>
+                                    <option value="e_wallet">E-Wallet</option>
+                                    <option value="credit_card">Credit Card</option>
+                                    <option value="cash">Cash</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="edit_method_provider" class="form-label">Provider</label>
+                                <select class="form-select" name="provider" id="edit_method_provider" required>
+                                    <option value="midtrans">Midtrans</option>
+                                    <option value="xendit">Xendit</option>
+                                    <option value="manual">Manual</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="edit_method_sort_order" class="form-label">Urutan Tampilan</label>
+                                <input type="number" class="form-control" name="sort_order" id="edit_method_sort_order" min="0">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="edit_method_fee_percentage" class="form-label">Biaya Persentase (%)</label>
+                                <input type="number" class="form-control" name="fee_percentage" id="edit_method_fee_percentage" step="0.01" min="0" max="100">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="edit_method_fee_fixed" class="form-label">Biaya Tetap (Rp)</label>
+                                <input type="number" class="form-control" name="fee_fixed" id="edit_method_fee_fixed" min="0">
+                            </div>
+                            <div class="col-12 mb-3">
+                                <label for="edit_method_description" class="form-label">Deskripsi</label>
+                                <textarea class="form-control" name="description" id="edit_method_description" rows="3"></textarea>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="is_active" id="edit_method_is_active">
+                                    <label class="form-check-label" for="edit_method_is_active">Aktif</label>
                                 </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="edit_type{{ $method->code }}" class="form-label">Tipe</label>
-                                    <select class="form-select" name="type" id="edit_type{{ $method->code }}" required>
-                                        <option value="bank_transfer" {{ $method->type == 'bank_transfer' ? 'selected' : '' }}>Bank Transfer</option>
-                                        <option value="virtual_account" {{ $method->type == 'virtual_account' ? 'selected' : '' }}>Virtual Account</option>
-                                        <option value="e_wallet" {{ $method->type == 'e_wallet' ? 'selected' : '' }}>E-Wallet</option>
-                                        <option value="credit_card" {{ $method->type == 'credit_card' ? 'selected' : '' }}>Credit Card</option>
-                                        <option value="cash" {{ $method->type == 'cash' ? 'selected' : '' }}>Cash</option>
-                                    </select>
-                                    @error('type')
-                                        <small class="text-danger">{{ $message }}</small>
-                                    @enderror
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="edit_provider{{ $method->code }}" class="form-label">Provider</label>
-                                    <select class="form-select" name="provider" id="edit_provider{{ $method->code }}" required>
-                                        <option value="midtrans" {{ $method->provider == 'midtrans' ? 'selected' : '' }}>Midtrans</option>
-                                        <option value="xendit" {{ $method->provider == 'xendit' ? 'selected' : '' }}>Xendit</option>
-                                        <option value="manual" {{ $method->provider == 'manual' ? 'selected' : '' }}>Manual</option>
-                                    </select>
-                                    @error('provider')
-                                        <small class="text-danger">{{ $message }}</small>
-                                    @enderror
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="edit_sort_order{{ $method->code }}" class="form-label">Urutan Tampilan</label>
-                                    <input type="number" class="form-control" name="sort_order" id="edit_sort_order{{ $method->code }}" value="{{ $method->sort_order }}" min="0">
-                                    @error('sort_order')
-                                        <small class="text-danger">{{ $message }}</small>
-                                    @enderror
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="edit_fee_percentage{{ $method->code }}" class="form-label">Biaya Persentase (%)</label>
-                                    <input type="number" class="form-control" name="fee_percentage" id="edit_fee_percentage{{ $method->code }}" value="{{ $method->fee_percentage }}" step="0.01" min="0" max="100">
-                                    @error('fee_percentage')
-                                        <small class="text-danger">{{ $message }}</small>
-                                    @enderror
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="edit_fee_fixed{{ $method->code }}" class="form-label">Biaya Tetap (Rp)</label>
-                                    <input type="number" class="form-control" name="fee_fixed" id="edit_fee_fixed{{ $method->code }}" value="{{ $method->fee_fixed }}" min="0">
-                                    @error('fee_fixed')
-                                        <small class="text-danger">{{ $message }}</small>
-                                    @enderror
-                                </div>
-                                <div class="col-12 mb-3">
-                                    <label for="edit_description{{ $method->code }}" class="form-label">Deskripsi</label>
-                                    <textarea class="form-control" name="description" id="edit_description{{ $method->code }}" rows="3">{{ $method->description }}</textarea>
-                                    @error('description')
-                                        <small class="text-danger">{{ $message }}</small>
-                                    @enderror
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <div class="form-check">
-                                        <input class="form-check-input" type="checkbox" name="is_active" id="edit_is_active{{ $method->code }}" {{ $method->is_active ? 'checked' : '' }}>
-                                        <label class="form-check-label" for="edit_is_active{{ $method->code }}">
-                                            Aktif
-                                        </label>
-                                    </div>
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <div class="form-check">
-                                        <input class="form-check-input" type="checkbox" name="auto_verify" id="edit_auto_verify{{ $method->code }}" {{ $method->auto_verify ? 'checked' : '' }}>
-                                        <label class="form-check-label" for="edit_auto_verify{{ $method->code }}">
-                                            Verifikasi Otomatis
-                                        </label>
-                                    </div>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="auto_verify" id="edit_method_auto_verify">
+                                    <label class="form-check-label" for="edit_method_auto_verify">Verifikasi Otomatis</label>
                                 </div>
                             </div>
                         </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
-                            <button type="submit" class="btn btn-primary">
-                                <i class="fas fa-save me-1"></i> Simpan Perubahan
-                            </button>
-                        </div>
-                    </form>
-                </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save me-1"></i> Simpan Perubahan
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
-    @endforeach
+    </div>
 @endsection
 
 @section('custom-js')
     <script src="{{ asset('dist') }}/assets/extensions/jquery/jquery.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <script src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js"></script>
-    <script src="https://cdn.datatables.net/1.13.7/js/dataTables.bootstrap5.min.js"></script>
+    <script src="{{ asset('dist/assets/extensions/datatables.net/js/jquery.dataTables.min.js') }}"></script>
+    <script src="{{ asset('dist/assets/extensions/datatables.net-bs5/js/dataTables.bootstrap5.min.js') }}"></script>
 
     <script>
         // Initialize DataTable
@@ -556,6 +538,28 @@
                 columnDefs: [
                     { orderable: false, targets: -1 }
                 ]
+            });
+
+            $(document).on('click', '.btn-edit-method', function() {
+                const btn = $(this);
+                $('#editMethodForm').attr('action', btn.attr('data-action') || '');
+                $('#editMethodNameLabel').text(btn.attr('data-name') || '');
+                $('#edit_method_name').val(btn.attr('data-name') || '');
+                $('#edit_method_type').val(btn.attr('data-type') || 'bank_transfer');
+                $('#edit_method_provider').val(btn.attr('data-provider') || 'midtrans');
+                $('#edit_method_sort_order').val(btn.attr('data-sort') || 0);
+                $('#edit_method_fee_percentage').val(btn.attr('data-fee-pct') || 0);
+                $('#edit_method_fee_fixed').val(btn.attr('data-fee-fixed') || 0);
+                $('#edit_method_description').val(btn.attr('data-desc') || '');
+                $('#edit_method_is_active').prop('checked', btn.attr('data-active') === '1');
+                $('#edit_method_auto_verify').prop('checked', btn.attr('data-auto') === '1');
+
+                const modalEl = document.getElementById('editMethodModal');
+                if (window.bootstrap && bootstrap.Modal) {
+                    bootstrap.Modal.getOrCreateInstance(modalEl).show();
+                } else {
+                    $(modalEl).modal('show');
+                }
             });
         });
 

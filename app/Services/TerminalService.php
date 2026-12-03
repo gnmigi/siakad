@@ -4,11 +4,26 @@ namespace App\Services;
 
 use App\Models\Mahasantri;
 use App\Models\Keuangan\TagihanKuliah;
+use App\Models\Pengaturan\WebSetting;
 use Illuminate\Support\Facades\Log;
 use Carbon\Carbon;
 
 class TerminalService
 {
+    /**
+     * Get terminal criteria configuration from web settings
+     */
+    public function getTerminalConfig()
+    {
+        $settings = WebSetting::getSettings();
+        return [
+            'mode' => $settings->terminal_criteria_mode ?? 'either',
+            'days_overdue' => (int) ($settings->terminal_days_overdue ?? 60),
+            'unpaid_semesters' => (int) ($settings->terminal_unpaid_semesters ?? 2),
+            'min_amount' => (float) ($settings->terminal_min_amount ?? 0),
+        ];
+    }
+
     /**
      * Check if student should be automatically terminated or reactivated based on SPP status
      */
@@ -19,10 +34,15 @@ class TerminalService
             return false;
         }
 
+        // IMPORTANT: If student has an active dispensation agreement, do NOT terminate them!
+        if ($mahasiswa->hasActiveDispensation()) {
+            return false;
+        }
+
         // Get unpaid SPP bills from previous semesters
         $unpaidSppBills = $this->getUnpaidSppBills($mahasiswa);
         
-        if ($mahasiswa->isTerminal()) {
+        if ($mahasiswa->isMarkedAsTerminated()) {
             // Check if terminated student should be reactivated (only for auto-terminal)
             return $this->checkAutoReactivation($mahasiswa, $unpaidSppBills);
         } else {
@@ -53,35 +73,22 @@ class TerminalService
             return false;
         }
 
-        // If no unpaid SPP bills, reactivate the student
+        // If no unpaid SPP bills remain, reactivate the student
         if ($unpaidBills->isEmpty()) {
             $this->autoReactivateStudent($mahasiswa);
             return true;
         }
 
-        // FIXED: Check if unpaid bills are no longer critical (not overdue by >60 days)
-        $criticalBills = $unpaidBills->filter(function($bill) {
-            // Skip installment payments (cicilan)
-            if ($bill->status === 'Cicilan' || $bill->isPartiallyPaid()) {
-                return false;
-            }
+        $config = $this->getTerminalConfig();
 
-            // Check by due date - if overdue by more than 60 days
-            if ($bill->due_date) {
-                $dueDate = Carbon::parse($bill->due_date);
-                $daysPastDue = $dueDate->diffInDays(Carbon::now(), false);
-                
-                // Only consider critical if due date is in the past AND more than 60 days overdue
-                if ($daysPastDue > 60) {
-                    return true;
-                }
-            }
+        // If total unpaid is below min threshold, reactivate
+        if ($config['min_amount'] > 0 && $unpaidBills->sum('amount') < $config['min_amount']) {
+            $this->autoReactivateStudent($mahasiswa);
+            return true;
+        }
 
-            return false;
-        });
-
-        // If no critical bills remain, reactivate the student
-        if ($criticalBills->isEmpty()) {
+        // Check if unpaid bills no longer satisfy termination criteria
+        if (!$this->shouldTerminateStudent($mahasiswa, $unpaidBills)) {
             $this->autoReactivateStudent($mahasiswa);
             return true;
         }
@@ -92,12 +99,14 @@ class TerminalService
     /**
      * Check if student was terminated automatically for unpaid SPP
      */
-    protected function wasTerminatedForUnpaidSpp(Mahasantri $mahasiswa)
+    public function wasTerminatedForUnpaidSpp(Mahasantri $mahasiswa)
     {
         $reason = $mahasiswa->termination_reason ?? '';
         
         // Check if termination reason contains auto-terminal keywords
         $autoTerminalKeywords = [
+            'Dibekukan otomatis karena tunggakan SPP',
+            'Dibekukan otomatis',
             'Terminal otomatis karena tunggakan SPP',
             'Auto-terminal',
             'Sistem otomatis',
@@ -121,7 +130,7 @@ class TerminalService
     /**
      * Auto-reactivate student (only for auto-terminated students)
      */
-    protected function autoReactivateStudent(Mahasantri $mahasiswa)
+    public function autoReactivateStudent(Mahasantri $mahasiswa)
     {
         $previousReason = $mahasiswa->termination_reason;
         
@@ -130,6 +139,10 @@ class TerminalService
             'terminated_at' => null,
             'termination_reason' => null,
             'terminated_by' => null,
+            'dispensation_until' => null,
+            'dispensation_reason' => null,
+            'dispensation_by' => null,
+            'dispensation_at' => null,
         ]);
 
         Log::info('Student auto-reactivated due to paid SPP', [
@@ -143,7 +156,7 @@ class TerminalService
     /**
      * Get unpaid SPP bills from previous semesters
      */
-    protected function getUnpaidSppBills(Mahasantri $mahasiswa)
+    public function getUnpaidSppBills(Mahasantri $mahasiswa)
     {
         // Get all unpaid bills that are SPP-related (simplified logic to match Console Command)
         return TagihanKuliah::where('mahasiswa_id', $mahasiswa->id)
@@ -162,9 +175,9 @@ class TerminalService
     }
 
     /**
-     * Determine if student should be terminated
+     * Determine if student should be terminated based on configurable criteria
      */
-    protected function shouldTerminateStudent(Mahasantri $mahasiswa, $unpaidBills)
+    public function shouldTerminateStudent(Mahasantri $mahasiswa, $unpaidBills)
     {
         $currentSemester = $mahasiswa->semester ?? 1;
         
@@ -173,36 +186,62 @@ class TerminalService
             return false;
         }
 
-        // Check if there are unpaid SPP bills that are overdue by more than 60 days
-        $criticalUnpaidBills = $unpaidBills->filter(function($bill) use ($currentSemester) {
-            // Skip installment payments (cicilan)
-            if ($bill->status === 'Cicilan' || $bill->isPartiallyPaid()) {
-                return false;
-            }
+        $config = $this->getTerminalConfig();
 
-            // Check if bill is from previous semesters
-            $billSemester = $this->extractSemesterFromBill($bill);
-            
-            if ($billSemester && $billSemester < ($currentSemester - 1)) {
-                return true;
-            }
+        // 0. Check minimum unpaid amount threshold
+        if ($config['min_amount'] > 0 && $unpaidBills->sum('amount') < $config['min_amount']) {
+            return false;
+        }
 
-            // FIXED: Check by due date - if overdue by more than 60 days
-            // Only consider bills that have due_date and are actually overdue
+        // Filter out installment payments that are actively being paid
+        $validBills = $unpaidBills->filter(function($bill) {
+            return !($bill->status === 'Cicilan' || $bill->isPartiallyPaid());
+        });
+
+        if ($validBills->isEmpty()) {
+            return false;
+        }
+
+        // 1. Check Days Overdue criteria
+        $hasOverdueDays = $validBills->contains(function($bill) use ($config) {
             if ($bill->due_date) {
                 $dueDate = Carbon::parse($bill->due_date);
-                $daysPastDue = $dueDate->diffInDays(Carbon::now(), false); // false = past dates are negative
-                
-                // Only terminate if due date is in the past AND more than 60 days overdue
-                if ($daysPastDue > 60) {
-                    return true;
-                }
+                $daysPastDue = $dueDate->diffInDays(Carbon::now(), false);
+                return $daysPastDue > $config['days_overdue'];
             }
-
             return false;
         });
 
-        return $criticalUnpaidBills->isNotEmpty();
+        // 2. Check Semester Overdue criteria
+        // Count distinct past semesters with unpaid bills
+        $unpaidPastSemesters = $validBills->map(function($bill) {
+            return $this->extractSemesterFromBill($bill);
+        })->filter()->unique()->filter(function($sem) use ($currentSemester) {
+            return $sem < $currentSemester;
+        });
+
+        $hasSemesterCountViolation = $unpaidPastSemesters->count() >= $config['unpaid_semesters'];
+
+        // Also check if any bill is older than the configured semester difference
+        $hasOldSemesterBill = $validBills->contains(function($bill) use ($currentSemester, $config) {
+            $billSemester = $this->extractSemesterFromBill($bill);
+            return $billSemester && ($currentSemester - $billSemester) >= $config['unpaid_semesters'];
+        });
+
+        $hasSemesterViolation = $hasSemesterCountViolation || $hasOldSemesterBill;
+
+        // 3. Evaluate criteria based on configured mode
+        switch ($config['mode']) {
+            case 'days':
+                return $hasOverdueDays;
+            case 'semesters':
+                return $hasSemesterViolation;
+            case 'both':
+                return $hasOverdueDays && $hasSemesterViolation;
+            case 'either':
+            default:
+                return $hasOverdueDays || $hasSemesterViolation;
+        }
     }
 
     /**
@@ -258,7 +297,7 @@ class TerminalService
             return $bill->desc . ' (Rp ' . number_format($bill->amount, 0, ',', '.') . ')';
         })->join(', ');
 
-        $reason = "Terminal otomatis karena tunggakan SPP: " . $billDetails;
+        $reason = "Dibekukan otomatis karena tunggakan SPP: " . $billDetails;
 
         $mahasiswa->update([
             'is_terminated' => true,
@@ -346,17 +385,25 @@ class TerminalService
      */
     public function getTerminalStatus(Mahasantri $mahasiswa)
     {
+        if ($mahasiswa->hasActiveDispensation()) {
+            return [
+                'status' => 'dispensation',
+                'message' => 'Mahasantri memiliki keringanan/dispensasi aktif hingga ' . Carbon::parse($mahasiswa->dispensation_until)->format('d/m/Y'),
+                'dispensation_info' => $mahasiswa->getTerminalInfo(),
+                'terminal_info' => $mahasiswa->getTerminalInfo()
+            ];
+        }
+
         if (!$mahasiswa->isTerminal()) {
             // Check if student has unpaid SPP that might lead to terminal
             $unpaidSppBills = $this->getUnpaidSppBills($mahasiswa);
             
             if ($unpaidSppBills->isNotEmpty()) {
                 $totalUnpaid = $unpaidSppBills->sum('amount');
-                $oldestBill = $unpaidSppBills->sortBy('due_date')->first();
                 
                 return [
                     'status' => 'warning',
-                    'message' => 'Peringatan: Anda memiliki tunggakan SPP sebesar Rp ' . number_format($totalUnpaid, 0, ',', '.'),
+                    'message' => 'Peringatan: Mahasantri memiliki tunggakan SPP sebesar Rp ' . number_format($totalUnpaid, 0, ',', '.'),
                     'unpaid_bills' => $unpaidSppBills,
                     'risk_level' => $this->calculateRiskLevel($mahasiswa, $unpaidSppBills)
                 ];
@@ -376,22 +423,26 @@ class TerminalService
     }
 
     /**
-     * Calculate risk level for terminal
+     * Calculate risk level for terminal based on configured criteria
      */
     protected function calculateRiskLevel(Mahasantri $mahasiswa, $unpaidBills)
     {
         $currentSemester = $mahasiswa->semester ?? 1;
-        $overdueBills = $unpaidBills->filter(function($bill) {
-            return $bill->due_date && Carbon::parse($bill->due_date)->isPast();
+        $config = $this->getTerminalConfig();
+
+        $overdueBills = $unpaidBills->filter(function($bill) use ($config) {
+            if (!$bill->due_date) return false;
+            $days = Carbon::parse($bill->due_date)->diffInDays(Carbon::now(), false);
+            return $days > 0;
         });
 
-        $criticalBills = $unpaidBills->filter(function($bill) use ($currentSemester) {
+        $criticalBills = $unpaidBills->filter(function($bill) use ($currentSemester, $config) {
             $billSemester = $this->extractSemesterFromBill($bill);
-            return $billSemester && $billSemester < ($currentSemester - 1);
+            return $billSemester && ($currentSemester - $billSemester) >= $config['unpaid_semesters'];
         });
 
-        if ($criticalBills->isNotEmpty()) {
-            return 'high'; // High risk - has bills from 2+ semesters ago
+        if ($criticalBills->isNotEmpty() || $this->shouldTerminateStudent($mahasiswa, $unpaidBills)) {
+            return 'high'; // High risk - violates terminal criteria
         }
 
         if ($overdueBills->count() >= 2) {
@@ -415,6 +466,10 @@ class TerminalService
             'terminated_at' => now(),
             'termination_reason' => $reason,
             'terminated_by' => $userId,
+            'dispensation_until' => null,
+            'dispensation_reason' => null,
+            'dispensation_by' => null,
+            'dispensation_at' => null,
         ]);
 
         Log::info('Student manually terminated', [
@@ -435,12 +490,56 @@ class TerminalService
             'terminated_at' => null,
             'termination_reason' => null,
             'terminated_by' => null,
+            'dispensation_until' => null,
+            'dispensation_reason' => null,
+            'dispensation_by' => null,
+            'dispensation_at' => null,
         ]);
 
         Log::info('Student reactivated', [
             'mahasiswa_id' => $mahasiswa->id,
             'mahasiswa_name' => $mahasiswa->name,
             'reactivated_by' => $userId
+        ]);
+    }
+
+    /**
+     * Grant dispensation / extension to a student
+     */
+    public function grantDispensation(Mahasantri $mahasiswa, $untilDate, $reason, $userId)
+    {
+        $mahasiswa->update([
+            'dispensation_until' => $untilDate,
+            'dispensation_reason' => $reason,
+            'dispensation_by' => $userId,
+            'dispensation_at' => now(),
+        ]);
+
+        Log::info('Student terminal dispensation granted', [
+            'mahasiswa_id' => $mahasiswa->id,
+            'mahasiswa_name' => $mahasiswa->name,
+            'dispensation_until' => $untilDate,
+            'reason' => $reason,
+            'granted_by' => $userId
+        ]);
+    }
+
+    /**
+     * Revoke dispensation / extension from a student
+     */
+    public function revokeDispensation(Mahasantri $mahasiswa, $userId)
+    {
+        $mahasiswa->update([
+            'dispensation_until' => null,
+            'dispensation_reason' => null,
+            'dispensation_by' => null,
+            'dispensation_at' => null,
+        ]);
+
+        Log::info('Student terminal dispensation revoked', [
+            'mahasiswa_id' => $mahasiswa->id,
+            'mahasiswa_name' => $mahasiswa->name,
+            'revoked_by' => $userId
         ]);
     }
 }

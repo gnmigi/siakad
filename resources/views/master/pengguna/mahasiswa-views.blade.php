@@ -123,6 +123,7 @@
                                     <div class="col-md-4">
                                         <label class="form-label">Gender</label>
                                         <select class="form-select" name="bio_gender">
+                                            <option value="">Pilih Jenis Kelamin</option>
                                             <option value="Laki-laki" {{ $mahasiswa->bio_gender == 'Laki-laki' ? 'selected' : '' }}>Laki-laki</option>
                                             <option value="Perempuan" {{ $mahasiswa->bio_gender == 'Perempuan' ? 'selected' : '' }}>Perempuan</option>
                                         </select>
@@ -391,11 +392,13 @@
                                     <div class="col-md-6">
                                         <div class="mb-3">
                                             <label class="form-label">Nomor KK</label>
-                                            <input type="text" class="form-control" name="numb_kk" value="{{ $mahasiswa->numb_kk }}">
+                                            <input type="text" class="form-control" name="numb_kk" maxlength="16" placeholder="Contoh: 6304xxxxxxxxxxxx (16 digit)" value="{{ $mahasiswa->numb_kk }}">
+                                            <small class="text-muted">16 digit Nomor Kartu Keluarga</small>
                                         </div>
                                         <div class="mb-3">
-                                            <label class="form-label">Nomor KTP</label>
-                                            <input type="text" class="form-control" name="numb_ktp" value="{{ $mahasiswa->numb_ktp }}">
+                                            <label class="form-label">Nomor KTP / NIK</label>
+                                            <input type="text" class="form-control" name="numb_ktp" maxlength="16" placeholder="Contoh: 6304xxxxxxxxxxxx (16 digit)" value="{{ $mahasiswa->numb_ktp }}">
+                                            <small class="text-muted">16 digit Nomor Induk Kependudukan</small>
                                         </div>
                                         <div class="mb-3">
                                             <label class="form-label">Nomor NIM</label>
@@ -409,7 +412,8 @@
                                         </div>
                                         <div class="mb-3">
                                             <label class="form-label">Nomor NISN</label>
-                                            <input type="text" class="form-control" name="numb_nisn" value="{{ $mahasiswa->numb_nisn }}">
+                                            <input type="text" class="form-control" name="numb_nisn" maxlength="10" placeholder="Contoh: 007xxxxxxx (10 digit)" value="{{ $mahasiswa->numb_nisn }}">
+                                            <small class="text-muted">10 digit Nomor Induk Siswa Nasional</small>
                                         </div>
                                     </div>
                                 </div>

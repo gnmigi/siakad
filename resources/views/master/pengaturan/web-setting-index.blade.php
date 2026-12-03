@@ -82,6 +82,9 @@
                         <a class="list-group-item list-group-item-action d-flex align-items-center {{ $isFinance ? 'active' : '' }}" id="whatsapp-tab" data-bs-toggle="tab" href="#whatsapp" role="tab">
                             <i class="fab fa-whatsapp me-2"></i> Pengaturan WhatsApp
                         </a>
+                        <a class="list-group-item list-group-item-action d-flex align-items-center" id="terminal-tab" data-bs-toggle="tab" href="#terminal" role="tab">
+                            <i class="fas fa-lock me-2"></i> Kriteria Pembekuan
+                        </a>
                     </div>
                 </div>
             </div>
@@ -92,6 +95,7 @@
                     <form action="{{ route($spref . 'pengaturan.web-settings-handle') }}" method="POST" enctype="multipart/form-data">
                         @csrf
                         @method('PATCH')
+                        <input type="hidden" name="active_tab" id="active_tab" value="{{ old('active_tab', session('active_tab', 'identity')) }}">
 
                         <div class="tab-content" id="settingsTabsContent">
                             @if(!$isFinance)
@@ -181,14 +185,14 @@
 
                                 <div class="row mt-3">
                                     <div class="col-md-6">
-                                        <label class="form-label">Jabatan Penandatangan</label>
+                                        <label class="form-label">Jabatan Penandatangan (Default / Fallback)</label>
                                         <input type="text" class="form-control" name="signature_title" value="{{ $webs->signature_title ?? 'Wakil Mudir Bidang Akademik' }}" placeholder="Wakil Mudir Bidang Akademik">
-                                        <small class="form-text text-muted">Jabatan yang akan muncul di print KRS</small>
+                                        <small class="form-text text-muted">Jabatan default untuk dokumen akademik (digunakan otomatis jika prodi belum memiliki Kaprodi)</small>
                                     </div>
                                     <div class="col-md-6">
-                                        <label class="form-label">Nama Penandatangan</label>
+                                        <label class="form-label">Nama Penandatangan (Default / Fallback)</label>
                                         <input type="text" class="form-control" name="signature_name" value="{{ $webs->signature_name }}" placeholder="Nama lengkap penandatangan">
-                                        <small class="form-text text-muted">Nama yang akan muncul di print KRS</small>
+                                        <small class="form-text text-muted">Nama default untuk dokumen akademik (KRS, KHS, Transkrip)</small>
                                     </div>
                                 </div>
                             </div>
@@ -266,6 +270,16 @@
                                     <div class="col-md-6">
                                         <label class="form-label">Max Login Attempts</label>
                                         <input type="number" class="form-control" name="max_login_attempts" value="{{ $webs->max_login_attempts }}">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-bold text-teal">
+                                            <i class="fas fa-scroll me-1"></i>Syarat Minimal SKS Risalah Ilmiah
+                                        </label>
+                                        <div class="input-group">
+                                            <input type="number" class="form-control" name="min_sks_risalah" value="{{ $webs->min_sks_risalah ?? 100 }}" min="0" max="250" placeholder="100">
+                                            <span class="input-group-text">SKS</span>
+                                        </div>
+                                        <small class="form-text text-muted">Batas minimal SKS yang telah lulus agar mahasiswa dapat mengajukan usulan judul risalah ilmiah / skripsi (Default: 100).</small>
                                     </div>
                                 </div>
 
@@ -507,6 +521,110 @@
                                             </div>
                                             <p class="text-muted">Mengecek status koneksi bot WhatsApp...</p>
                                         </div>
+
+                                        <div id="wa-pairing-box" class="mt-3 text-center">
+                                            <hr class="my-3">
+                                            <p class="text-muted mb-1"><i class="fas fa-link me-1"></i> Tautkan WhatsApp menggunakan <strong>Kode Pairing (Nomor HP)</strong>:</p>
+                                            <p class="text-muted small mb-2">Gunakan fitur ini saat bot belum tertaut ke WhatsApp. Kode pairing cepat kedaluwarsa, segera masukkan di HP setelah kode muncul.</p>
+                                            <div class="input-group" style="max-width:420px;margin:0 auto;">
+                                                <input type="text" id="wa-pairing-number" class="form-control text-center" placeholder="628xxx" value="6289520750872">
+                                                <button class="btn btn-warning" id="wa-pairing-btn" type="button">Minta Kode Pairing</button>
+                                            </div>
+                                            <div id="wa-pairing-result" class="mt-3"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Terminal / Freeze Criteria Tab -->
+                            <div class="tab-pane fade" id="terminal" role="tabpanel">
+                                <h3 class="card-title"><i class="fas fa-lock text-danger me-2"></i>Pengaturan Kriteria Batas Pembekuan Akun</h3>
+                                <p class="text-muted">Konfigurasi batasan tunggakan SPP yang memicu status pembekuan akun otomatis pada mahasantri, serta toleransi semester dan hari keterlambatan.</p>
+
+                                <div class="alert alert-light-info border">
+                                    <div class="d-flex">
+                                        <i class="fas fa-info-circle fa-2x text-info me-3 mt-1"></i>
+                                        <div>
+                                            <strong>Penjelasan Mekanisme Pembekuan Akun & Keringanan:</strong>
+                                            <ul class="mb-0 mt-1 ps-3">
+                                                <li>Status <strong>Dibekukan</strong> membatasi mahasantri dari akses pengisian KRS, KHS, dan layanan akademik tertentu hingga tunggakan dilunasi atau diberikan keringanan.</li>
+                                                <li>Admin atau Admin Keuangan dapat memberikan <strong>Keringanan / Dispensasi</strong> untuk mahasantri yang memiliki surat perjanjian pelunasan, dengan menentukan tanggal jatuh tempo baru.</li>
+                                                <li>Selama masa dispensasi aktif, mahasantri <strong>tetap dapat mengakses layanan akademik</strong> dan sistem auto-check tidak akan memblokir mereka hingga masa dispensasi habis.</li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-bold">Mode Kriteria Pembekuan</label>
+                                        <select class="form-select" name="terminal_criteria_mode" id="terminal_criteria_mode">
+                                            <option value="either" {{ ($webs->terminal_criteria_mode ?? 'either') === 'either' ? 'selected' : '' }}>
+                                                Salah Satu Terpenuhi (OR) - Hari Terlambat ATAU Semester Menunggak
+                                            </option>
+                                            <option value="both" {{ ($webs->terminal_criteria_mode ?? 'either') === 'both' ? 'selected' : '' }}>
+                                                Keduanya Harus Terpenuhi (AND) - Hari Terlambat DAN Semester Menunggak
+                                            </option>
+                                            <option value="days" {{ ($webs->terminal_criteria_mode ?? 'either') === 'days' ? 'selected' : '' }}>
+                                                Hanya Berdasarkan Hari Keterlambatan
+                                            </option>
+                                            <option value="semesters" {{ ($webs->terminal_criteria_mode ?? 'either') === 'semesters' ? 'selected' : '' }}>
+                                                Hanya Berdasarkan Jumlah Semester Menunggak
+                                            </option>
+                                        </select>
+                                        <small class="text-muted">Pilih bagaimana sistem mengevaluasi tunggakan SPP mahasantri.</small>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-bold">Batas Hari Keterlambatan</label>
+                                        <div class="input-group">
+                                            <input type="number" class="form-control" name="terminal_days_overdue" id="terminal_days_overdue" 
+                                                   value="{{ $webs->terminal_days_overdue ?? 60 }}" min="1" max="365">
+                                            <span class="input-group-text">Hari</span>
+                                        </div>
+                                        <small class="text-muted">Jumlah hari lewat dari jatuh tempo tagihan (Default: 60 hari).</small>
+                                    </div>
+                                </div>
+
+                                <div class="row g-3 mt-2">
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-bold">Batas Semester Menunggak</label>
+                                        <div class="input-group">
+                                            <input type="number" class="form-control" name="terminal_unpaid_semesters" id="terminal_unpaid_semesters" 
+                                                   value="{{ $webs->terminal_unpaid_semesters ?? 2 }}" min="1" max="14">
+                                            <span class="input-group-text">Semester</span>
+                                        </div>
+                                        <small class="text-muted">Mahasantri dibekukan jika menunggak minimal sejumlah semester ini (Misal: 2 semester belum bayar).</small>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-bold">Minimal Nominal Tunggakan (Opsional)</label>
+                                        <div class="input-group">
+                                            <span class="input-group-text">Rp</span>
+                                            <input type="number" class="form-control" name="terminal_min_amount" id="terminal_min_amount" 
+                                                   value="{{ (int)($webs->terminal_min_amount ?? 0) }}" min="0" step="10000">
+                                        </div>
+                                        <small class="text-muted">Total tunggakan minimal untuk memicu auto-pembekuan (0 = semua nominal).</small>
+                                    </div>
+                                </div>
+
+                                <div class="card mt-4 bg-light border-0">
+                                    <div class="card-body">
+                                        <h5 class="card-title text-secondary"><i class="fas fa-lightbulb text-warning me-2"></i>Panduan & Skenario Penggunaan</h5>
+                                        <div class="row g-3 small text-muted">
+                                            <div class="col-md-6">
+                                                <div class="p-3 border rounded bg-white h-100">
+                                                    <strong class="text-dark"><i class="fas fa-calendar-alt text-primary me-1"></i> Skenario 2 Semester Belum Bayar:</strong>
+                                                    <p class="mb-0 mt-1">Pilih Mode <em>Hanya Berdasarkan Jumlah Semester Menunggak</em> dengan batas <strong>2 Semester</strong>. Mahasantri yang belum membayar SPP dari 2 semester sebelumnya akan otomatis masuk daftar akun dibekukan.</p>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <div class="p-3 border rounded bg-white h-100">
+                                                    <strong class="text-dark"><i class="fas fa-clock text-warning me-1"></i> Skenario Fleksibel (Default):</strong>
+                                                    <p class="mb-0 mt-1">Pilih Mode <em>Salah Satu Terpenuhi (OR)</em> dengan batas <strong>60 Hari</strong> atau <strong>2 Semester</strong>. Kriteria mana pun yang terlampaui duluan akan mengaktifkan status dibekukan.</p>
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -617,6 +735,13 @@
                     this.classList.add('active');
                     target.classList.add('show', 'active');
 
+                    // Update active_tab input & URL hash & localStorage
+                    const tabName = this.getAttribute('href').replace('#', '');
+                    const activeTabInput = document.getElementById('active_tab');
+                    if (activeTabInput) activeTabInput.value = tabName;
+                    history.replaceState(null, null, '#' + tabName);
+                    localStorage.setItem('siakad_web_settings_tab', tabName);
+
                     // Handle WhatsApp status polling
                     if (this.id === 'whatsapp-tab') {
                         checkWhatsappStatus();
@@ -627,6 +752,15 @@
                     }
                 });
             });
+
+            // Activate tab on page load based on session, url hash, or localStorage
+            const initialTab = "{{ old('active_tab', session('active_tab', '')) }}" || window.location.hash.replace('#', '') || localStorage.getItem('siakad_web_settings_tab');
+            if (initialTab) {
+                const targetLink = document.querySelector(`[href="#${initialTab}"]`);
+                if (targetLink) {
+                    targetLink.click();
+                }
+            }
 
             // Handle email verification toggle
             const emailVerificationEnabled = document.getElementById('email_verification_enabled');
@@ -659,16 +793,22 @@
                 fetch("{{ route($spref . 'pengaturan.web-settings.whatsapp-status') }}")
                     .then(response => response.json())
                     .then(data => {
+                        const pairingBox = document.getElementById('wa-pairing-box');
                         if (data.status === 'connected') {
+                            // Jangan sembunyikan pairingBox hanya karena polling aktif, sebab bot.js tetap polling walau WA belum tertaut.
+                            // Sembunyikan hanya jika memang ada info user WA yang sudah tertaut dari gateway langsung.
+                            if (pairingBox) pairingBox.style.display = (data.user && data.user.id) ? 'none' : 'block';
+                            let pollDetail = data.diff_seconds !== undefined ? `<br><small class="text-success"><i class="fas fa-check-double me-1"></i>Bot Aktif (Polling terakhir: <strong>${Math.round(data.diff_seconds)} detik lalu</strong>)</small>` : '';
                             let userDetails = data.user && data.user.id ? `<br><small class="text-muted">Terhubung dengan nomor: <strong>${data.user.id.split(':')[0]}</strong></small>` : '';
                             statusContainer.innerHTML = `
                                 <div class="text-success mb-3">
                                     <i class="fas fa-circle-check fa-4x text-success"></i>
                                 </div>
-                                <h4 class="text-success mb-1">Terhubung (Connected)</h4>
-                                <p class="text-muted mb-0">Bot WhatsApp siap mengirimkan notifikasi. ${userDetails}</p>
+                                <h4 class="text-success mb-1">Bot Polling Aktif</h4>
+                                <p class="text-muted mb-0">Worker bot WhatsApp aktif berkomunikasi dengan server. ${pollDetail} ${userDetails}</p>
                             `;
                         } else if (data.status === 'qr' && data.qr) {
+                            if (pairingBox) pairingBox.style.display = 'block';
                             statusContainer.innerHTML = `
                                 <div class="mb-3">
                                     <img src="${data.qr}" alt="QR Code" class="img-thumbnail" style="max-width: 250px;">
@@ -677,23 +817,28 @@
                                 <p class="text-muted mb-0 small">Buka aplikasi WhatsApp di HP Anda -> Perangkat Tertaut -> Tautkan Perangkat, lalu scan kode di atas.<br>QR Code diperbarui otomatis.</p>
                             `;
                         } else if (data.status === 'connecting') {
+                            if (pairingBox) pairingBox.style.display = 'none';
                             statusContainer.innerHTML = `
                                 <div class="spinner-border text-warning mb-3" role="status"></div>
                                 <h4 class="text-warning mb-1">Sedang Menghubungkan...</h4>
                                 <p class="text-muted mb-0">Bot sedang bersiap/menginisialisasi koneksi. Mohon tunggu...</p>
                             `;
                         } else {
+                            if (pairingBox) pairingBox.style.display = 'block';
+                            let msg = data.message || 'Server bot WhatsApp belum aktif atau belum polling.';
                             statusContainer.innerHTML = `
                                 <div class="text-danger mb-3">
                                     <i class="fas fa-triangle-exclamation fa-4x text-danger"></i>
                                 </div>
-                                <h4 class="text-danger mb-1">Bot Offline / Putus</h4>
-                                <p class="text-muted mb-0">Server bot WhatsApp mati atau tidak dapat dijangkau dari Laravel.<br><small class="text-danger">Pastikan PM2 service <code>siakad-wa-bot</code> berjalan di VPS.</small></p>
+                                <h4 class="text-danger mb-1">Bot Offline</h4>
+                                <p class="text-muted mb-0">${msg}<br><small class="text-muted">Pastikan worker bot di VPS berjalan dan melakukan polling ke <code>/api/wa/outbox</code>.</small></p>
                             `;
                         }
                     })
                     .catch(error => {
                         console.error('Error fetching WA status:', error);
+                        const pairingBox = document.getElementById('wa-pairing-box');
+                        if (pairingBox) pairingBox.style.display = 'block';
                         statusContainer.innerHTML = `
                             <div class="text-danger mb-3">
                                 <i class="fas fa-triangle-exclamation fa-4x text-danger"></i>
@@ -702,6 +847,144 @@
                             <p class="text-muted mb-0">Terjadi kesalahan saat mengecek status koneksi bot WhatsApp.</p>
                         `;
                     });
+            }
+
+            // WhatsApp Pairing Code Request Handler
+            const pairingBtn = document.getElementById('wa-pairing-btn');
+            let activePairingPoll = null;
+            let activePairingCountdown = null;
+
+            function startPairingRequest() {
+                const numberInput = document.getElementById('wa-pairing-number');
+                const resultContainer = document.getElementById('wa-pairing-result');
+                const numberVal = numberInput ? numberInput.value.trim() : '';
+
+                if (!numberVal) {
+                    alert('Silakan masukkan nomor WhatsApp Anda terlebih dahulu.');
+                    return;
+                }
+
+                if (activePairingPoll) {
+                    clearInterval(activePairingPoll);
+                    activePairingPoll = null;
+                }
+                if (activePairingCountdown) {
+                    clearInterval(activePairingCountdown);
+                    activePairingCountdown = null;
+                }
+
+                pairingBtn.disabled = true;
+                resultContainer.innerHTML = '<div class="spinner-border spinner-border-sm text-warning me-2" role="status"></div><span class="text-muted">Mengirim permintaan pairing ke server...</span>';
+
+                const csrfToken = document.querySelector('meta[name="csrf-token"]') ? document.querySelector('meta[name="csrf-token"]').content : '{{ csrf_token() }}';
+
+                fetch("{{ route($spref . 'pengaturan.web-settings.pairing-request') }}", {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken
+                    },
+                    body: JSON.stringify({ number: numberVal })
+                })
+                .then(r => {
+                    if (!r.ok) throw new Error('HTTP ' + r.status);
+                    return r.json();
+                })
+                .then(d => {
+                    if (d.success) {
+                        resultContainer.innerHTML = '<p class="text-muted"><i class="fas fa-spinner fa-spin me-2"></i>Menunggu kode dari bot (bot polling tiap 10 detik)...</p>';
+                        let pollAttempts = 0;
+                        const requestedId = d.request_id || null;
+
+                        activePairingPoll = setInterval(() => {
+                            pollAttempts++;
+                            fetch("{{ route($spref . 'pengaturan.web-settings.pairing-status') }}", {
+                                headers: { 'Accept': 'application/json' }
+                            })
+                                .then(r => r.json())
+                                .then(x => {
+                                    const pairing = x.pairing;
+                                    const isMatchingRequest = pairing && pairing.code && (!requestedId || !pairing.request_id || pairing.request_id === requestedId);
+                                    if (isMatchingRequest) {
+                                        clearInterval(activePairingPoll);
+                                        activePairingPoll = null;
+                                        pairingBtn.disabled = false;
+
+                                        let secondsLeft = 60;
+                                        if (pairing.at) {
+                                            const ageSec = Math.floor((Date.now() - new Date(pairing.at).getTime()) / 1000);
+                                            secondsLeft = Math.max(0, 60 - Math.max(0, ageSec));
+                                        }
+
+                                        resultContainer.innerHTML = `
+                                            <div class="alert alert-warning py-3 text-center mb-0">
+                                                <div class="fw-bold mb-1"><i class="fab fa-whatsapp me-1 text-success"></i> Ketik di WhatsApp &rarr; Perangkat Tertaut &rarr; Tautkan dengan nomor telepon:</div>
+                                                <h2 class="mt-2 mb-2"><code id="wa-pairing-code-display" class="text-dark bg-white px-3 py-1 rounded border shadow-sm" style="letter-spacing: 2px;"></code></h2>
+                                                <div class="small text-muted mb-2" id="wa-pairing-expiry-note">
+                                                    Estimasi masa berlaku kode: <strong id="wa-pairing-timer">${secondsLeft}</strong> detik
+                                                </div>
+                                                <button type="button" class="btn btn-sm btn-outline-warning fw-bold" id="wa-pairing-refresh-btn">
+                                                    <i class="fas fa-rotate-right me-1"></i> Minta Kode Baru
+                                                </button>
+                                            </div>
+                                        `;
+                                        const codeEl = document.getElementById('wa-pairing-code-display');
+                                        if (codeEl) codeEl.textContent = pairing.code;
+
+                                        const refreshBtn = document.getElementById('wa-pairing-refresh-btn');
+                                        if (refreshBtn) {
+                                            refreshBtn.addEventListener('click', startPairingRequest);
+                                        }
+
+                                        activePairingCountdown = setInterval(() => {
+                                            secondsLeft--;
+                                            const timerEl = document.getElementById('wa-pairing-timer');
+                                            const noteEl = document.getElementById('wa-pairing-expiry-note');
+                                            if (!timerEl || !noteEl) {
+                                                clearInterval(activePairingCountdown);
+                                                activePairingCountdown = null;
+                                                return;
+                                            }
+                                            if (secondsLeft > 0) {
+                                                timerEl.textContent = secondsLeft;
+                                            } else {
+                                                clearInterval(activePairingCountdown);
+                                                activePairingCountdown = null;
+                                                noteEl.innerHTML = '<span class="text-danger fw-bold">Kode kemungkinan sudah kedaluwarsa. Klik "Minta Kode Baru" jika belum tertaut.</span>';
+                                            }
+                                        }, 1000);
+                                    } else if (pollAttempts >= 30) {
+                                        clearInterval(activePairingPoll);
+                                        activePairingPoll = null;
+                                        pairingBtn.disabled = false;
+                                        resultContainer.innerHTML = `
+                                            <p class="text-danger small mb-2">Waktu tunggu habis. Pastikan bot aktif polling dan belum tertaut ke WhatsApp.</p>
+                                            <button type="button" class="btn btn-sm btn-outline-warning fw-bold" id="wa-pairing-retry-btn">
+                                                <i class="fas fa-rotate-right me-1"></i> Minta Kode Baru
+                                            </button>
+                                        `;
+                                        const retryBtn = document.getElementById('wa-pairing-retry-btn');
+                                        if (retryBtn) {
+                                            retryBtn.addEventListener('click', startPairingRequest);
+                                        }
+                                    }
+                                })
+                                .catch(() => {});
+                        }, 2000);
+                    } else {
+                        pairingBtn.disabled = false;
+                        resultContainer.innerHTML = `<p class="text-danger small">${d.message || 'Gagal meminta kode pairing.'}</p>`;
+                    }
+                })
+                .catch(() => {
+                    pairingBtn.disabled = false;
+                    resultContainer.innerHTML = '<p class="text-danger small">Terjadi kesalahan koneksi saat meminta kode pairing.</p>';
+                });
+            }
+
+            if (pairingBtn) {
+                pairingBtn.addEventListener('click', startPairingRequest);
             }
 
             // Start polling if whatsapp tab is active by default

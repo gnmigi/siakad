@@ -100,7 +100,7 @@
             border-radius: 2rem;
             overflow: hidden;
             box-shadow: var(--card-shadow);
-            transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+            transition: transform 0.4s cubic-bezier(0.165, 0.84, 0.44, 1), opacity 0.4s cubic-bezier(0.165, 0.84, 0.44, 1), box-shadow 0.4s cubic-bezier(0.165, 0.84, 0.44, 1), background-color 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
             opacity: 0;
             transform: translateY(30px);
             background: white;
@@ -179,7 +179,7 @@
             font-weight: 600;
             text-transform: uppercase;
             letter-spacing: 0.5px;
-            transition: all 0.3s ease;
+            transition: transform 0.3s ease, opacity 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease;
             position: relative;
             overflow: hidden;
         }
@@ -216,7 +216,7 @@
             color: #667eea;
             padding: 0.75rem 1.25rem;
             font-weight: 600;
-            transition: all 0.3s ease;
+            transition: transform 0.3s ease, opacity 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease;
         }
 
         .pagination .page-item.active .page-link {
@@ -363,9 +363,9 @@
                         <div class="col-12 col-md-6 col-lg-4">
                             <div class="card news-card h-100">
                                 @if($announcement->photo)
-                                    <img src="{{ asset('storage/images/pengumuman/' . $announcement->photo) }}" class="card-img-top" alt="{{ $announcement->name }}">
+                                    <img loading="lazy" decoding="async" src="{{ asset('storage/images/pengumuman/' . $announcement->photo) }}" class="card-img-top" alt="{{ $announcement->name }}">
                                 @else
-                                    <img src="https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&q=80&w=1200&h=500" class="card-img-top" alt="{{ $announcement->name }}">
+                                    <img loading="lazy" decoding="async" src="https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&q=80&w=1200&h=500" class="card-img-top" alt="{{ $announcement->name }}">
                                 @endif
                                 <div class="card-body">
                                     <div class="d-flex align-items-center mb-3 flex-wrap">

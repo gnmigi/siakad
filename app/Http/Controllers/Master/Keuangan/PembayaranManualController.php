@@ -15,6 +15,7 @@ use App\Models\Keuangan\BankAccount;
 use App\Models\Keuangan\RiwayatPembayaran;
 use App\Models\Keuangan\Saldo;
 use App\Models\Keuangan\PaymentVerification;
+use App\Models\Keuangan\PaymentReceipt;
 use App\Models\Mahasantri;
 use App\Services\PaymentService;
 use App\Services\ReceiptGenerationService;
@@ -43,7 +44,7 @@ class PembayaranManualController extends Controller
     public function index(Request $request)
     {
         $user = Auth::user();
-        $data['webs'] = \App\Models\Pengaturan\WebSetting::first();
+        $data['webs'] = \App\Models\Pengaturan\WebSetting::getSettings();
         
         // Ensure webs object has required properties
         if (!$data['webs']) {
@@ -119,7 +120,7 @@ class PembayaranManualController extends Controller
                 'amount' => (float) ($verification->verified_amount ?? $trx?->total_amount ?? 0),
                 'amount_formatted' => 'Rp ' . number_format((float) ($verification->verified_amount ?? $trx?->total_amount ?? 0), 0, ',', '.'),
                 'created_at' => optional($verification->created_at)->format('d/m/Y H:i'),
-                'proof_url' => $verification->proof_file ? asset('storage/' . ltrim($verification->proof_file, '/')) : null,
+                'proof_url' => $verification->proof_file ? route('pembayaran.proof.show', ['filename' => basename($verification->proof_file)]) : null,
                 'transaction_id' => $trx?->id,
                 'transaction_code' => $trx?->transaction_code,
                 'mahasiswa_name' => $mahasiswa?->name,
@@ -235,6 +236,32 @@ class PembayaranManualController extends Controller
         }
 
         return redirect()->back()->with('success', 'Verifikasi ditolak. Status pembayaran menjadi gagal.');
+    }
+
+    /**
+     * Resend WhatsApp notification (with receipt proof image) to registered Finance Admins.
+     */
+    public function resendWaNotification(Request $request, $verificationId)
+    {
+        $verification = PaymentVerification::with([
+            'paymentTransaction.mahasiswa',
+            'paymentTransaction.tagihan.group.billingTemplate',
+            'paymentTransaction.bankAccount',
+        ])->findOrFail($verificationId);
+
+        $result = app(\App\Services\NotificationService::class)
+            ->notifyAdminWaNewVerification($verification, true);
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json($result, $result['success'] ? 200 : 422);
+        }
+
+        if (!$result['success']) {
+            return redirect()->back()->with('error', $result['message'] ?? 'Gagal mengirim ulang notifikasi WA.');
+        }
+
+        $mediaNote = !empty($result['has_media']) ? ' beserta gambar/file struk' : '';
+        return redirect()->back()->with('success', $result['message'] . " (Terkirim{$mediaNote}, bot akan memproses dalam ~10 detik).");
     }
 
     /**
@@ -410,9 +437,26 @@ class PembayaranManualController extends Controller
         $paymentMethods = PaymentMethod::where('is_active', true)->get();
         $bankAccounts = BankAccount::where('is_active', true)->get();
 
-        return view('master.keuangan.pembayaran-manual-create', compact(
-            'mahasiswa', 'tagihans', 'paymentMethods', 'bankAccounts'
-        ));
+        $user = Auth::user();
+        $data['webs'] = \App\Models\Pengaturan\WebSetting::getSettings();
+        if (!$data['webs']) {
+            $data['webs'] = (object) [
+                'school_apps' => 'SIAKAD',
+                'school_name' => 'Sistem Informasi Akademik',
+                'school_logo_hori' => asset('logo.png'),
+            ];
+        }
+        $data['spref'] = $user ? $user->prefix : '';
+        $data['menus'] = "Master Keuangan";
+        $data['pages'] = "Pembayaran Manual";
+        $data['academy'] = $data['webs']->school_apps . ' oleh ' . $data['webs']->school_name;
+        $data['paymentMethods'] = $paymentMethods;
+        $data['bankAccounts'] = $bankAccounts;
+        $data['user'] = $user;
+        $data['mahasiswa'] = $mahasiswa;
+        $data['tagihans'] = $tagihans;
+
+        return view('master.keuangan.pembayaran-manual-single-page', $data);
     }
 
     /**
@@ -479,12 +523,12 @@ class PembayaranManualController extends Controller
             // Parse date and set time to current server time to avoid 00:00:00 timestamp
             $paymentDateTime = Carbon::parse($request->payment_date)->setTimeFrom(now());
 
-            // Handle payment proof upload
+            // Handle payment proof upload (store in private storage disk: local)
             $paymentProofPath = null;
             if ($request->hasFile('payment_proof')) {
                 $file = $request->file('payment_proof');
                 $filename = 'manual_payment_' . time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
-                $paymentProofPath = $file->storeAs('payment_proofs', $filename, 'public');
+                $paymentProofPath = $file->storeAs('payment_proofs', $filename, 'local');
             }
 
             // FIXED: Process payments more efficiently - one transaction per tagihan
@@ -530,25 +574,25 @@ class PembayaranManualController extends Controller
                     ]
                 ]);
 
-                // FIXED: Update tagihan properly
+                // FIXED: Update tagihan properly (without duplicating PaymentTransaction activity log)
                 try {
-                    if ($amountForThisTagihan >= $tagihanRemainingAmount) {
-                        // Full payment - mark as completed
-                        $tagihan->update([
-                            'status' => TagihanKuliah::PAYMENT_SUKSES,
-                            'paid_amount' => $tagihan->amount,
-                            'remaining_amount' => 0,
-                            'paid_at' => $paymentDateTime,
-                            'is_installment' => false
-                        ]);
-                    } else {
-                        // Partial payment - use installment method
-                        $tagihan->addInstallmentPayment(
-                            $amountForThisTagihan, 
-                            $paymentDateTime,
-                            'Pembayaran manual oleh admin: ' . Auth::user()->name
-                        );
-                    }
+                    \App\Services\LogAktivitasService::withoutActivityLog(function () use ($tagihan, $amountForThisTagihan, $tagihanRemainingAmount, $paymentDateTime) {
+                        if ($amountForThisTagihan >= $tagihanRemainingAmount) {
+                            $tagihan->update([
+                                'status' => TagihanKuliah::PAYMENT_SUKSES,
+                                'paid_amount' => $tagihan->amount,
+                                'remaining_amount' => 0,
+                                'paid_at' => $paymentDateTime,
+                                'is_installment' => false
+                            ]);
+                        } else {
+                            $tagihan->addInstallmentPayment(
+                                $amountForThisTagihan,
+                                $paymentDateTime,
+                                'Pembayaran manual oleh admin: ' . Auth::user()->name
+                            );
+                        }
+                    });
                     
                     Log::info('Tagihan updated successfully', [
                         'tagihan_id' => $tagihan->id,
@@ -731,13 +775,18 @@ class PembayaranManualController extends Controller
             $paymentProofPath = $payment->payment_proof;
             if ($request->hasFile('payment_proof')) {
                 // Delete old file if exists
-                if ($paymentProofPath && Storage::disk('public')->exists($paymentProofPath)) {
-                    Storage::disk('public')->delete($paymentProofPath);
+                if ($paymentProofPath) {
+                    if (Storage::disk('local')->exists($paymentProofPath)) {
+                        Storage::disk('local')->delete($paymentProofPath);
+                    }
+                    if (Storage::disk('public')->exists($paymentProofPath)) {
+                        Storage::disk('public')->delete($paymentProofPath);
+                    }
                 }
 
                 $file = $request->file('payment_proof');
                 $filename = 'manual_payment_' . time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
-                $paymentProofPath = $file->storeAs('payment_proofs', $filename, 'public');
+                $paymentProofPath = $file->storeAs('payment_proofs', $filename, 'local');
             }
 
             // Update payment transaction
@@ -755,14 +804,16 @@ class PembayaranManualController extends Controller
                 'verified_by' => $request->paid_amount >= $payment->total_amount ? Auth::id() : null,
             ]);
 
-            // Update tagihan status
+            // Update tagihan status (without duplicating PaymentTransaction update log)
             if ($payment->tagihan) {
-                $payment->tagihan->update([
-                    'status' => $request->paid_amount >= $payment->total_amount ? 
-                        TagihanKuliah::PAYMENT_SUKSES : TagihanKuliah::PAYMENT_PENDING,
-                    'paid_at' => $request->paid_amount >= $payment->total_amount ? 
-                        Carbon::parse($request->payment_date) : null
-                ]);
+                \App\Services\LogAktivitasService::withoutActivityLog(function () use ($payment, $request) {
+                    $payment->tagihan->update([
+                        'status' => $request->paid_amount >= $payment->total_amount ?
+                            TagihanKuliah::PAYMENT_SUKSES : TagihanKuliah::PAYMENT_PENDING,
+                        'paid_at' => $request->paid_amount >= $payment->total_amount ?
+                            Carbon::parse($request->payment_date) : null
+                    ]);
+                });
             }
 
             // Update payment history
@@ -805,9 +856,14 @@ class PembayaranManualController extends Controller
         DB::beginTransaction();
 
         try {
-            // Delete payment proof file if exists
-            if ($payment->payment_proof && Storage::disk('public')->exists($payment->payment_proof)) {
-                Storage::disk('public')->delete($payment->payment_proof);
+            // Delete payment proof file if exists (check both local and public)
+            if ($payment->payment_proof) {
+                if (Storage::disk('local')->exists($payment->payment_proof)) {
+                    Storage::disk('local')->delete($payment->payment_proof);
+                }
+                if (Storage::disk('public')->exists($payment->payment_proof)) {
+                    Storage::disk('public')->delete($payment->payment_proof);
+                }
             }
 
             // Reset tagihan status
@@ -834,6 +890,173 @@ class PembayaranManualController extends Controller
             DB::rollback();
             return redirect()->route('keuangan.pembayaran-manual-index')
                 ->with('error', 'Gagal menghapus pembayaran: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Cancel/Void a completed manual payment transaction
+     */
+    public function cancelPayment(Request $request, $id)
+    {
+        $request->validate([
+            'reason' => 'nullable|string|max:500'
+        ]);
+
+        $transaction = PaymentTransaction::where('is_manual', true)->findOrFail($id);
+
+        if (!in_array($transaction->status, [PaymentTransaction::STATUS_VERIFIED, PaymentTransaction::STATUS_PAID])) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Hanya pembayaran dengan status verified atau paid yang dapat dibatalkan.'
+            ], 400);
+        }
+
+        DB::beginTransaction();
+
+        try {
+            $user = Auth::user();
+            $adminName = $user ? $user->name : 'Admin Keuangan';
+            $reason = trim($request->input('reason', '')) ?: 'Salah input / salah klik oleh admin';
+            $cancelNote = "Dibatalkan pada " . now()->format('d/m/Y H:i') . " oleh " . $adminName . " - Alasan: " . $reason;
+
+            $tagihan = $transaction->tagihan;
+            $paidAmountThisTx = (float) ($transaction->paid_amount ?: $transaction->total_amount ?: $transaction->amount ?: 0);
+
+            // 1. Revert TagihanKuliah
+            if ($tagihan) {
+                $history = is_array($tagihan->installment_history) ? $tagihan->installment_history : [];
+                
+                if (!empty($history)) {
+                    $newHistory = [];
+                    $removed = false;
+                    for ($i = count($history) - 1; $i >= 0; $i--) {
+                        if (!$removed && (float)($history[$i]['amount'] ?? 0) == $paidAmountThisTx) {
+                            $removed = true;
+                            continue;
+                        }
+                        $newHistory[] = $history[$i];
+                    }
+                    $history = array_reverse($newHistory);
+                }
+
+                $currentPaid = (float) ($tagihan->paid_amount ?? 0);
+                $newPaid = max(0, $currentPaid - $paidAmountThisTx);
+                $billTotal = (float) $tagihan->amount;
+                $newRemaining = max(0, $billTotal - $newPaid);
+                
+                $newStatus = TagihanKuliah::PAYMENT_PENDING;
+                $isInstallment = false;
+                $paidAt = null;
+
+                if ($newPaid > 0 && $newRemaining > 0) {
+                    $newStatus = 'Cicilan';
+                    $isInstallment = true;
+                    $paidAt = $tagihan->paid_at;
+                } elseif ($newPaid >= $billTotal && $billTotal > 0) {
+                    $newStatus = TagihanKuliah::PAYMENT_SUKSES;
+                    $paidAt = $tagihan->paid_at;
+                }
+
+                $tagihan->update([
+                    'paid_amount' => $newPaid,
+                    'remaining_amount' => $newRemaining,
+                    'status' => $newStatus,
+                    'is_installment' => $isInstallment,
+                    'installment_payments_count' => count($history),
+                    'installment_history' => empty($history) ? null : $history,
+                    'paid_at' => $paidAt,
+                    'notes' => trim(($tagihan->notes ? $tagihan->notes . "\n" : '') . $cancelNote)
+                ]);
+            }
+
+            // 2. Soft-delete Saldo records for this transaction
+            $saldos = Saldo::where('transaction_code', $transaction->transaction_code)->get();
+            if ($saldos->isEmpty() && $tagihan) {
+                $saldos = Saldo::where('tagihan_id', $tagihan->id)
+                    ->where('amount', $paidAmountThisTx)
+                    ->whereDate('created_at', $transaction->created_at->format('Y-m-d'))
+                    ->get();
+            }
+            foreach ($saldos as $saldo) {
+                $saldo->update([
+                    'desc' => $saldo->desc . ' [DIBATALKAN: ' . $reason . ']',
+                ]);
+                $saldo->delete();
+            }
+
+            // 3. Cancel and soft-delete PaymentReceipts
+            $receipts = PaymentReceipt::where('payment_transaction_id', $transaction->id)->get();
+            foreach ($receipts as $receipt) {
+                $receipt->update([
+                    'notes' => trim(($receipt->notes ? $receipt->notes . "\n" : '') . $cancelNote)
+                ]);
+                $receipt->delete();
+            }
+
+            // Also check accumulated receipts for this tagihan
+            if ($tagihan) {
+                $accumulatedReceipts = PaymentReceipt::where('tagihan_id', $tagihan->id)
+                    ->whereNotNull('receipt_data')
+                    ->get()
+                    ->filter(function ($item) {
+                        return (bool) data_get($item->receipt_data, 'is_accumulated_installment', false);
+                    });
+                foreach ($accumulatedReceipts as $accReceipt) {
+                    $accReceipt->update([
+                        'notes' => trim(($accReceipt->notes ? $accReceipt->notes . "\n" : '') . $cancelNote)
+                    ]);
+                    $accReceipt->delete();
+                }
+            }
+
+            // 4. Cancel and soft-delete RiwayatPembayaran
+            $riwayats = RiwayatPembayaran::where('payment_transaction_id', $transaction->id)->get();
+            foreach ($riwayats as $riwayat) {
+                $riwayat->update([
+                    'status' => 'cancelled',
+                    'notes' => trim(($riwayat->notes ? $riwayat->notes . "\n" : '') . $cancelNote)
+                ]);
+                $riwayat->delete();
+            }
+
+            // 5. Update PaymentTransaction status
+            $transaction->update([
+                'status' => PaymentTransaction::STATUS_CANCELLED,
+                'notes' => trim(($transaction->notes ? $transaction->notes . "\n" : '') . $cancelNote),
+                'metadata' => array_merge($transaction->metadata ?? [], [
+                    'cancelled' => true,
+                    'cancelled_at' => now()->toDateTimeString(),
+                    'cancelled_by' => $user ? $user->id : null,
+                    'cancelled_by_name' => $adminName,
+                    'cancellation_reason' => $reason
+                ])
+            ]);
+
+            DB::commit();
+
+            Log::info('Manual payment cancelled successfully', [
+                'transaction_id' => $id,
+                'transaction_code' => $transaction->transaction_code,
+                'amount' => $paidAmountThisTx,
+                'cancelled_by' => $adminName,
+                'reason' => $reason
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => "Pembayaran ({$transaction->transaction_code}) sebesar Rp " . number_format($paidAmountThisTx, 0, ',', '.') . " berhasil dibatalkan. Tagihan telah dikembalikan ke status semula dan catatan kas masuk telah dibersihkan."
+            ]);
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Cancel manual payment error: ' . $e->getMessage(), [
+                'transaction_id' => $id,
+                'trace' => $e->getTraceAsString()
+            ]);
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal membatalkan pembayaran: ' . $e->getMessage()
+            ], 500);
         }
     }
 
@@ -915,6 +1138,16 @@ class PembayaranManualController extends Controller
 
         $tagihans = $query->paginate($perPage, ['*'], 'page', $page);
             
+        // Collect tagihan IDs to fetch latest manual transactions in 1 query
+        $tagihanIds = $tagihans->pluck('id')->toArray();
+        $latestManualTransactions = PaymentTransaction::whereIn('tagihan_id', $tagihanIds)
+            ->where('is_manual', true)
+            ->whereIn('status', ['verified', 'paid'])
+            ->orderBy('id', 'desc')
+            ->get()
+            ->groupBy('tagihan_id')
+            ->map(fn($group) => $group->first());
+
         // Log all tagihan statuses for debugging
         Log::info('Paginated tagihans for mahasiswa', [
             'mahasiswa_id' => $mahasiswaId,
@@ -926,13 +1159,17 @@ class PembayaranManualController extends Controller
         ]);
 
         return response()->json([
-            'tagihans' => $tagihans->map(function ($tagihan) {
+            'tagihans' => $tagihans->map(function ($tagihan) use ($latestManualTransactions) {
                 $isPaid = in_array($tagihan->status, ['Sukses', 'sukses', 'SUKSES']);
                 $isPending = in_array($tagihan->status, ['Pending', 'pending', 'PENDING']);
                 $isInstallment = $tagihan->status === 'Cicilan' || $tagihan->isPartiallyPaid();
                 
                 // Calculate remaining amount for display
                 $remainingAmount = $tagihan->remaining_amount ?? ($tagihan->amount - ($tagihan->paid_amount ?? 0));
+
+                $latestTx = $latestManualTransactions->get($tagihan->id);
+                $canCancel = $latestTx !== null;
+                $txAmount = $latestTx ? ($latestTx->paid_amount ?: $latestTx->total_amount) : 0;
                 
                 return [
                     'id' => $tagihan->id,
@@ -954,7 +1191,14 @@ class PembayaranManualController extends Controller
                     'payment_percentage' => $tagihan->amount > 0 ? round((($tagihan->paid_amount ?? 0) / $tagihan->amount) * 100, 1) : 0,
                     'status' => $tagihan->status,
                     'category' => 'SPP',
-                    'bill_number' => $tagihan->code ?? '-'
+                    'bill_number' => $tagihan->code ?? '-',
+                    'can_cancel' => $canCancel,
+                    'latest_transaction_id' => $latestTx?->id,
+                    'latest_transaction_code' => $latestTx?->transaction_code,
+                    'latest_transaction_amount' => $txAmount,
+                    'formatted_latest_transaction_amount' => $latestTx ? ('Rp ' . number_format($txAmount, 0, ',', '.')) : '',
+                    'receipt_url' => $latestTx ? route('keuangan.pembayaran-manual-download-receipt', $latestTx->id) : route('keuangan.pembayaran-manual-tagihan-receipt', $tagihan->id),
+                    'has_receipt' => $isPaid || $latestTx !== null || ($tagihan->paid_amount ?? 0) > 0,
                 ];
             }),
             'pagination' => [
@@ -972,29 +1216,133 @@ class PembayaranManualController extends Controller
     }
 
     /**
-     * Download payment receipt
+     * Download / Stream payment receipt PDF
      */
     public function downloadReceipt($id)
     {
-        $payment = PaymentTransaction::with(['mahasiswa', 'tagihan', 'receipts'])
-            ->where('is_manual', true)
+        $transaction = PaymentTransaction::with(['mahasiswa', 'tagihan', 'paymentMethod', 'bankAccount', 'receipts'])
+            ->whereIn('status', ['verified', 'paid', 'sukses'])
             ->findOrFail($id);
 
-        if ($payment->receipts->isEmpty()) {
-            // Generate receipt if not exists
-            try {
-                $this->receiptService->generateReceipt($payment);
-                $payment->refresh(); // Reload to get the new receipt
-            } catch (\Exception $e) {
-                return redirect()->back()->with('error', 'Gagal menggenerate receipt: ' . $e->getMessage());
+        $expectedAmount = (int) ($transaction->paid_amount ?: $transaction->total_amount ?: $transaction->amount ?: 0);
+
+        // Get or create receipt
+        $receipt = $transaction->receipts()->first();
+        if (!$receipt) {
+            $receipt = PaymentReceipt::createFromTransaction($transaction);
+        } elseif (!(bool) data_get($receipt->receipt_data, 'is_accumulated_installment', false)) {
+            if ($expectedAmount > 0 && (int)$receipt->amount !== $expectedAmount) {
+                $receipt->update([
+                    'amount' => $expectedAmount,
+                    'amount_words' => '',
+                ]);
             }
         }
 
-        if ($payment->receipts->isNotEmpty()) {
-            return $this->receiptService->downloadReceipt($payment->receipts->first());
+        $mahasiswa = $transaction->mahasiswa;
+        $tagihan = $transaction->tagihan;
+        $webs = \App\Models\Pengaturan\WebSetting::getSettings();
+
+        $pdfData = [
+            'webs' => $webs,
+            'transaction' => $transaction,
+            'receipt' => $receipt,
+            'mahasiswa' => $mahasiswa,
+            'tagihan' => $tagihan,
+            'generated_at' => now(),
+            'institution' => [
+                'name' => $webs->school_name ?? 'Institusi Pendidikan',
+                'address' => $webs->school_address ?? 'Alamat Institusi',
+                'phone' => $webs->school_phone ?? '021-12345678',
+                'email' => $webs->school_email ?? 'info@institusi.ac.id',
+                'website' => config('app.url'),
+            ]
+        ];
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('mahasantri.pages.payment-receipt-pdf', $pdfData);
+        $pdf->setPaper('A4', 'portrait');
+        $receipt->incrementDownloadCount();
+
+        return $pdf->stream('kwitansi-' . $receipt->receipt_code . '.pdf');
+    }
+
+    /**
+     * Download / Stream receipt by Tagihan ID
+     */
+    public function downloadReceiptByTagihan($tagihanId)
+    {
+        $tagihan = TagihanKuliah::findOrFail($tagihanId);
+        
+        $transaction = PaymentTransaction::where('tagihan_id', $tagihan->id)
+            ->whereIn('status', ['verified', 'paid', 'sukses'])
+            ->orderBy('id', 'desc')
+            ->first();
+
+        if (!$transaction) {
+            // Check if this tagihan is covered by 100% scholarship
+            $isBeasiswa = ($tagihan->potongan_beasiswa >= ($tagihan->original_amount ?: $tagihan->amount))
+                || ($tagihan->beasiswa_persen >= 100)
+                || ($tagihan->amount == 0 && $tagihan->potongan_beasiswa > 0 && $tagihan->status === TagihanKuliah::PAYMENT_SUKSES);
+
+            if ($isBeasiswa) {
+                $receipt = PaymentReceipt::createOrGetBeasiswaReceipt($tagihan);
+                return $this->downloadReceipt($receipt->payment_transaction_id);
+            }
+
+            return redirect()->back()->with('error', 'Belum ada transaksi pembayaran yang terverifikasi untuk tagihan ini.');
         }
 
-        return redirect()->back()->with('error', 'Receipt tidak tersedia.');
+        return $this->downloadReceipt($transaction->id);
+    }
+
+    /**
+     * Download receipt / proof for 100% scholarship tagihan
+     */
+    public function downloadBeasiswaReceipt(TagihanKuliah $tagihan)
+    {
+        $receipt = PaymentReceipt::createOrGetBeasiswaReceipt($tagihan);
+        $mahasiswa = $tagihan->mahasiswa;
+        $webs = \App\Models\Pengaturan\WebSetting::getSettings();
+
+        $dummyTx = (object) [
+            'id' => null,
+            'transaction_code' => 'BEASISWA-' . $tagihan->code,
+            'paid_amount' => 0,
+            'total_amount' => $tagihan->original_amount ?: $tagihan->amount,
+            'amount' => $tagihan->original_amount ?: $tagihan->amount,
+            'paid_at' => $tagihan->paid_at ?: $tagihan->created_at,
+            'status' => 'verified',
+            'paymentMethod' => (object) [
+                'name' => 'Beasiswa (' . ($tagihan->beasiswa_keterangan ?: 'Beasiswa Penuh 100%') . ')'
+            ],
+            'bankAccount' => null,
+            'metadata' => [
+                'is_beasiswa' => true,
+                'beasiswa_persen' => $tagihan->beasiswa_persen ?? 100
+            ]
+        ];
+
+        $pdfData = [
+            'webs' => $webs,
+            'transaction' => $dummyTx,
+            'receipt' => $receipt,
+            'mahasiswa' => $mahasiswa,
+            'tagihan' => $tagihan,
+            'generated_at' => now(),
+            'institution' => [
+                'name' => $webs->school_name ?? 'Institusi Pendidikan',
+                'address' => $webs->school_address ?? 'Alamat Institusi',
+                'phone' => $webs->school_phone ?? '021-12345678',
+                'email' => $webs->school_email ?? 'info@institusi.ac.id',
+                'website' => config('app.url'),
+            ]
+        ];
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('mahasantri.pages.payment-receipt-pdf', $pdfData);
+        $pdf->setPaper('A4', 'portrait');
+        $receipt->incrementDownloadCount();
+
+        return $pdf->stream('kwitansi-beasiswa-' . $receipt->receipt_code . '.pdf');
     }
 
     /**

@@ -389,28 +389,124 @@
         [data-bs-theme="dark"] .quick-action-btn:hover {
             box-shadow: 0 15px 35px rgba(0, 0, 0, 0.3);
         }
+
+        /* Mobile Responsive Enhancements */
+        @media (max-width: 767.98px) {
+            .welcome-card .card-body {
+                padding: 1.25rem 1rem !important;
+            }
+            .welcome-card-content {
+                flex-direction: column !important;
+                text-align: center !important;
+                gap: 0.85rem !important;
+            }
+            .welcome-card-avatar {
+                width: 68px !important;
+                height: 68px !important;
+                margin: 0 auto !important;
+            }
+            .welcome-card-text {
+                margin-left: 0 !important;
+                text-align: center !important;
+            }
+            .welcome-card-text h3 {
+                font-size: 1.2rem !important;
+            }
+            .welcome-card-text p {
+                font-size: 0.82rem !important;
+                line-height: 1.4 !important;
+            }
+            .welcome-card-badge {
+                display: flex !important;
+                flex-wrap: wrap !important;
+                align-items: center !important;
+                justify-content: center !important;
+                gap: 6px !important;
+                margin-top: 0.25rem !important;
+            }
+            .badge-islamic {
+                padding: 0.35rem 0.85rem !important;
+                font-size: 0.8rem !important;
+                margin-bottom: 0 !important;
+            }
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr) !important;
+                gap: 0.75rem !important;
+                margin-bottom: 1.25rem !important;
+            }
+            .stat-card {
+                border-radius: 14px !important;
+            }
+            .stat-card .card-body {
+                padding: 0.85rem 0.75rem !important;
+            }
+            .stat-card .card-title {
+                font-size: 0.72rem !important;
+                margin-bottom: 0.25rem !important;
+            }
+            .stat-card h2 {
+                font-size: 1.35rem !important;
+                line-height: 1.1 !important;
+            }
+            .stat-icon {
+                width: 38px !important;
+                height: 38px !important;
+                border-radius: 10px !important;
+            }
+            .stat-icon i {
+                font-size: 1.1rem !important;
+            }
+            .stat-card .mt-3 {
+                margin-top: 0.5rem !important;
+            }
+            .stat-card .badge {
+                font-size: 0.65rem !important;
+                padding: 0.25rem 0.45rem !important;
+            }
+            .quick-action-btn {
+                padding: 0.85rem 0.5rem !important;
+                min-height: auto !important;
+                border-radius: 12px !important;
+            }
+            .quick-action-btn i {
+                font-size: 1.6rem !important;
+                margin-bottom: 0.4rem !important;
+            }
+            .quick-action-btn h6 {
+                font-size: 0.82rem !important;
+                margin-bottom: 0.15rem !important;
+            }
+            .quick-action-btn small {
+                font-size: 0.68rem !important;
+                line-height: 1.2 !important;
+                display: -webkit-box;
+                -webkit-line-clamp: 2;
+                -webkit-box-orient: vertical;
+                overflow: hidden;
+            }
+        }
     </style>
 @endsection
 
 @section('content')
     <div class="">
         <!-- Welcome Section -->
-        <div class="row mb-4">
+        <div class="row mb-3 mb-md-4">
             <div class="col-12">
                 <div class="card welcome-card">
-                    <div class="card-body p-4" style="position: relative; z-index: 1;">
-                        <div class="d-flex align-items-center">
-                            <div class="flex-shrink-0">
-                                <img src="{{ isset($user) && $user && $user->photo ? $user->photo : asset('storage/images/profile/default.jpg') }}" alt="Profile" class="rounded-circle border border-white border-3 pulse-animation" style="width: 90px; height: 90px; object-fit: cover;">
+                    <div class="card-body p-3 p-md-4" style="position: relative; z-index: 1;">
+                        <div class="welcome-card-content d-flex align-items-center">
+                            <div class="flex-shrink-0 text-center">
+                                <img src="{{ isset($user) && $user && $user->photo ? $user->photo : asset('storage/images/profile/default.jpg') }}" alt="Profile" class="rounded-circle border border-white border-3 pulse-animation welcome-card-avatar" style="width: 80px; height: 80px; object-fit: cover;" width="80" height="80" fetchpriority="high" decoding="async">
                             </div>
-                            <div class="flex-grow-1 ms-4">
+                            <div class="flex-grow-1 ms-md-4 welcome-card-text">
                                 <div class="islamic-greeting">بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيم</div>
-                                <h3 class="mb-2 fw-bold">Assalamu'alaikum, {{ isset($user) && $user ? $user->name : 'Admin' }}!</h3>
+                                <h3 class="mb-1 mb-md-2 fw-bold">Assalamu'alaikum, {{ isset($user) && $user ? $user->name : 'Admin' }}!</h3>
                                 <p class="mb-0 opacity-90">Selamat datang di Dashboard Ma'had Aly Maal Amin. Semoga Allah SWT memberikan keberkahan dalam setiap aktivitas hari ini.</p>
                             </div>
-                            <div class="flex-shrink-0 text-center">
-                                <div class="badge-islamic mb-3">
-                                    <i class="fas fa-calendar-islamic me-2"></i>{{ date('l') }}
+                            <div class="flex-shrink-0 text-center welcome-card-badge">
+                                <div class="badge-islamic mb-2 mb-md-3">
+                                    <i class="fas fa-calendar-alt me-1"></i>{{ date('l') }}
                                 </div>
                                 <div class="text-white fw-bold">{{ date('d F Y') }}</div>
                                 <div class="text-white-50 small">{{ date('H:i') }} WIB</div>
@@ -424,26 +520,19 @@
         <!-- Statistics Cards -->
         <div class="stats-grid">
             <div class="card stat-card text-white" style="background: linear-gradient(135deg, #2E8B57 0%, #228B22 100%);">
-                <div class="card-body p-4">
+                <div class="card-body p-3 p-md-4">
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
-                            <h6 class="card-title mb-2 opacity-90">Total Mahasantri</h6>
+                            <h6 class="card-title mb-1 mb-md-2 opacity-90">Total Mahasantri</h6>
                             <h2 class="mb-0 fw-bold">
-                                @php
-                                    try {
-                                        $totalMahasantri = \App\Models\Mahasantri::count();
-                                    } catch (\Exception $e) {
-                                        $totalMahasantri = 0;
-                                    }
-                                @endphp
-                                {{ number_format($totalMahasantri) }}
+                                {{ number_format($totalMahasiswa ?? 0) }}
                             </h2>
                         </div>
                         <div class="stat-icon">
-                            <i class="fas fa-user-graduate fa-2x"></i>
+                            <i class="fas fa-user-graduate"></i>
                         </div>
                     </div>
-                    <div class="mt-3">
+                    <div class="mt-2 mt-md-3">
                         <span class="badge bg-white bg-opacity-25">
                             <i class="fas fa-mosque me-1"></i> Santri Ma'had
                         </span>
@@ -452,26 +541,19 @@
             </div>
 
             <div class="card stat-card text-white" style="background: linear-gradient(135deg, #20c997 0%, #17a2b8 100%);">
-                <div class="card-body p-4">
+                <div class="card-body p-3 p-md-4">
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
-                            <h6 class="card-title mb-2 opacity-90">Program Studi</h6>
+                            <h6 class="card-title mb-1 mb-md-2 opacity-90">Program Studi</h6>
                             <h2 class="mb-0 fw-bold">
-                                @php
-                                    try {
-                                        $totalProdi = \App\Models\Akademik\ProgramStudi::count();
-                                    } catch (\Exception $e) {
-                                        $totalProdi = 0;
-                                    }
-                                @endphp
-                                {{ number_format($totalProdi) }}
+                                {{ number_format($totalProdi ?? 0) }}
                             </h2>
                         </div>
                         <div class="stat-icon">
-                            <i class="fas fa-graduation-cap fa-2x"></i>
+                            <i class="fas fa-graduation-cap"></i>
                         </div>
                     </div>
-                    <div class="mt-3">
+                    <div class="mt-2 mt-md-3">
                         <span class="badge bg-white bg-opacity-25">
                             <i class="fas fa-university me-1"></i> Prodi Aktif
                         </span>
@@ -480,26 +562,19 @@
             </div>
 
             <div class="card stat-card text-white" style="background: linear-gradient(135deg, #ffc107 0%, #fd7e14 100%);">
-                <div class="card-body p-4">
+                <div class="card-body p-3 p-md-4">
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
-                            <h6 class="card-title mb-2 opacity-90">Dosen & Ustadz</h6>
+                            <h6 class="card-title mb-1 mb-md-2 opacity-90">Dosen & Ustadz</h6>
                             <h2 class="mb-0 fw-bold">
-                                @php
-                                    try {
-                                        $totalDosen = \App\Models\Dosen::count();
-                                    } catch (\Exception $e) {
-                                        $totalDosen = 0;
-                                    }
-                                @endphp
-                                {{ number_format($totalDosen) }}
+                                {{ number_format($totalDosen ?? 0) }}
                             </h2>
                         </div>
                         <div class="stat-icon">
-                            <i class="fas fa-chalkboard-teacher fa-2x"></i>
+                            <i class="fas fa-chalkboard-teacher"></i>
                         </div>
                     </div>
-                    <div class="mt-3">
+                    <div class="mt-2 mt-md-3">
                         <span class="badge bg-white bg-opacity-25">
                             <i class="fas fa-user-tie me-1"></i> Tenaga Pengajar
                         </span>
@@ -508,26 +583,19 @@
             </div>
 
             <div class="card stat-card text-white" style="background: linear-gradient(135deg, #6f42c1 0%, #e83e8c 100%);">
-                <div class="card-body p-4">
+                <div class="card-body p-3 p-md-4">
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
-                            <h6 class="card-title mb-2 opacity-90">Pengumuman</h6>
+                            <h6 class="card-title mb-1 mb-md-2 opacity-90">Pengumuman</h6>
                             <h2 class="mb-0 fw-bold">
-                                @php
-                                    try {
-                                        $totalPengumuman = \App\Models\Publikasi\Pengumuman::where('status', 'Publish')->count();
-                                    } catch (\Exception $e) {
-                                        $totalPengumuman = 0;
-                                    }
-                                @endphp
-                                {{ number_format($totalPengumuman) }}
+                                {{ number_format(isset($recentAnnouncements) ? $recentAnnouncements->count() : 0) }}
                             </h2>
                         </div>
                         <div class="stat-icon">
-                            <i class="fas fa-bullhorn fa-2x"></i>
+                            <i class="fas fa-bullhorn"></i>
                         </div>
                     </div>
-                    <div class="mt-3">
+                    <div class="mt-2 mt-md-3">
                         <span class="badge bg-white bg-opacity-25">
                             <i class="fas fa-calendar-alt me-1"></i> Aktif
                         </span>
@@ -633,38 +701,38 @@
                         </div>
                     </div>
                     <div class="card-body">
-                        <div class="row">
-                            <div class="col-md-3">
+                        <div class="row g-2 g-md-3">
+                            <div class="col-6 col-md-3">
                                 <a href="{{ route((isset($spref) ? $spref : 'master.') . 'pengguna.mahasiswa-render') }}" class="quick-action-btn btn-primary-custom">
                                     <div class="text-center">
-                                        <i class="fas fa-user-plus fa-3x mb-3"></i>
+                                        <i class="fas fa-user-plus fa-2x fa-md-3x mb-2 mb-md-3"></i>
                                         <h6 class="mb-1 fw-bold">Daftar Mahasantri</h6>
                                         <small>Tambah mahasantri baru ke Ma'had</small>
                                     </div>
                                 </a>
                             </div>
-                            <div class="col-md-3">
+                            <div class="col-6 col-md-3">
                                 <a href="{{ route((isset($spref) ? $spref : 'master.') . 'akademik.prodi-render') }}" class="quick-action-btn btn-success-custom">
                                     <div class="text-center">
-                                        <i class="fas fa-graduation-cap fa-3x mb-3"></i>
+                                        <i class="fas fa-graduation-cap fa-2x fa-md-3x mb-2 mb-md-3"></i>
                                         <h6 class="mb-1 fw-bold">Program Studi</h6>
                                         <small>Kelola program studi Ma'had</small>
                                     </div>
                                 </a>
                             </div>
-                            <div class="col-md-3">
+                            <div class="col-6 col-md-3">
                                 <a href="{{ route((isset($spref) ? $spref : 'master.') . 'publikasi.pengumuman-render') }}" class="quick-action-btn btn-info-custom">
                                     <div class="text-center">
-                                        <i class="fas fa-bullhorn fa-3x mb-3"></i>
+                                        <i class="fas fa-bullhorn fa-2x fa-md-3x mb-2 mb-md-3"></i>
                                         <h6 class="mb-1 fw-bold">Buat Pengumuman</h6>
                                         <small>Publikasi pengumuman penting</small>
                                     </div>
                                 </a>
                             </div>
-                            <div class="col-md-3">
+                            <div class="col-6 col-md-3">
                                 <a href="{{ route((isset($spref) ? $spref : 'master.') . 'akademik.krs-render') }}" class="quick-action-btn btn-warning-custom">
                                     <div class="text-center">
-                                        <i class="fas fa-file-alt fa-3x mb-3"></i>
+                                        <i class="fas fa-file-alt fa-2x fa-md-3x mb-2 mb-md-3"></i>
                                         <h6 class="mb-1 fw-bold">Kelola KRS</h6>
                                         <small>Manajemen Kartu Rencana Studi</small>
                                     </div>
@@ -679,7 +747,7 @@
 @endsection
 
 @section('custom-js')
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="{{ asset('dist/assets/extensions/chart.js/chart.umd.js') }}" defer></script>
     <script>
         document.addEventListener('DOMContentLoaded', function() {
             // Mahasantri Distribution Chart

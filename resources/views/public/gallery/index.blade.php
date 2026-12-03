@@ -18,7 +18,7 @@
             border-radius: 1rem;
             overflow: hidden;
             box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-            transition: all 0.3s ease;
+            transition: transform 0.3s ease, opacity 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease;
             opacity: 0;
             transform: translateY(20px);
             background: var(--tblr-card-bg);
@@ -266,9 +266,9 @@
                             <div class="card gallery-card h-100" data-image="{{ asset('storage/images/galeri/' . $gallery->photo) }}" data-title="{{ $gallery->name }}" data-description="{{ strip_tags($gallery->content) }}" data-category="{{ $gallery->kategori ? $gallery->kategori->name : 'Galeri' }}" data-date="{{ $gallery->created_at->format('d M Y') }}">
                                 <div class="position-relative">
                                     @if($gallery->photo)
-                                        <img src="{{ asset('storage/images/galeri/' . $gallery->photo) }}" class="card-img-top" alt="{{ $gallery->name }}">
+                                        <img loading="lazy" decoding="async" src="{{ asset('storage/images/galeri/' . $gallery->photo) }}" class="card-img-top" alt="{{ $gallery->name }}">
                                     @else
-                                        <img src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&q=80&w=1200&h=500" class="card-img-top" alt="{{ $gallery->name }}">
+                                        <img loading="lazy" decoding="async" src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&q=80&w=1200&h=500" class="card-img-top" alt="{{ $gallery->name }}">
                                     @endif
                                     <div class="gallery-overlay">
                                         <div class="gallery-overlay-content">
@@ -325,7 +325,7 @@
     <div id="lightbox" class="lightbox">
         <div class="lightbox-content">
             <span class="lightbox-close">&times;</span>
-            <img id="lightbox-img" src="" alt="">
+            <img loading="lazy" decoding="async" id="lightbox-img" src="" alt="">
             <div class="lightbox-info">
                 <h4 id="lightbox-title"></h4>
                 <p id="lightbox-description"></p>

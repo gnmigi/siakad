@@ -19,7 +19,7 @@ class GedungController extends Controller
     public function renderGedung()
     {
         $user = Auth::user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Master";
         $data['pages'] = "Gedung";

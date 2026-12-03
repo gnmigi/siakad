@@ -239,32 +239,54 @@ class PaymentReceipt extends Model
     {
         $prefix = 'RCP';
         $date = now()->format('Ymd');
-        $sequence = static::whereDate('created_at', today())->count() + 1;
-        $paddedSequence = str_pad($sequence, 4, '0', STR_PAD_LEFT);
         
-        return $prefix . $date . $paddedSequence;
+        $latest = static::withTrashed()
+            ->where('receipt_number', 'like', $prefix . $date . '%')
+            ->orderBy('receipt_number', 'desc')
+            ->value('receipt_number');
+            
+        $nextSequence = 1;
+        if ($latest && preg_match('/^' . preg_quote($prefix . $date, '/') . '(\d+)$/', $latest, $matches)) {
+            $nextSequence = (int)$matches[1] + 1;
+        }
+
+        do {
+            $number = $prefix . $date . str_pad($nextSequence, 4, '0', STR_PAD_LEFT);
+            $nextSequence++;
+        } while (static::withTrashed()->where('receipt_number', $number)->exists());
+
+        return $number;
     }
 
     public static function generateReceiptCode()
     {
         $prefix = 'KWT';
         $date = now()->format('Ymd');
-        $random = strtoupper(substr(md5(uniqid()), 0, 6));
-        
-        return $prefix . $date . $random;
+
+        do {
+            $random = strtoupper(substr(md5(uniqid(mt_rand(), true)), 0, 6));
+            $code = $prefix . $date . $random;
+        } while (static::withTrashed()->where('receipt_code', $code)->exists());
+
+        return $code;
     }
 
     public static function createFromTransaction(PaymentTransaction $transaction)
     {
+        $paidAmount = (int) ($transaction->paid_amount ?: $transaction->total_amount ?: $transaction->amount ?: 0);
+        $tagihanName = $transaction->tagihan->desc ?? $transaction->tagihan->name ?? 'Tagihan Akademik';
+        $isCicilan = ($transaction->tagihan && in_array(strtolower($transaction->tagihan->status), ['cicilan']))
+            || ($transaction->paid_amount > 0 && $transaction->paid_amount < ($transaction->total_amount ?: $transaction->amount));
+
         return static::create([
             'receipt_number' => static::generateReceiptNumber(),
             'receipt_code' => static::generateReceiptCode(),
             'payment_transaction_id' => $transaction->id,
             'mahasiswa_id' => $transaction->mahasiswa_id,
             'tagihan_id' => $transaction->tagihan_id,
-            'amount' => $transaction->total_amount,
+            'amount' => $paidAmount,
             'amount_words' => '', // Will be generated when needed
-            'description' => 'Pembayaran ' . $transaction->tagihan->name ?? 'Tagihan Akademik',
+            'description' => 'Pembayaran ' . $tagihanName . ($isCicilan ? ' (Cicilan)' : ''),
             'receipt_type' => self::TYPE_DIGITAL,
             'status' => self::STATUS_DRAFT,
         ]);

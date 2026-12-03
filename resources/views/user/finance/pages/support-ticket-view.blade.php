@@ -122,7 +122,7 @@
                                 </div>
                             </div>
                             <div class="col-lg-9">
-                                <p>{!! $item->message !!}</p>
+                                <p>{!! nl2br(e(strip_tags($item->message))) !!}</p>
                             </div>
 
                         </div>
@@ -149,7 +149,7 @@
                         </div>
                     </div>
                     <div class="col-lg-9">
-                        <p>{!! $ticket->message !!}</p>
+                        <p>{!! nl2br(e(strip_tags($ticket->message))) !!}</p>
                     </div>
                 </div>
             </div>

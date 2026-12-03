@@ -12,7 +12,7 @@ class JalurPendaftaranController extends Controller
 {
     public function renderJalur()
     {
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = '';
         $data['menus'] = 'PMB';
         $data['pages'] = 'Jalur Pendaftaran';

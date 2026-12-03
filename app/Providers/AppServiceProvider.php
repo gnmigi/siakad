@@ -32,6 +32,9 @@ class AppServiceProvider extends ServiceProvider
         Carbon::setLocale('id');
         date_default_timezone_set('Asia/Jakarta');
         
+        // Enforce Bootstrap 5 pagination globally for Tabler compatibility
+        \Illuminate\Pagination\Paginator::useBootstrapFive();
+        
         // Register observers for auto-terminal functionality
         TagihanKuliah::observe(TagihanKuliahObserver::class);
         \App\Models\Keuangan\PaymentTransaction::observe(\App\Observers\PaymentTransactionObserver::class);

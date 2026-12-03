@@ -56,6 +56,12 @@ class BillingTemplate extends Model
         'grace_period_days' => 7,
     ];
 
+    protected $appends = [
+        'due_date_formula_display',
+        'status_display',
+        'type_display',
+    ];
+
     // Relationships
     public function createdBy()
     {
@@ -138,27 +144,62 @@ class BillingTemplate extends Model
         return max(0, $finalAmount); // Ensure non-negative amount
     }
 
-    // Method to evaluate conditions
+    // Method to evaluate conditions safely without eval()
     protected function evaluateCondition($condition, $mahasiswa, $additionalData = [])
     {
-        // Simple condition evaluation
         // Examples: "semester >= 5", "program_id == 2", "kelas_id == 1"
-        
-        // Replace variables with actual values
-        $condition = str_replace('semester', $mahasiswa->semester ?? 0, $condition);
-        $condition = str_replace('program_id', $mahasiswa->prodi_id ?? 0, $condition);
-        $condition = str_replace('kelas_id', $mahasiswa->kelas_id ?? 0, $condition);
-        
-        // Add additional data variables
-        foreach ($additionalData as $key => $value) {
-            $condition = str_replace($key, $value, $condition);
+        if (!is_string($condition) || trim($condition) === '') {
+            return false;
         }
 
-        // Evaluate the condition safely
+        $variables = array_merge([
+            'semester' => (int) ($mahasiswa->semester ?? 0),
+            'program_id' => (int) ($mahasiswa->prodi_id ?? 0),
+            'kelas_id' => (int) ($mahasiswa->kelas_id ?? 0),
+        ], $additionalData);
+
+        foreach ($variables as $key => $value) {
+            if (is_scalar($value) || is_null($value)) {
+                $safeVal = is_numeric($value) ? (string) $value : (string) ((int) $value);
+                $condition = preg_replace('/\b' . preg_quote((string) $key, '/') . '\b/', $safeVal, $condition);
+            }
+        }
+
         try {
-            return eval("return $condition;");
-        } catch (\Exception $e) {
-            // Log error and return false for safety
+            $orGroups = explode('||', $condition);
+            foreach ($orGroups as $orExpr) {
+                $andParts = explode('&&', $orExpr);
+                $andMatch = true;
+                foreach ($andParts as $atom) {
+                    $atom = trim($atom, " \t\n\r\0\x0B()");
+                    if (!preg_match('/^(-?\d+(?:\.\d+)?)\s*(===|!==|>=|<=|==|!=|>|<)\s*(-?\d+(?:\.\d+)?)$/', $atom, $m)) {
+                        Log::warning("Unsupported billing condition expression blocked", ['atom' => $atom]);
+                        $andMatch = false;
+                        break;
+                    }
+                    $left = (float) $m[1];
+                    $op = $m[2];
+                    $right = (float) $m[3];
+                    $res = match ($op) {
+                        '===', '==' => $left == $right,
+                        '!==', '!=' => $left != $right,
+                        '>=' => $left >= $right,
+                        '<=' => $left <= $right,
+                        '>' => $left > $right,
+                        '<' => $left < $right,
+                        default => false,
+                    };
+                    if (!$res) {
+                        $andMatch = false;
+                        break;
+                    }
+                }
+                if ($andMatch) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (\Throwable $e) {
             Log::error("Error evaluating billing condition: $condition", ['error' => $e->getMessage()]);
             return false;
         }
@@ -174,39 +215,48 @@ class BillingTemplate extends Model
             return null;
         }
 
-        $startDate = $startDate ? Carbon::parse($startDate) : now();
-
-        // Parse formula like "semester_start + 30 days", "now + 1 month", etc.
+        // Parse formula like "semester_start + 30 days", "now + 3 weeks", etc.
         if (strpos($formula, '+') !== false) {
-            [$base, $addition] = explode(' + ', $formula, 2);
+            [$base, $addition] = explode('+', $formula, 2);
             
-            $baseDate = $this->parseBaseDate($base, $startDate);
-            return $this->addTimeToDate($baseDate, $addition);
+            $baseDate = $this->parseBaseDate(trim($base), $startDate);
+            return $this->addTimeToDate($baseDate, trim($addition));
         }
 
         return $this->parseBaseDate($formula, $startDate);
     }
 
-    protected function parseBaseDate($base, $fallback)
+    protected function parseBaseDate($base, $fallback = null)
     {
         switch (trim($base)) {
             case 'now':
                 return now();
             case 'semester_start':
-                // You might want to get this from TahunAkademik or configuration
-                return $fallback;
+                if ($fallback) {
+                    return Carbon::parse($fallback)->copy();
+                }
+                $activeTaka = \App\Models\Akademik\TahunAkademik::where('status', 'Aktif')->first();
+                if ($activeTaka && $activeTaka->created_at) {
+                    return Carbon::parse($activeTaka->created_at)->copy();
+                }
+                return now();
             case 'month_start':
                 return now()->startOfMonth();
             case 'year_start':
                 return now()->startOfYear();
             default:
-                return Carbon::parse($base);
+                try {
+                    return Carbon::parse($base);
+                } catch (\Exception $e) {
+                    return now();
+                }
         }
     }
 
     protected function addTimeToDate($date, $addition)
     {
         $addition = trim($addition);
+        $date = Carbon::parse($date)->copy();
         
         if (strpos($addition, 'day') !== false) {
             $days = (int) str_replace(['days', 'day'], '', $addition);
@@ -326,10 +376,19 @@ class BillingTemplate extends Model
     public static function getDueDateFormulas()
     {
         return [
+            'semester_start + 3 weeks' => '3 minggu setelah awal semester',
+            'semester_start + 6 weeks' => '6 minggu setelah awal semester',
             'semester_start + 30 days' => '30 hari setelah awal semester',
             'semester_start + 45 days' => '45 hari setelah awal semester',
+            'semester_start + 1 month' => '1 bulan setelah awal semester',
+            'semester_start + 2 months' => '2 bulan setelah awal semester',
+            'now + 14 days' => '14 hari dari sekarang',
+            'now + 3 weeks' => '3 minggu dari sekarang',
+            'now + 6 weeks' => '6 minggu dari sekarang',
             'now + 30 days' => '30 hari dari sekarang',
             'now + 60 days' => '60 hari dari sekarang',
+            'now + 1 month' => '1 bulan dari sekarang',
+            'now + 2 months' => '2 bulan dari sekarang',
             'no_due_date' => 'Tidak ada tempo',
         ];
     }
@@ -337,8 +396,38 @@ class BillingTemplate extends Model
     // Method to get due date formula display
     public function getDueDateFormulaDisplayAttribute()
     {
+        if (empty($this->due_date_formula) || $this->due_date_formula === 'no_due_date' || $this->due_date_formula === 'tidak_ada_tempo') {
+            return 'Tidak ada tempo';
+        }
+
         $formulas = self::getDueDateFormulas();
-        return $formulas[$this->due_date_formula] ?? $this->due_date_formula;
+        if (isset($formulas[$this->due_date_formula])) {
+            return $formulas[$this->due_date_formula];
+        }
+
+        // Parse custom formula: e.g. "now + 3 weeks" or "semester_start + 15 days"
+        if (strpos($this->due_date_formula, '+') !== false) {
+            [$base, $addition] = explode('+', $this->due_date_formula, 2);
+            $base = trim($base);
+            $addition = trim($addition);
+
+            $baseText = ($base === 'semester_start') ? 'setelah awal semester' : 'dari sekarang';
+
+            if (preg_match('/(\d+)\s*(days?|weeks?|months?)/i', $addition, $matches)) {
+                $num = $matches[1];
+                $unit = strtolower($matches[2]);
+                $unitText = 'hari';
+                if (strpos($unit, 'week') !== false) {
+                    $unitText = 'minggu';
+                } elseif (strpos($unit, 'month') !== false) {
+                    $unitText = 'bulan';
+                }
+
+                return "{$num} {$unitText} {$baseText}";
+            }
+        }
+
+        return $this->due_date_formula;
     }
 
     // Method to check if template has no due date

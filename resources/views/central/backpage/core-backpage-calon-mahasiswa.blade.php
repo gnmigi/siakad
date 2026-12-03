@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="id">
 
 <head>
   <meta charset="utf-8" />
@@ -8,13 +8,159 @@
   <meta name="csrf-token" content="{{ csrf_token() }}">
   @PwaHead
 
-  <title>{{ (isset($menus) ? $menus . ' - ' : '') . $pages . ' - ' . $academy }}</title>
+  <title>{{ (isset($menus) ? $menus . ' - ' : '') . (isset($pages) ? $pages : '') . ' - ' . ($academy ?? (isset($webs) && $webs->school_name ? $webs->school_name : config('app.name', 'SIAKAD'))) }}</title>
+  <!-- PRECONNECT TO CDNs -->
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+
   <!-- PAGE STYLES & GLOBAL MANDATORY STYLES -->
-  <link href="./libs/jsvectormap/dist/jsvectormap.css" rel="stylesheet" />
-  <link href="{{ asset('dashboard') }}/dist/css/tabler.css" rel="stylesheet" />
+  <link href="{{ asset('dashboard') }}/dist/css/tabler.min.css" rel="stylesheet" />
   <!-- PLUGINS STYLES -->
-  <link href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css" rel="stylesheet">
+  <link href="{{ asset('dist/assets/extensions/flatpickr/flatpickr.min.css') }}" rel="stylesheet">
+  <link rel="stylesheet" href="{{ asset('vendor/fontawesome/css/all.min.css') }}">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.29.0/dist/tabler-icons.min.css" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.29.0/dist/tabler-icons.min.css"></noscript>
   @yield('custom-css')
+  <style>
+    /* Sticky Top Bar (Desktop & Mobile) */
+    @media (min-width: 992px) {
+      :root,
+      :host,
+      html {
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+      }
+
+      aside.navbar-vertical {
+        overflow-y: auto !important;
+        scrollbar-width: thin !important;
+        scrollbar-color: rgba(255, 255, 255, 0.15) transparent !important;
+      }
+
+      aside.navbar-vertical::-webkit-scrollbar {
+        width: 5px !important;
+      }
+
+      aside.navbar-vertical::-webkit-scrollbar-track {
+        background: transparent !important;
+      }
+
+      aside.navbar-vertical::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.15) !important;
+        border-radius: 4px !important;
+      }
+
+      aside.navbar-vertical::-webkit-scrollbar-thumb:hover {
+        background: rgba(255, 255, 255, 0.3) !important;
+      }
+
+      header.navbar.d-lg-flex {
+        position: sticky !important;
+        top: 0 !important;
+        z-index: 1020 !important;
+        background-color: var(--tblr-navbar-bg, var(--tblr-bg-surface)) !important;
+        box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+      }
+    }
+
+    @media (max-width: 991.98px) {
+      aside.navbar-vertical {
+        position: sticky !important;
+        top: 0 !important;
+        z-index: 1020 !important;
+        box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+      }
+      aside.navbar-vertical .container-fluid {
+        position: relative !important;
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        min-height: 60px !important;
+        padding: 0 1rem !important;
+      }
+      aside.navbar-vertical .navbar-toggler {
+        position: relative !important;
+        z-index: 2 !important;
+        padding: 6px !important;
+        width: 36px !important;
+        height: 36px !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        border-radius: 8px !important;
+        margin: 12px 0 !important;
+        border: 1px solid rgba(255, 255, 255, 0.15) !important;
+        color: #ffffff !important;
+      }
+      aside.navbar-vertical .navbar-toggler-icon {
+        filter: brightness(100) !important;
+      }
+      aside.navbar-vertical .navbar-brand {
+        position: absolute !important;
+        left: 50% !important;
+        top: 30px !important;
+        transform: translate(-50%, -50%) !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        z-index: 1 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+      }
+      aside.navbar-vertical .navbar-brand a {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+      }
+      aside.navbar-vertical .navbar-brand img {
+        max-height: 38px !important;
+        max-width: 140px !important;
+        height: 38px !important;
+        width: auto !important;
+        object-fit: contain !important;
+      }
+      aside.navbar-vertical .navbar-nav.d-lg-none {
+        position: relative !important;
+        z-index: 2 !important;
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        gap: 6px !important;
+        margin: 12px 0 !important;
+      }
+      aside.navbar-vertical .navbar-nav.d-lg-none .nav-item {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        margin: 0 !important;
+      }
+      aside.navbar-vertical .navbar-nav.d-lg-none .nav-link {
+        align-items: center !important;
+        justify-content: center !important;
+        width: 34px !important;
+        height: 34px !important;
+        padding: 0 !important;
+        border-radius: 8px !important;
+        color: #ffffff !important;
+      }
+      aside.navbar-vertical .navbar-collapse {
+        max-height: calc(100vh - 65px);
+        overflow-y: auto;
+      }
+      html[data-bs-theme="dark"] .mobile-theme-btn-dark {
+        display: none !important;
+      }
+      html[data-bs-theme="dark"] .mobile-theme-btn-light {
+        display: flex !important;
+      }
+      html:not([data-bs-theme="dark"]) .mobile-theme-btn-light {
+        display: none !important;
+      }
+      html:not([data-bs-theme="dark"]) .mobile-theme-btn-dark {
+        display: flex !important;
+      }
+    }
+  </style>
 </head>
 
 <body class="layout-fluid">
@@ -35,10 +181,47 @@
         <!-- BEGIN NAVBAR LOGO -->
         <div class="navbar-brand navbar-brand-autodark">
           <a href="{{ route('root.home-index') }}" aria-label="Tabler">
-            <img src="{{ $webs->school_logo_hori }}" style="max-height: 64px; max-width: 200px; height: auto; width: auto; object-fit: contain;" alt="Logo">
+            <img src="{{ (isset($webs) && $webs->school_logo_hori) ? $webs->school_logo_hori : asset('logo.png') }}" style="max-height: 40px; max-width: 140px; height: auto; width: auto; object-fit: contain;" alt="Logo">
           </a>
         </div>
         <!-- END NAVBAR LOGO -->
+
+        <!-- MOBILE NAV TOOLS (Theme, Notification, Profile Avatar) -->
+        <div class="navbar-nav flex-row d-lg-none align-items-center">
+            <div class="nav-item">
+                <a href="?theme=dark" class="nav-link mobile-theme-btn-dark" title="Enable dark mode" data-bs-toggle="tooltip" data-bs-placement="bottom">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-1">
+                        <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+                    </svg>
+                </a>
+                <a href="?theme=light" class="nav-link mobile-theme-btn-light" title="Enable light mode" data-bs-toggle="tooltip" data-bs-placement="bottom">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-1">
+                        <path d="M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0" />
+                        <path d="M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7" />
+                    </svg>
+                </a>
+            </div>
+            <div class="nav-item dropdown">
+                <a href="#" class="nav-link d-flex lh-1 p-0" data-bs-toggle="dropdown" aria-label="Open user menu">
+                    <span class="avatar avatar-sm" style="background-image: url({{ ($user && $user->photo) ? $user->photo : asset('storage/images/profile/default.jpg') }})"></span>
+                </a>
+                <div class="dropdown-menu dropdown-menu-end dropdown-menu-arrow">
+                    <a href="{{ route('camaba.profile-render') }}" class="dropdown-item">Profile</a>
+                    <div class="dropdown-divider"></div>
+                    <a href="{{ route('camaba.handle-logout') }}" class="dropdown-item text-danger fw-semibold" onclick="event.preventDefault(); document.getElementById('mobile-camaba-logout-form').submit();">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-inline me-1 text-danger" width="20" height="20" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2" />
+                            <path d="M9 12h12l-3 -3" />
+                            <path d="M18 15l3 -3" />
+                        </svg>
+                        Logout
+                    </a>
+                    <form id="mobile-camaba-logout-form" action="{{ route('camaba.handle-logout') }}" method="POST" style="display:none;">
+                        @csrf
+                    </form>
+                </div>
+            </div>
+        </div>
 
         <!-- SIDEBAR MENU -->
         <div class="collapse navbar-collapse" id="sidebar-menu">
@@ -164,7 +347,51 @@
                     <path d="M9 17v1a3 3 0 0 0 6 0v-1"/>
                   </svg>
                   @php
-                    $notificationCount = \App\Models\Publikasi\Pengumuman::where('status', 'Publish')->count();
+                    $camabaNotifData = \Illuminate\Support\Facades\Cache::remember('camaba_header_notifications', 300, function () {
+                        try {
+                            $count = \App\Models\Publikasi\Pengumuman::where('status', 'Publish')->count();
+                            $items = collect();
+
+                            $pengumuman = \App\Models\Publikasi\Pengumuman::where('status', 'Publish')
+                                ->latest()
+                                ->take(3)
+                                ->get();
+                            foreach ($pengumuman as $item) {
+                                $items->push([
+                                    'type' => 'pengumuman',
+                                    'title' => 'Pengumuman: ' . $item->name,
+                                    'description' => strip_tags($item->content ?? $item->description ?? ''),
+                                    'url' => '#',
+                                    'date' => $item->created_at,
+                                    'status' => 'red'
+                                ]);
+                            }
+
+                            $berita = \App\Models\Publikasi\Berita::where('status', 'Publish')
+                                ->latest()
+                                ->take(2)
+                                ->get();
+                            foreach ($berita as $item) {
+                                $items->push([
+                                    'type' => 'berita',
+                                    'title' => 'Info: ' . $item->name,
+                                    'description' => strip_tags($item->content ?? $item->description ?? ''),
+                                    'url' => '#',
+                                    'date' => $item->created_at,
+                                    'status' => 'green'
+                                ]);
+                            }
+
+                            return [
+                                'count' => $count,
+                                'notifications' => $items->sortByDesc('date')->take(4)->values(),
+                            ];
+                        } catch (\Exception $e) {
+                            return ['count' => 0, 'notifications' => collect()];
+                        }
+                    });
+                    $notificationCount = $camabaNotifData['count'];
+                    $notifications = $camabaNotifData['notifications'];
                   @endphp
                   @if($notificationCount > 0)
                     <span class="badge bg-red"></span>
@@ -176,49 +403,6 @@
                       <h3 class="card-title">Pengumuman Terbaru</h3>
                     </div>
                     <div class="list-group list-group-flush list-group-hoverable">
-                      @php
-                        // Get latest pengumuman and berita for notifications
-                        $notifications = collect();
-                        
-                        try {
-                            $pengumuman = \App\Models\Publikasi\Pengumuman::where('status', 'Publish')
-                                ->latest()
-                                ->take(3)
-                                ->get();
-                            
-                            foreach($pengumuman as $item) {
-                                $notifications->push([
-                                    'type' => 'pengumuman',
-                                    'title' => 'Pengumuman: ' . $item->name,
-                                    'description' => strip_tags($item->content ?? $item->description ?? ''),
-                                    'url' => '#',
-                                    'date' => $item->created_at,
-                                    'status' => 'red'
-                                ]);
-                            }
-                            
-                            $berita = \App\Models\Publikasi\Berita::where('status', 'Publish')
-                                ->latest()
-                                ->take(2)
-                                ->get();
-                            
-                            foreach($berita as $item) {
-                                $notifications->push([
-                                    'type' => 'berita',
-                                    'title' => 'Info: ' . $item->name,
-                                    'description' => strip_tags($item->content ?? $item->description ?? ''),
-                                    'url' => '#',
-                                    'date' => $item->created_at,
-                                    'status' => 'green'
-                                ]);
-                            }
-                            
-                            $notifications = $notifications->sortByDesc('date')->take(4);
-                        } catch (\Exception $e) {
-                            // Fallback to empty collection if tables don't exist
-                            $notifications = collect();
-                        }
-                      @endphp
                       
                       @forelse($notifications as $notification)
                         <div class="list-group-item">
@@ -280,11 +464,11 @@
       <!-- END NAVBAR -->
 
       <!-- MAIN CONTENT -->
-      <div class="page-body">
+      <main class="page-body">
         <div class="container-xl">
           @yield('content')
         </div>
-      </div>
+      </main>
 
       <!-- FOOTER -->
       <footer class="footer footer-transparent d-print-none">
@@ -308,6 +492,7 @@
 
   <!-- SCRIPTS -->
   <script src="{{ asset('dashboard') }}/dist/js/tabler.min.js"></script>
+  @include('core-themes.components.top-progress-bar')
   @yield('custom-js')
 </body>
 

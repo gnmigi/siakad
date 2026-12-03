@@ -236,7 +236,7 @@ class PaymentWebhookController extends Controller
                         "signature_key" => "manual_sync_" . time()
                     ]);
                     
-                    $webhookResult = $this->gatewayService->handleWebhook($webhookData);
+                    $webhookResult = $this->gatewayService->handleWebhook($webhookData, true);
                     
                     Log::info("🚀 Manual sync webhook processed", [
                         "transaction_code" => $transactionCode,

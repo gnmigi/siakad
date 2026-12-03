@@ -1,6 +1,12 @@
 @extends('core-themes.core-backpage')
 
 @section('content')
+@php
+    $prefix = isset($spref) ? $spref : (auth()->user() ? auth()->user()->prefix : '');
+    $backRoute = \Illuminate\Support\Facades\Route::has($prefix . 'akademik.krs-render') ? route($prefix . 'akademik.krs-render') : (\Illuminate\Support\Facades\Route::has('akademik.krs-render') ? route('akademik.krs-render') : url('/web-admin/akademik/krs'));
+    $approveRoute = \Illuminate\Support\Facades\Route::has($prefix . 'akademik.krs-approve') ? route($prefix . 'akademik.krs-approve', $krs->id) : route('akademik.krs-approve', $krs->id);
+    $rejectRoute = \Illuminate\Support\Facades\Route::has($prefix . 'akademik.krs-reject') ? route($prefix . 'akademik.krs-reject', $krs->id) : route('akademik.krs-reject', $krs->id);
+@endphp
 <div class="row row-deck row-cards">
     <!-- KRS Header Information -->
     <div class="col-12">
@@ -8,7 +14,7 @@
             <div class="card-header">
                 <h3 class="card-title">Detail KRS Mahasantri</h3>
                 <div class="card-actions">
-                    <a href="{{ route($spref . 'akademik.krs-render') }}" class="btn btn-outline-secondary">
+                    <a href="{{ $backRoute }}" class="btn btn-outline-secondary">
                         <svg xmlns="http://www.w3.org/2000/svg" class="icon" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
                             <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
                             <path d="M5 12l14 0" />
@@ -72,7 +78,7 @@
                 <div class="row mt-3">
                     <div class="col-12">
                         <div class="btn-list">
-                            <form method="POST" action="{{ route($spref . 'akademik.krs-approve', $krs->id) }}" class="d-inline">
+                            <form method="POST" action="{{ $approveRoute }}" class="d-inline">
                                 @csrf
                                 @method('PATCH')
                                 <button type="submit" class="btn btn-success" onclick="return confirm('Yakin ingin menyetujui KRS ini?')">
@@ -254,7 +260,7 @@
 <div class="modal modal-blur fade" id="rejectionModal" tabindex="-1" role="dialog" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" role="document">
         <div class="modal-content">
-            <form method="POST" action="{{ route($spref . 'akademik.krs-reject', $krs->id) }}">
+            <form method="POST" action="{{ $rejectRoute }}">
                 @csrf
                 @method('PATCH')
                 <div class="modal-header">

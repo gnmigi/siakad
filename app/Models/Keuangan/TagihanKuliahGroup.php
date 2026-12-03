@@ -116,8 +116,12 @@ class TagihanKuliahGroup extends Model
             return $this->total_amount;
         }
         
-        // Calculate from actual tagihan if available
-        if ($this->tagihanKuliahs()->exists()) {
+        if (array_key_exists('actual_tagihan_count', $this->attributes)) {
+            if ((int) $this->attributes['actual_tagihan_count'] > 0) {
+                return (float) ($this->attributes['actual_tagihan_sum'] ?? 0);
+            }
+        } elseif ($this->tagihanKuliahs()->exists()) {
+            // Calculate from actual tagihan if available
             return $this->tagihanKuliahs()->sum('amount');
         }
         
@@ -210,6 +214,9 @@ class TagihanKuliahGroup extends Model
      */
     public function getActualStudentCount()
     {
+        if (array_key_exists('actual_tagihan_count', $this->attributes)) {
+            return (int) $this->attributes['actual_tagihan_count'];
+        }
         return $this->tagihanKuliahs()->count();
     }
 
@@ -219,7 +226,9 @@ class TagihanKuliahGroup extends Model
     public function isAmountSynchronized()
     {
         $actualCount = $this->getActualStudentCount();
-        $actualTotal = $this->tagihanKuliahs()->sum('amount');
+        $actualTotal = array_key_exists('actual_tagihan_sum', $this->attributes)
+            ? (float) ($this->attributes['actual_tagihan_sum'] ?? 0)
+            : $this->tagihanKuliahs()->sum('amount');
         
         if ($actualCount === 0) {
             return true; // No tagihan yet, consider synchronized

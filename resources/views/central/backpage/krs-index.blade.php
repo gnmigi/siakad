@@ -1,7 +1,7 @@
 @extends('central.backpage.core-backpage-mahasiswa')
 
 @section('custom-css')
-    <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css" rel="stylesheet">
+    <link href="{{ asset('dist/assets/extensions/sweetalert2/sweetalert2.min.css') }}" rel="stylesheet">
     <style>
         .krs-card {
             background: var(--tblr-card-bg, white);
@@ -106,6 +106,54 @@
         [data-bs-theme="dark"] .course-details {
             color: var(--tblr-muted);
         }
+
+        /* Responsive buttons for mobile */
+        .btn-group-responsive {
+            display: inline-flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        @media (max-width: 767.98px) {
+            .krs-card {
+                padding: 1rem;
+            }
+            .btn-group-responsive,
+            .krs-card .btn-group {
+                display: flex !important;
+                flex-wrap: wrap !important;
+                width: 100% !important;
+                gap: 8px !important;
+            }
+            .btn-group-responsive > .btn,
+            .btn-group-responsive > a,
+            .btn-group-responsive > button,
+            .krs-card .btn-group > .btn,
+            .krs-card .btn-group > a,
+            .krs-card .btn-group > button {
+                flex: 1 1 calc(50% - 8px) !important;
+                min-width: 105px !important;
+                border-radius: 8px !important;
+                margin-left: 0 !important;
+                justify-content: center !important;
+                text-align: center !important;
+                font-size: 0.85rem !important;
+                padding: 0.5rem 0.75rem !important;
+                white-space: nowrap !important;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .btn-group-responsive > .btn,
+            .btn-group-responsive > a,
+            .btn-group-responsive > button,
+            .krs-card .btn-group > .btn,
+            .krs-card .btn-group > a,
+            .krs-card .btn-group > button {
+                flex: 1 1 100% !important;
+                width: 100% !important;
+            }
+        }
     </style>
 @endsection
 
@@ -122,16 +170,57 @@
                     </h2>
                 </div>
                 <div class="col-auto ms-auto d-print-none">
-                    @if(!$currentKrs)
-                        <a href="{{ route('mahasiswa.krs.create', ['semester' => $selectedSemester]) }}" class="btn btn-primary">
-                            <i class="fas fa-plus me-2"></i>
-                            Buat KRS Semester {{ $selectedSemester }}
+                    @if(isset($activeCuti) && $activeCuti)
+                        <a href="{{ route('mahasiswa.cuti.index') }}" class="btn btn-warning text-dark fw-bold">
+                            <i class="fas fa-pause-circle me-1"></i> Sedang Cuti (Lihat Info)
                         </a>
+                    @elseif(!$currentKrs)
+                        @if(isset($isKrsLocked) && $isKrsLocked)
+                            <button type="button" class="btn btn-secondary disabled" title="Pengisian KRS sedang ditutup">
+                                <i class="fas fa-lock me-2"></i>
+                                Buat KRS (Ditutup)
+                            </button>
+                        @else
+                            <a href="{{ route('mahasiswa.krs.create', ['semester' => $selectedSemester]) }}" class="btn btn-primary">
+                                <i class="fas fa-plus me-2"></i>
+                                Buat KRS Semester {{ $selectedSemester }}
+                            </a>
+                        @endif
                     @endif
                 </div>
             </div>
         </div>
     </div>
+
+    @if(isset($activeCuti) && $activeCuti)
+    <div class="container-xl mb-3">
+        <div class="alert alert-warning d-flex align-items-center shadow-sm" style="border-left: 5px solid #d97706;" role="alert">
+            <i class="fas fa-pause-circle fa-2x me-3 text-warning"></i>
+            <div class="flex-grow-1">
+                <h4 class="alert-title mb-1 fw-bold">Status Cuti Akademik Aktif</h4>
+                <div class="text-secondary small">
+                    Anda sedang berstatus <strong>Cuti Akademik</strong> resmi pada Semester {{ $activeCuti->semester }} (No. SK: {{ $activeCuti->nomor_surat ?? '-' }}). 
+                    Akses perkuliahan dan pengisian KRS dinonaktifkan selama masa cuti berlangsung.
+                </div>
+            </div>
+            <a href="{{ route('mahasiswa.cuti.download-surat', $activeCuti->id) }}" target="_blank" class="btn btn-sm btn-outline-dark ms-2">
+                Unduh SK Cuti
+            </a>
+        </div>
+    </div>
+    @endif
+
+    @if(isset($isKrsLocked) && $isKrsLocked && empty($activeCuti))
+    <div class="container-xl mb-3">
+        <div class="alert alert-warning d-flex align-items-center shadow-sm" style="border-left: 5px solid #f59f00;" role="alert">
+            <i class="fas fa-lock fa-2x me-3 text-warning"></i>
+            <div>
+                <h4 class="alert-title mb-1 fw-bold">Pengisian KRS Ditutup</h4>
+                <div class="text-secondary">{{ $krsLockMessage ?? 'Silahkan tunggu sampai pemberitahuan bisa isi KRS.' }}</div>
+            </div>
+        </div>
+    </div>
+    @endif
 
     @if($semestersWithStatus->count() > 0)
     <div class="container-xl mb-3">
@@ -217,8 +306,8 @@
                         @if($currentKrs->status == 'draft')
                             <span class="status-badge status-draft">Draft</span>
                         @elseif($currentKrs->status == 'submitted')
-                            <span class="status-badge status-submitted">Disubmit</span>
-                        @elseif($currentKrs->status == 'disetujui')
+                            <span class="status-badge status-submitted">Menunggu Persetujuan</span>
+                        @elseif(in_array($currentKrs->status, ['approved', 'disetujui']))
                             <span class="status-badge status-approved">Disetujui</span>
                         @elseif($currentKrs->status == 'rejected')
                             <span class="status-badge bg-danger text-white border-0 shadow-sm">Ditolak</span>
@@ -228,7 +317,8 @@
                         Total SKS: <strong>{{ $currentKrs->total_sks ?? 0 }}</strong>
                     </div>
                 </div>
-            </div> @if($currentKrs->status == 'rejected' && $currentKrs->rejection_reason)
+            </div>
+            @if($currentKrs->status == 'rejected' && $currentKrs->rejection_reason)
                 <div class="alert mt-4 mb-2 border-0 shadow-sm d-flex align-items-start" 
                      style="background-color: rgba(220, 53, 69, 0.1); border-radius: 12px; border-left: 4px solid #dc3545 !important;" 
                      role="alert">
@@ -247,25 +337,40 @@
             @endif
             
             @if($currentKrs->status == 'draft')
+                <div class="alert alert-warning border-0 shadow-sm d-flex align-items-center mb-3 mt-3" style="border-radius: 10px; background: rgba(245, 159, 0, 0.12); border-left: 4px solid #f59f00 !important;">
+                    <i class="fas fa-exclamation-circle fa-2x me-3 text-warning"></i>
+                    <div>
+                        <h4 class="alert-title mb-1 fw-bold text-warning">KRS Anda Masih Berstatus Draft</h4>
+                        <div class="text-secondary small">
+                            Mata kuliah sudah Anda pilih (Total {{ $currentKrs->total_sks ?? 0 }} SKS), namun <strong>belum diajukan</strong>. Pastikan menekan tombol <strong>"Submit KRS"</strong> di bawah agar rencana studi Anda dapat ditinjau dan disetujui oleh Dosen Penasehat / Bagian Akademik.
+                        </div>
+                    </div>
+                </div>
                 <div class="mt-4 pt-3 border-top">
-                    <div class="btn-group">
-                        <a href="{{ route('mahasiswa.krs.edit', $currentKrs->id) }}" class="btn btn-outline-warning">
-                            <i class="fas fa-edit me-1"></i> Edit KRS
-                        </a>
-                        <a href="{{ route('mahasiswa.krs.show', $currentKrs->id) }}" class="btn btn-outline-primary">
-                            <i class="fas fa-eye me-1"></i> Lihat Detail
-                        </a>
-                        <button type="button" class="btn btn-success" onclick="submitKrs({{ $currentKrs->id }})">
-                            <i class="fas fa-paper-plane me-1"></i> Submit KRS
-                        </button>
+                    <div class="btn-group btn-group-responsive w-100">
+                        @if(isset($isKrsLocked) && $isKrsLocked)
+                            <a href="{{ route('mahasiswa.krs.show', $currentKrs->id) }}" class="btn btn-outline-primary">
+                                <i class="fas fa-eye me-1"></i> Lihat Detail
+                            </a>
+                            <span class="d-inline-flex align-items-center ms-2 text-warning small">
+                                <i class="fas fa-lock me-1"></i> Pengisian/pengubahan KRS sedang ditutup
+                            </span>
+                        @else
+                            <a href="{{ route('mahasiswa.krs.edit', $currentKrs->id) }}" class="btn btn-outline-warning">
+                                <i class="fas fa-edit me-1"></i> Edit KRS
+                            </a>
+                            <a href="{{ route('mahasiswa.krs.show', $currentKrs->id) }}" class="btn btn-outline-primary">
+                                <i class="fas fa-eye me-1"></i> Lihat Detail
+                            </a>
+                            <button type="button" class="btn btn-success" onclick="submitKrs({{ $currentKrs->id }})">
+                                <i class="fas fa-paper-plane me-1"></i> Submit KRS
+                            </button>
+                        @endif
                     </div>
                 </div>
             @else
                 <div class="mt-4 pt-3 border-top">
-                    <div class="btn-group">
-                        <a href="{{ route('mahasiswa.krs.show', $currentKrs->id) }}" class="btn btn-outline-primary">
-                            <i class="fas fa-eye me-1"></i> Lihat Detail
-                        </a>
+                    <div class="btn-group btn-group-responsive w-100">
                         @if($currentKrs->canBePrinted())
                             <a href="{{ route('mahasiswa.krs.print', $currentKrs->id) }}" class="btn btn-outline-success" target="_blank">
                                 <i class="fas fa-print me-1"></i> Cetak KRS
@@ -281,6 +386,9 @@
                                 <i class="fas fa-file-pdf me-1"></i> Export PDF
                             </button>
                         @endif
+                        <a href="{{ route('mahasiswa.krs.show', $currentKrs->id) }}" class="btn btn-outline-secondary">
+                            <i class="fas fa-info-circle me-1"></i> Detail &amp; Riwayat ACC
+                        </a>
                     </div>
                 </div>
             @endif
@@ -362,7 +470,7 @@
 @endsection
 
 @section('custom-js')
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.js"></script>
+    <script src="{{ asset('dist/assets/extensions/sweetalert2/sweetalert2.all.min.js') }}"></script>
     <script>
         function submitKrs(krsId) {
             Swal.fire({

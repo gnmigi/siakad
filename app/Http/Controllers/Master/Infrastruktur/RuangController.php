@@ -20,7 +20,7 @@ class RuangController extends Controller
     public function renderRuang()
     {
         $user = Auth::user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Master";
         $data['pages'] = "Ruang";

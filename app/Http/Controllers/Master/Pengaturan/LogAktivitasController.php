@@ -13,37 +13,130 @@ use App\Models\Pengaturan\WebSetting;
 use App\Models\User;
 use App\Models\Mahasantri;
 use App\Models\Dosen;
+use App\Models\PMB\Pendaftar;
 // Use Plugins
 
 class LogAktivitasController extends Controller
 {
-    public function renderLogAktivitas()
+    private function applyNoiseFilter($query, Request $request)
+    {
+        if (!$request->boolean('include_noise')) {
+            $query->where(function ($q) {
+                $q->whereNull('model_type')
+                  ->orWhereNotIn('model_type', [
+                      'App\\Models\\Keuangan\\PaymentReceipt',
+                      'App\\Models\\Keuangan\\RiwayatPembayaran',
+                  ]);
+            });
+        }
+
+        return $query;
+    }
+
+    private function findMatchingUserIdsByType(string $term): array
+    {
+        $like = '%' . trim($term) . '%';
+
+        return [
+            'user' => User::where(function ($q) use ($like) {
+                $q->where('name', 'like', $like)
+                  ->orWhere('username', 'like', $like)
+                  ->orWhere('email', 'like', $like);
+            })->pluck('id')->all(),
+            'dosen' => Dosen::where(function ($q) use ($like) {
+                $q->where('name', 'like', $like)
+                  ->orWhere('username', 'like', $like)
+                  ->orWhere('email', 'like', $like);
+            })->pluck('id')->all(),
+            'mahasiswa' => Mahasantri::where(function ($q) use ($like) {
+                $q->where('name', 'like', $like)
+                  ->orWhere('username', 'like', $like)
+                  ->orWhere('email', 'like', $like)
+                  ->orWhere('numb_nim', 'like', $like);
+            })->pluck('id')->all(),
+            'pendaftar' => Pendaftar::where(function ($q) use ($like) {
+                $q->where('name', 'like', $like)
+                  ->orWhere('email', 'like', $like)
+                  ->orWhere('numb_reg', 'like', $like);
+            })->pluck('id')->all(),
+        ];
+    }
+
+    private function applyMatchedUsersWhere($query, array $idsByType): void
+    {
+        $hasAny = false;
+        foreach ($idsByType as $ids) {
+            if (!empty($ids)) {
+                $hasAny = true;
+                break;
+            }
+        }
+
+        if (!$hasAny) {
+            $query->whereRaw('1 = 0');
+            return;
+        }
+
+        $query->where(function ($sub) use ($idsByType) {
+            $first = true;
+            foreach ($idsByType as $type => $ids) {
+                if (empty($ids)) {
+                    continue;
+                }
+                if ($first) {
+                    $sub->where(function ($q) use ($type, $ids) {
+                        $q->where('user_type', $type)->whereIn('user_id', $ids);
+                    });
+                    $first = false;
+                } else {
+                    $sub->orWhere(function ($q) use ($type, $ids) {
+                        $q->where('user_type', $type)->whereIn('user_id', $ids);
+                    });
+                }
+            }
+        });
+    }
+
+    private function populateLogSummaryData(array &$data, $query): void
+    {
+        $stats = (clone $query)->selectRaw('
+            COUNT(*) as total,
+            SUM(CASE WHEN user_type = "user" AND user_id > 0 THEN 1 ELSE 0 END) as user_count,
+            SUM(CASE WHEN user_type = "mahasiswa" THEN 1 ELSE 0 END) as mhs_count,
+            SUM(CASE WHEN user_type = "dosen" THEN 1 ELSE 0 END) as dsn_count
+        ')->first();
+
+        $data['totalLogs'] = $stats->total ?? 0;
+        $data['userLogs'] = $stats->user_count ?? 0;
+        $data['mahasiswaLogs'] = $stats->mhs_count ?? 0;
+        $data['dosenLogs'] = $stats->dsn_count ?? 0;
+
+        // Limit displayed rows to 200 to prevent heavy DOM freeze
+        $data['logs'] = (clone $query)->with('user')
+            ->latest()
+            ->limit(200)
+            ->get();
+    }
+
+    public function renderLogAktivitas(Request $request)
     {
         $user = Auth::user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Master";
         $data['pages'] = "Log Aktivitas";
         $data['academy'] = $data['webs']->school_apps . ' oleh ' . $data['webs']->school_name;
 
-        // Get all logs with relationships
-        $data['logs'] = LogAktivitas::with('user')
-            ->latest()
-            ->get();
-        
-        // Get stats
-        $data['totalLogs'] = $data['logs']->count();
-        $data['userLogs'] = $data['logs']->where('user_type', 'user')->count();
-        $data['mahasiswaLogs'] = $data['logs']->where('user_type', 'mahasiswa')->count();
-        $data['dosenLogs'] = $data['logs']->where('user_type', 'dosen')->count();
-        
+        $baseQuery = $this->applyNoiseFilter(LogAktivitas::query(), $request);
+        $this->populateLogSummaryData($data, $baseQuery);
+
         return view('master.pengaturan.log-aktivitas-index', $data, compact('user'));
     }
 
     public function viewLogAktivitas($id)
     {
         $user = Auth::user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Master";
         $data['pages'] = "Detail Log Aktivitas";
@@ -68,13 +161,13 @@ class LogAktivitasController extends Controller
     {
         try {
             $user = Auth::user();
-            $data['webs'] = WebSetting::first();
+            $data['webs'] = WebSetting::getSettings();
             $data['spref'] = $user ? $user->prefix : '';
             $data['menus'] = "Master";
             $data['pages'] = "Log Aktivitas";
             $data['academy'] = "Siakad PT by Esec Academy";
 
-            $query = LogAktivitas::with('user');
+            $query = $this->applyNoiseFilter(LogAktivitas::with('user'), $request);
 
             // Filter by user type
             if ($request->filled('user_type')) {
@@ -99,13 +192,37 @@ class LogAktivitasController extends Controller
                 $query->where('model_type', $request->model_type);
             }
 
-            $data['logs'] = $query->latest()->get();
-            
-            // Get stats
-            $data['totalLogs'] = $data['logs']->count();
-            $data['userLogs'] = $data['logs']->where('user_type', 'user')->count();
-            $data['mahasiswaLogs'] = $data['logs']->where('user_type', 'mahasiswa')->count();
-            $data['dosenLogs'] = $data['logs']->where('user_type', 'dosen')->count();
+            // Filter specifically by User (nama / username / email / NIM)
+            if ($request->filled('user_search')) {
+                $userTerm = trim((string) $request->user_search);
+                $matchedMap = $this->findMatchingUserIdsByType($userTerm);
+                $likeUser = '%' . $userTerm . '%';
+
+                $query->where(function ($outer) use ($matchedMap, $likeUser) {
+                    $this->applyMatchedUsersWhere($outer, $matchedMap);
+                    $outer->orWhere(function ($unknown) use ($likeUser) {
+                        $unknown->where('user_id', 0)
+                                ->where('description', 'like', $likeUser);
+                    });
+                });
+            }
+
+            // Filter by keyword (description, IP address, OR matching user name/NIM)
+            if ($request->filled('keyword')) {
+                $kwTerm = trim((string) $request->keyword);
+                $kw = '%' . $kwTerm . '%';
+                $matchedMap = $this->findMatchingUserIdsByType($kwTerm);
+
+                $query->where(function ($outer) use ($kw, $matchedMap) {
+                    $outer->where('description', 'like', $kw)
+                          ->orWhere('ip_address', 'like', $kw)
+                          ->orWhere(function ($userSub) use ($matchedMap) {
+                              $this->applyMatchedUsersWhere($userSub, $matchedMap);
+                          });
+                });
+            }
+
+            $this->populateLogSummaryData($data, $query);
 
             return view('master.pengaturan.log-aktivitas-index', $data, compact('user'));
 
@@ -123,7 +240,7 @@ class LogAktivitasController extends Controller
             $log = LogAktivitas::findOrFail($id);
             
             // Only allow deletion of logs older than 30 days
-            if (now()->diffInDays($log->created_at) < 30) {
+            if (!$log->created_at || $log->created_at->gt(now()->subDays(30))) {
                 return redirect()->back()->with('error', 'Log aktivitas hanya dapat dihapus setelah 30 hari');
             }
 

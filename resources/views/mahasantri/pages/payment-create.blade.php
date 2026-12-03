@@ -565,6 +565,10 @@
                             @foreach($paymentMethods as $method)
                                 @php
                                     $methodType = $method->type;
+                                    // Sembunyikan metode tunai di akun mahasantri
+                                    if ($methodType === 'cash') {
+                                        continue;
+                                    }
                                     $methodName = $method->name;
                                     $methodDescription = $method->description ?: 'Metode pembayaran ' . $methodName;
                                     $methodIcon = $method->icon ?: 'fas fa-credit-card';
@@ -576,7 +580,6 @@
                                         'qris' => 'linear-gradient(135deg, #dc2626, #ef4444)',
                                         'credit_card' => 'linear-gradient(135deg, #7c2d12, #ea580c)',
                                         'bank_transfer' => 'linear-gradient(135deg, #0891b2, #0e7490)',
-                                        'cash' => 'linear-gradient(135deg, #16a34a, #15803d)',
                                         'midtrans_snap' => 'linear-gradient(135deg, #667eea, #764ba2)',
                                     ];
                                     $methodEmojis = [
@@ -585,7 +588,6 @@
                                         'qris' => '📷',
                                         'credit_card' => '💳',
                                         'bank_transfer' => '🏛️',
-                                        'cash' => '💵',
                                         'midtrans_snap' => '💳',
                                     ];
 
@@ -640,11 +642,6 @@
                                             <div class="bank-icon">Manual</div>
                                             <div class="bank-icon">Upload</div>
                                         </div>
-                                    @elseif($methodType === 'cash')
-                                        <div class="bank-icons">
-                                            <div class="bank-icon">Cash</div>
-                                            <div class="bank-icon">Office</div>
-                                        </div>
                                     @elseif($methodType === 'midtrans_snap')
                                         <div class="bank-icons">
                                             <div class="bank-icon">ALL</div>
@@ -654,6 +651,17 @@
                                     @endif
                                 </div>
                             @endforeach
+                        </div>
+
+                        <!-- Informasi Pembayaran Tunai Langsung ke Bagian Keuangan -->
+                        <div class="alert alert-light border d-flex align-items-center mb-4 p-3" style="background-color: #f8fafc; border-radius: 12px; border-color: #e2e8f0 !important;">
+                            <div class="me-3 fs-3">
+                                💵
+                            </div>
+                            <div class="small text-muted">
+                                <strong class="text-dark d-block mb-1">Ingin bayar tunai (Cash)?</strong>
+                                Pembayaran tunai dilayani langsung oleh staf loket bagian keuangan tanpa perlu checkout online. Cukup datang ke bagian keuangan dan sebutkan <strong>NIM</strong> Anda.
+                            </div>
                         </div>
 
                         <!-- Bank Selection (for Virtual Account) -->
@@ -865,7 +873,6 @@
 
 @section('custom-js')
     <!-- SweetAlert2 CDN -->
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     
     <!-- Midtrans Snap JS -->
     <script src="{{ config('midtrans.is_production') ? 'https://app.midtrans.com/snap/snap.js' : 'https://app.sandbox.midtrans.com/snap/snap.js' }}" data-client-key="{{ config('midtrans.client_key') }}"></script>
@@ -946,9 +953,6 @@
                         document.getElementById('upload-section').style.display = 'block';
                         btnText.textContent = 'Pilih Bank Tujuan';
                         checkoutBtn.disabled = true;
-                    } else if (selectedMethod === 'cash') {
-                        btnText.textContent = 'Proses Pembayaran Tunai';
-                        checkoutBtn.disabled = false;
                     } else if (selectedMethod === 'midtrans_snap') {
                         // Midtrans Snap doesn't need sub-selection
                         selectedBank = selectedMethod;

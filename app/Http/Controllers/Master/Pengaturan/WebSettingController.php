@@ -42,12 +42,16 @@ class WebSettingController extends Controller
             $isFinance = (Auth::user() && Auth::user()->raw_type === 2);
 
             if ($isFinance) {
-                // Validate only WhatsApp Admin Notification Settings
+                // Validate WhatsApp & Terminal Settings for Finance
                 $validator = Validator::make($request->all(), [
                     'wa_admin_payment_notification_enabled' => 'nullable|in:0,1',
                     'wa_admin_krs_notification_enabled' => 'nullable|in:0,1',
                     'wa_admin_numbers' => 'nullable',
                     'wa_finance_numbers' => 'nullable',
+                    'terminal_criteria_mode' => 'nullable|in:days,semesters,either,both',
+                    'terminal_days_overdue' => 'nullable|integer|min:1|max:365',
+                    'terminal_unpaid_semesters' => 'nullable|integer|min:1|max:14',
+                    'terminal_min_amount' => 'nullable|numeric|min:0',
                 ]);
             } else {
                 // Validate the request
@@ -80,6 +84,7 @@ class WebSettingController extends Controller
 
                     // System
                     'taka_now' => 'nullable|integer',
+                    'min_sks_risalah' => 'nullable|integer|min:0|max:250',
                     'maintenance_mode' => 'nullable|in:0,1',
                     'enable_captcha' => 'nullable|in:0,1',
                     'max_login_attempts' => 'required|integer|min:1|max:10',
@@ -96,6 +101,12 @@ class WebSettingController extends Controller
                     'wa_admin_krs_notification_enabled' => 'nullable|in:0,1',
                     'wa_admin_numbers' => 'nullable',
                     'wa_finance_numbers' => 'nullable',
+
+                    // Terminal Criteria Settings
+                    'terminal_criteria_mode' => 'nullable|in:days,semesters,either,both',
+                    'terminal_days_overdue' => 'nullable|integer|min:1|max:365',
+                    'terminal_unpaid_semesters' => 'nullable|integer|min:1|max:14',
+                    'terminal_min_amount' => 'nullable|numeric|min:0',
                 ]);
             }
 
@@ -130,14 +141,30 @@ class WebSettingController extends Controller
                     $data['wa_finance_numbers'] = $financeNumbers;
                 }
 
-                $settings->update([
+                $updateData = [
                     'wa_admin_payment_notification_enabled' => $data['wa_admin_payment_notification_enabled'],
                     'wa_admin_krs_notification_enabled' => $data['wa_admin_krs_notification_enabled'],
                     'wa_admin_numbers' => $data['wa_admin_numbers'],
                     'wa_finance_numbers' => $data['wa_finance_numbers'],
-                ]);
+                ];
 
-                Alert::success('Success', 'WhatsApp settings updated successfully');
+                if ($request->filled('terminal_criteria_mode')) {
+                    $updateData['terminal_criteria_mode'] = $request->terminal_criteria_mode;
+                }
+                if ($request->filled('terminal_days_overdue')) {
+                    $updateData['terminal_days_overdue'] = $request->terminal_days_overdue;
+                }
+                if ($request->filled('terminal_unpaid_semesters')) {
+                    $updateData['terminal_unpaid_semesters'] = $request->terminal_unpaid_semesters;
+                }
+                if ($request->has('terminal_min_amount')) {
+                    $updateData['terminal_min_amount'] = $request->terminal_min_amount ?? 0;
+                }
+
+                $settings->update($updateData);
+                \Illuminate\Support\Facades\Cache::forget('app_web_settings');
+
+                Alert::success('Success', 'Pengaturan berhasil diperbarui');
                 return redirect()->back();
             }
 
@@ -285,20 +312,20 @@ class WebSettingController extends Controller
             $data['maintenance_mode'] = $request->has('maintenance_mode') ? true : false;
             
             // Check TURNSTILE configuration before enabling captcha
-            $turnstileSiteKey = env('TURNSTILE_SITE_KEY');
-            $turnstileSecretKey = env('TURNSTILE_SECRET_KEY');
+            $turnstileSiteKey = config('turnstile.turnstile_site_key') ?: env('TURNSTILE_SITE_KEY');
+            $turnstileSecretKey = config('turnstile.turnstile_secret_key') ?: env('TURNSTILE_SECRET_KEY');
             
             if ($request->has('enable_captcha')) {
                 // Check if keys are empty
                 if (empty($turnstileSiteKey) || empty($turnstileSecretKey)) {
                     Alert::error('Error', 'TURNSTILE configuration is not set properly. Please configure valid TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY in .env file first.');
-                    return redirect()->back()->withInput();
+                    return redirect()->back()->withInput()->with('active_tab', $request->input('active_tab', 'identity'));
                 }
                 
                 // More flexible validation - allow various key formats including real Cloudflare keys
                 if (strlen($turnstileSiteKey) < 20 || strlen($turnstileSecretKey) < 20) {
                     Alert::error('Error', 'TURNSTILE keys appear to be invalid. Please check your TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY in .env file.');
-                    return redirect()->back()->withInput();
+                    return redirect()->back()->withInput()->with('active_tab', $request->input('active_tab', 'identity'));
                 }
                 
                 $data['enable_captcha'] = true;
@@ -338,32 +365,68 @@ class WebSettingController extends Controller
                 $data['max_verification_attempts'] = $request->max_verification_attempts ?? 3;
                 
                 // Check mail configuration if email verification is enabled
-                $mailHost = env('MAIL_HOST');
-                $mailUsername = env('MAIL_USERNAME');
-                $mailPassword = env('MAIL_PASSWORD');
+                $mailHost = config('mail.mailers.smtp.host') ?: env('MAIL_HOST');
+                $mailUsername = config('mail.mailers.smtp.username') ?: env('MAIL_USERNAME');
+                $mailPassword = config('mail.mailers.smtp.password') ?: env('MAIL_PASSWORD');
                 
                 if (empty($mailHost) || empty($mailUsername) || empty($mailPassword)) {
                     Alert::warning('Warning', 'Email verification enabled but mail configuration is incomplete. Please configure MAIL_HOST, MAIL_USERNAME, and MAIL_PASSWORD in .env file for email verification to work properly.');
                 }
             }
 
+            // Handle terminal criteria defaults if provided
+            if ($request->has('terminal_criteria_mode')) {
+                $data['terminal_criteria_mode'] = $request->terminal_criteria_mode;
+            }
+            if ($request->has('terminal_days_overdue')) {
+                $data['terminal_days_overdue'] = $request->terminal_days_overdue;
+            }
+            if ($request->has('terminal_unpaid_semesters')) {
+                $data['terminal_unpaid_semesters'] = $request->terminal_unpaid_semesters;
+            }
+            if ($request->has('terminal_min_amount')) {
+                $data['terminal_min_amount'] = $request->terminal_min_amount ?? 0;
+            }
+
+            $isMaintenanceChanged = ($settings->maintenance_mode != $data['maintenance_mode']);
+            $newMaintenanceStatus = $data['maintenance_mode'];
+
+            if (isset($data['signature_name'])) {
+                $data['signature_name'] = str_replace(["\xE2\x80\x99", "\xE2\x80\x98", "’", "‘", "ʻ", "ʼ", "`", "´"], "'", $data['signature_name']);
+            }
+
             $settings->update($data);
-            Alert::success('Success', 'Web settings updated successfully');
-            return redirect()->back();
+            \Illuminate\Support\Facades\Cache::forget('app_web_settings');
+
+            if ($isMaintenanceChanged) {
+                if ($newMaintenanceStatus) {
+                    Alert::warning('Maintenance Mode Aktif', 'Mode Pemeliharaan berhasil DIAKTIFKAN. Akses Mahasiswa, Dosen, dan Publik ditutup sementara.');
+                } else {
+                    Alert::success('Sistem Kembali Normal', 'Mode Pemeliharaan DINONAKTIFKAN. Seluruh layanan akademik kini dapat diakses kembali.');
+                }
+            } else {
+                Alert::success('Success', 'Web settings updated successfully');
+            }
+            return redirect()->back()->with('active_tab', $request->input('active_tab', 'identity'));
         } catch (\Exception $e) {
             Alert::error('Error', 'Failed to update web settings: ' . $e->getMessage());
-            return redirect()->back()->withInput();
+            return redirect()->back()->withInput()->with('active_tab', $request->input('active_tab', 'identity'));
         }
     }
 
     public function exportDatabase()
     {
+        $user = Auth::user();
+        if (!$user || (int) $user->raw_type !== 0) {
+            abort(403, 'Hanya Web Administrator yang dapat mengekspor database.');
+        }
+
         try {
             // Get database configuration
-            $host = env('DB_HOST');
-            $database = env('DB_DATABASE');
-            $username = env('DB_USERNAME');
-            $password = env('DB_PASSWORD');
+            $host = config('database.connections.mysql.host') ?: env('DB_HOST');
+            $database = config('database.connections.mysql.database') ?: env('DB_DATABASE');
+            $username = config('database.connections.mysql.username') ?: env('DB_USERNAME');
+            $password = config('database.connections.mysql.password') ?: env('DB_PASSWORD');
 
             // Validate database configuration
             if (empty($host) || empty($database) || empty($username)) {
@@ -453,14 +516,20 @@ class WebSettingController extends Controller
 
     public function importDatabase(Request $request)
     {
+        $user = Auth::user();
+        if (!$user || (int) $user->raw_type !== 0) {
+            abort(403, 'Hanya Web Administrator yang dapat mengimpor database.');
+        }
+
         try {
-            // More permissive validation
             $request->validate([
-                'database_file' => 'required|file|max:50240' // Only check if it's a file and size limit
+                'database_file' => 'required|file|mimes:sql,txt|max:50240'
             ]);
 
-            // Store uploaded file
             $file = $request->file('database_file');
+            if (strtolower($file->getClientOriginalExtension()) !== 'sql') {
+                return redirect()->back()->with('error', 'Format file tidak valid. Hanya file .sql yang diizinkan.');
+            }
             
             // Debug information
             Log::info('File details:', [
@@ -716,7 +785,21 @@ class WebSettingController extends Controller
         }
 
         try {
-            $token = $this->getEnvValue('WHATSAPP_WEBHOOK_KEY') ?: $this->getEnvValue('WHATSAPP_WEBHOOK_TOKEN', 'siakad_wa_webhook_secret_key');
+            $last = \Illuminate\Support\Facades\Cache::get('wa_last_poll_at');
+            $diffSeconds = $last ? (int) round(abs(now()->diffInSeconds(\Carbon\Carbon::parse($last)))) : null;
+            $online = $last && $diffSeconds < 60;
+
+            if ($online) {
+                return response()->json([
+                    'status' => 'connected',
+                    'message' => 'Bot WhatsApp aktif (polling lancar). Terakhir terhubung ' . $diffSeconds . ' detik lalu.',
+                    'last_poll_at' => $last,
+                    'diff_seconds' => $diffSeconds,
+                ]);
+            }
+
+            // Fallback checking legacy direct socket if polling has not occurred
+            $token = $this->getEnvValue('WHATSAPP_WEBHOOK_KEY') ?: $this->getEnvValue('WHATSAPP_WEBHOOK_TOKEN', '');
             $gatewayUrl = $this->getEnvValue('WHATSAPP_GATEWAY_URL', 'http://127.0.0.1:3000/message/sendText');
             $baseUrl = preg_replace('/\/message\/sendText.*/', '', $gatewayUrl);
             if (empty($baseUrl)) {
@@ -724,18 +807,63 @@ class WebSettingController extends Controller
             }
             $statusUrl = $baseUrl . '/status';
             
-            $response = \Illuminate\Support\Facades\Http::timeout(1.5)
-                ->withHeaders(['X-Webhook-Token' => $token])
-                ->get($statusUrl, ['token' => $token]);
+            try {
+                $response = \Illuminate\Support\Facades\Http::timeout(1.5)
+                    ->withHeaders(['X-Webhook-Token' => $token])
+                    ->get($statusUrl, ['token' => $token]);
 
-            if ($response->successful()) {
-                return response()->json($response->json());
+                if ($response->successful()) {
+                    return response()->json($response->json());
+                }
+            } catch (\Exception $e) {
+                // Ignore direct connection error if legacy bot is not running
             }
 
-            return response()->json(['status' => 'offline', 'message' => 'Node.js Bot returned status ' . $response->status()]);
+            $offlineMsg = $last 
+                ? 'Bot Offline (terakhir polling ' . $diffSeconds . ' detik lalu, melebihi batas 60 detik).'
+                : 'Bot Offline (belum menerima polling dari bot di VPS).';
+
+            return response()->json([
+                'status' => 'offline', 
+                'message' => $offlineMsg,
+                'last_poll_at' => $last
+            ]);
         } catch (\Exception $e) {
             return response()->json(['status' => 'offline', 'message' => 'Unable to connect to WhatsApp Bot: ' . $e->getMessage()]);
         }
+    }
+
+    public function requestPairingCode(\Illuminate\Http\Request $request)
+    {
+        $number = preg_replace('/[^0-9]/', '', $request->input('number', '6289520750872'));
+        if (empty($number)) {
+            return response()->json(['success' => false, 'message' => 'Nomor bot wajib diisi.'], 422);
+        }
+        if (str_starts_with($number, '0')) {
+            $number = '62' . substr($number, 1);
+        }
+
+        $requestId = uniqid('pr_');
+
+        \Illuminate\Support\Facades\Cache::put('wa_pairing_request', [
+            'id' => $requestId,
+            'number' => $number,
+        ], 120);
+        \Illuminate\Support\Facades\Cache::forget('wa_pairing_code');
+
+        return response()->json([
+            'success' => true,
+            'request_id' => $requestId,
+            'number' => $number,
+        ]);
+    }
+
+    public function pairingCodeStatus()
+    {
+        return response()->json([
+            'pairing' => \Illuminate\Support\Facades\Cache::get('wa_pairing_code'),
+            'pending_request' => \Illuminate\Support\Facades\Cache::get('wa_pairing_request'),
+        ]);
     }
 
     private function getEnvValue($key, $default = null)

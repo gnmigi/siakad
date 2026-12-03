@@ -1,8 +1,7 @@
 @extends('core-themes.core-backpage')
 
 @section('custom-css')
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.7/css/dataTables.bootstrap5.min.css">
+    <link rel="stylesheet" href="{{ asset('dist/assets/extensions/datatables.net-bs5/css/dataTables.bootstrap5.min.css') }}">
     <style>
         /* Stats cards */
         .bg-light-primary {
@@ -419,9 +418,23 @@
                                                         <i class="fas fa-list me-1"></i>Individual
                                                     </a>
                                                 @endif
-                                                <a href="#" data-bs-toggle="modal" data-bs-target="#editData{{ $group->code }}" class="btn btn-sm btn-primary" data-bs-toggle="tooltip" title="Edit Group">
+                                                <button type="button" class="btn btn-sm btn-primary btn-edit-group"
+                                                    data-action="{{ route('keuangan.tagihan-kuliah-group-update', $group->code) }}"
+                                                    data-code="{{ $group->code }}"
+                                                    data-name="{{ $group->name }}"
+                                                    data-taka="{{ $group->taka_id }}"
+                                                    data-amount="{{ $group->getAmountPerStudent() }}"
+                                                    data-due="{{ $group->due_date ? \Carbon\Carbon::parse($group->due_date)->format('Y-m-d') : '' }}"
+                                                    data-prodi="{{ $group->prodi_id }}"
+                                                    data-kelas="{{ $group->kelas_id }}"
+                                                    data-gelombang="{{ $group->gelombang_id }}"
+                                                    data-jalur="{{ $group->jalur_id }}"
+                                                    data-semester="{{ $group->semester }}"
+                                                    data-status="{{ $group->status }}"
+                                                    data-desc="{{ $group->desc }}"
+                                                    title="Edit Group">
                                                     <i class="fas fa-edit"></i>
-                                                </a>
+                                                </button>
                                                 <button type="button" class="btn btn-sm btn-danger" data-confirm-delete="true" data-bs-toggle="tooltip" title="Hapus Group" onclick="confirmDelete('{{ $group->code }}')">
                                                     <i class="fas fa-trash"></i>
                                                 </button>
@@ -500,158 +513,122 @@
         </div>
     </div>
 
-    <!-- Edit Modals -->
-    @foreach ($groups as $group)
-        <div class="modal fade" id="editData{{ $group->code }}" tabindex="-1" role="dialog" aria-labelledby="editModalLabel{{ $group->code }}" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
-                <div class="modal-content">
-                    <form action="{{ route('keuangan.tagihan-kuliah-group-update', $group->code) }}" method="POST">
-                        @method('patch')
-                        @csrf
-                        <div class="modal-header">
-                            <h5 class="modal-title" id="editModalLabel{{ $group->code }}">Edit Group Tagihan - {{ $group->code }}</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                        </div>
-                        <div class="modal-body">
-                            <div class="row">
-                                <div class="col-md-6 mb-3">
-                                    <label for="edit_name{{ $group->code }}" class="form-label">Nama Group</label>
-                                    <input type="text" class="form-control" name="name" id="edit_name{{ $group->code }}" value="{{ $group->name }}" required>
-                                    @error('name')
-                                        <small class="text-danger">{{ $message }}</small>
-                                    @enderror
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="edit_taka_id{{ $group->code }}" class="form-label">Tahun Akademik</label>
-                                    <select class="form-select" name="taka_id" id="edit_taka_id{{ $group->code }}" required>
-                                        <option value="">Pilih Tahun Akademik</option>
-                                        @foreach($tahunAkademiks as $taka)
-                                            <option value="{{ $taka->id }}" {{ $group->taka_id == $taka->id ? 'selected' : '' }}>{{ $taka->name }}</option>
-                                        @endforeach
-                                    </select>
-                                    @error('taka_id')
-                                        <small class="text-danger">{{ $message }}</small>
-                                    @enderror
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="edit_amount{{ $group->code }}" class="form-label">Jumlah Tagihan per Mahasiswa</label>
-                                    <input type="number" class="form-control" name="amount" id="edit_amount{{ $group->code }}" value="{{ $group->getAmountPerStudent() }}" min="0" required>
-                                    <small class="text-muted">Jumlah tagihan per mahasiswa (bukan total)</small>
-                                    @error('amount')
-                                        <small class="text-danger">{{ $message }}</small>
-                                    @enderror
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="edit_due_date{{ $group->code }}" class="form-label">Tenggat Waktu</label>
-                                    <input type="date" class="form-control" name="due_date" id="edit_due_date{{ $group->code }}" value="{{ $group->due_date ? \Carbon\Carbon::parse($group->due_date)->format('Y-m-d') : '' }}">
-                                    <div class="form-check mt-2">
-                                        <input class="form-check-input" type="checkbox" id="edit_no_due_date{{ $group->code }}" name="no_due_date" value="1" {{ !$group->due_date ? 'checked' : '' }}>
-                                        <label class="form-check-label" for="edit_no_due_date{{ $group->code }}">
-                                            Tidak ada tempo
-                                        </label>
-                                    </div>
-                                    @error('due_date')
-                                        <small class="text-danger">{{ $message }}</small>
-                                    @enderror
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="edit_prodi_id{{ $group->code }}" class="form-label">Program Studi (Opsional)</label>
-                                    <select class="form-select" name="prodi_id" id="edit_prodi_id{{ $group->code }}">
-                                        <option value="">Pilih Program Studi</option>
-                                        @foreach($prodis as $prodi)
-                                            <option value="{{ $prodi->id }}" {{ $group->prodi_id == $prodi->id ? 'selected' : '' }}>{{ $prodi->name }}</option>
-                                        @endforeach
-                                    </select>
-                                    @error('prodi_id')
-                                        <small class="text-danger">{{ $message }}</small>
-                                    @enderror
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="edit_kelas_id{{ $group->code }}" class="form-label">Kelas (Opsional)</label>
-                                    <select class="form-select" name="kelas_id" id="edit_kelas_id{{ $group->code }}">
-                                        <option value="">Pilih Kelas</option>
-                                        @foreach($kelas as $k)
-                                            <option value="{{ $k->id }}" {{ $group->kelas_id == $k->id ? 'selected' : '' }}>{{ $k->name }}</option>
-                                        @endforeach
-                                    </select>
-                                    @error('kelas_id')
-                                        <small class="text-danger">{{ $message }}</small>
-                                    @enderror
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="edit_gelombang_id{{ $group->code }}" class="form-label">Gelombang (Opsional)</label>
-                                    <select class="form-select" name="gelombang_id" id="edit_gelombang_id{{ $group->code }}">
-                                        <option value="">Pilih Gelombang</option>
-                                        @foreach($gelombangs as $gelombang)
-                                            <option value="{{ $gelombang->id }}" {{ $group->gelombang_id == $gelombang->id ? 'selected' : '' }}>{{ $gelombang->name }}</option>
-                                        @endforeach
-                                    </select>
-                                    @error('gelombang_id')
-                                        <small class="text-danger">{{ $message }}</small>
-                                    @enderror
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="edit_jalur_id{{ $group->code }}" class="form-label">Jalur (Opsional)</label>
-                                    <select class="form-select" name="jalur_id" id="edit_jalur_id{{ $group->code }}">
-                                        <option value="">Pilih Jalur</option>
-                                        @foreach($jalurs as $jalur)
-                                            <option value="{{ $jalur->id }}" {{ $group->jalur_id == $jalur->id ? 'selected' : '' }}>{{ $jalur->name }}</option>
-                                        @endforeach
-                                    </select>
-                                    @error('jalur_id')
-                                        <small class="text-danger">{{ $message }}</small>
-                                    @enderror
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="edit_semester{{ $group->code }}" class="form-label">Semester (Opsional)</label>
-                                    <select class="form-select" name="semester" id="edit_semester{{ $group->code }}">
-                                        <option value="">Pilih Semester</option>
-                                        @for($i = 1; $i <= 14; $i++)
-                                            <option value="{{ $i }}" {{ $group->semester == $i ? 'selected' : '' }}>Semester {{ $i }}</option>
-                                        @endfor
-                                    </select>
-                                    @error('semester')
-                                        <small class="text-danger">{{ $message }}</small>
-                                    @enderror
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="edit_status{{ $group->code }}" class="form-label">Status</label>
-                                    <select class="form-select" name="status" id="edit_status{{ $group->code }}" required>
-                                        <option value="Draft" {{ $group->status == 'Draft' ? 'selected' : '' }}>Draft</option>
-                                        <option value="Published" {{ $group->status == 'Published' ? 'selected' : '' }}>Published</option>
-                                        <option value="Archived" {{ $group->status == 'Archived' ? 'selected' : '' }}>Archived</option>
-                                    </select>
-                                    @error('status')
-                                        <small class="text-danger">{{ $message }}</small>
-                                    @enderror
-                                </div>
-                                <div class="col-12 mb-3">
-                                    <label for="edit_desc{{ $group->code }}" class="form-label">Deskripsi (Opsional)</label>
-                                    <textarea name="desc" id="edit_desc{{ $group->code }}" class="form-control" rows="3">{{ $group->desc }}</textarea>
-                                    @error('desc')
-                                        <small class="text-danger">{{ $message }}</small>
-                                    @enderror
+    <!-- Single Shared Edit Modal -->
+    <div class="modal fade" id="editGroupModal" tabindex="-1" role="dialog" aria-labelledby="editGroupModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
+            <div class="modal-content">
+                <form id="editGroupForm" action="" method="POST">
+                    @method('patch')
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="editGroupModalLabel">Edit Group Tagihan - <span id="editGroupCodeLabel"></span></h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="edit_group_name" class="form-label">Nama Group</label>
+                                <input type="text" class="form-control" name="name" id="edit_group_name" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="edit_group_taka_id" class="form-label">Tahun Akademik</label>
+                                <select class="form-select" name="taka_id" id="edit_group_taka_id" required>
+                                    <option value="">Pilih Tahun Akademik</option>
+                                    @foreach($tahunAkademiks as $taka)
+                                        <option value="{{ $taka->id }}">{{ $taka->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="edit_group_amount" class="form-label">Jumlah Tagihan per Mahasiswa</label>
+                                <input type="number" class="form-control" name="amount" id="edit_group_amount" min="0" required>
+                                <small class="text-muted">Jumlah tagihan per mahasiswa (bukan total)</small>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="edit_group_due_date" class="form-label">Tenggat Waktu</label>
+                                <input type="date" class="form-control" name="due_date" id="edit_group_due_date">
+                                <div class="form-check mt-2">
+                                    <input class="form-check-input" type="checkbox" id="edit_group_no_due_date" name="no_due_date" value="1">
+                                    <label class="form-check-label" for="edit_group_no_due_date">
+                                        Tidak ada tempo
+                                    </label>
                                 </div>
                             </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="edit_group_prodi_id" class="form-label">Program Studi (Opsional)</label>
+                                <select class="form-select" name="prodi_id" id="edit_group_prodi_id">
+                                    <option value="">Pilih Program Studi</option>
+                                    @foreach($prodis as $prodi)
+                                        <option value="{{ $prodi->id }}">{{ $prodi->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="edit_group_kelas_id" class="form-label">Kelas (Opsional)</label>
+                                <select class="form-select" name="kelas_id" id="edit_group_kelas_id">
+                                    <option value="">Pilih Kelas</option>
+                                    @foreach($kelas as $k)
+                                        <option value="{{ $k->id }}">{{ $k->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="edit_group_gelombang_id" class="form-label">Gelombang (Opsional)</label>
+                                <select class="form-select" name="gelombang_id" id="edit_group_gelombang_id">
+                                    <option value="">Pilih Gelombang</option>
+                                    @foreach($gelombangs as $gelombang)
+                                        <option value="{{ $gelombang->id }}">{{ $gelombang->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="edit_group_jalur_id" class="form-label">Jalur (Opsional)</label>
+                                <select class="form-select" name="jalur_id" id="edit_group_jalur_id">
+                                    <option value="">Pilih Jalur</option>
+                                    @foreach($jalurs as $jalur)
+                                        <option value="{{ $jalur->id }}">{{ $jalur->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="edit_group_semester" class="form-label">Semester (Opsional)</label>
+                                <select class="form-select" name="semester" id="edit_group_semester">
+                                    <option value="">Pilih Semester</option>
+                                    @for($i = 1; $i <= 14; $i++)
+                                        <option value="{{ $i }}">Semester {{ $i }}</option>
+                                    @endfor
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="edit_group_status" class="form-label">Status</label>
+                                <select class="form-select" name="status" id="edit_group_status" required>
+                                    <option value="Draft">Draft</option>
+                                    <option value="Published">Published</option>
+                                    <option value="Archived">Archived</option>
+                                </select>
+                            </div>
+                            <div class="col-12 mb-3">
+                                <label for="edit_group_desc" class="form-label">Deskripsi (Opsional)</label>
+                                <textarea name="desc" id="edit_group_desc" class="form-control" rows="3"></textarea>
+                            </div>
                         </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
-                            <button type="submit" class="btn btn-primary">
-                                <i class="fas fa-save me-1"></i> Simpan Perubahan
-                            </button>
-                        </div>
-                    </form>
-                </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save me-1"></i> Simpan Perubahan
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
-    @endforeach
+    </div>
 @endsection
 
 @section('custom-js')
     <script src="{{ asset('dist') }}/assets/extensions/jquery/jquery.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <script src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js"></script>
-    <script src="https://cdn.datatables.net/1.13.7/js/dataTables.bootstrap5.min.js"></script>
+    <script src="{{ asset('dist/assets/extensions/datatables.net/js/jquery.dataTables.min.js') }}"></script>
+    <script src="{{ asset('dist/assets/extensions/datatables.net-bs5/js/dataTables.bootstrap5.min.js') }}"></script>
     <script>
         // Initialize DataTable
         $(document).ready(function() {
@@ -688,25 +665,38 @@
                 }
             });
 
-            // Handle "Tidak ada tempo" checkbox for edit forms
-            $('[id^="edit_no_due_date"]').change(function() {
-                const groupCode = $(this).attr('id').replace('edit_no_due_date', '');
-                const dueDateInput = $('#edit_due_date' + groupCode);
-                
+            // Handle "Tidak ada tempo" checkbox for shared edit modal
+            $('#edit_group_no_due_date').on('change', function() {
                 if ($(this).is(':checked')) {
-                    dueDateInput.val('').prop('disabled', true);
+                    $('#edit_group_due_date').val('').prop('disabled', true);
                 } else {
-                    dueDateInput.prop('disabled', false);
+                    $('#edit_group_due_date').prop('disabled', false);
                 }
             });
 
-            // Initialize edit form checkboxes state
-            $('[id^="edit_no_due_date"]').each(function() {
-                const groupCode = $(this).attr('id').replace('edit_no_due_date', '');
-                const dueDateInput = $('#edit_due_date' + groupCode);
-                
-                if ($(this).is(':checked')) {
-                    dueDateInput.prop('disabled', true);
+            $(document).on('click', '.btn-edit-group', function() {
+                const btn = $(this);
+                const due = btn.attr('data-due') || '';
+                $('#editGroupForm').attr('action', btn.attr('data-action') || '');
+                $('#editGroupCodeLabel').text(btn.attr('data-code') || '');
+                $('#edit_group_name').val(btn.attr('data-name') || '');
+                $('#edit_group_taka_id').val(btn.attr('data-taka') || '');
+                $('#edit_group_amount').val(btn.attr('data-amount') || 0);
+                $('#edit_group_due_date').val(due).prop('disabled', !due);
+                $('#edit_group_no_due_date').prop('checked', !due);
+                $('#edit_group_prodi_id').val(btn.attr('data-prodi') || '');
+                $('#edit_group_kelas_id').val(btn.attr('data-kelas') || '');
+                $('#edit_group_gelombang_id').val(btn.attr('data-gelombang') || '');
+                $('#edit_group_jalur_id').val(btn.attr('data-jalur') || '');
+                $('#edit_group_semester').val(btn.attr('data-semester') || '');
+                $('#edit_group_status').val(btn.attr('data-status') || 'Draft');
+                $('#edit_group_desc').val(btn.attr('data-desc') || '');
+
+                const modalEl = document.getElementById('editGroupModal');
+                if (window.bootstrap && bootstrap.Modal) {
+                    bootstrap.Modal.getOrCreateInstance(modalEl).show();
+                } else {
+                    $(modalEl).modal('show');
                 }
             });
         });

@@ -67,7 +67,7 @@ class CheckTerminalStatus
             $isRestrictedRoute = $this->isRestrictedRoute($currentRoute, $restrictedFeatures);
             
             if ($isRestrictedRoute) {
-                $message = 'Akses fitur akademik tidak tersedia. Anda sedang dalam status terminal.';
+                $message = 'Akses fitur akademik tidak tersedia karena akun Anda sedang dibekukan.';
                 if ($terminalInfo && $terminalInfo['reason']) {
                     $message .= ' Alasan: ' . $terminalInfo['reason'];
                 }

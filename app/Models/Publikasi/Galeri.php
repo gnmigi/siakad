@@ -26,4 +26,11 @@ class Galeri extends Model
     {
         return $this->hasMany(GaleriFoto::class, 'galeri_id');
     }
+
+    protected static function booted()
+    {
+        $clear = fn () => \Illuminate\Support\Facades\Cache::forget('homepage_public_data');
+        static::saved($clear);
+        static::deleted($clear);
+    }
 }

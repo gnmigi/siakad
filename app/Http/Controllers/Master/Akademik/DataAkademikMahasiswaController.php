@@ -17,6 +17,8 @@ use App\Models\Pengaturan\WebSetting;
 use Maatwebsite\Excel\Facades\Excel;
 use PDF; // Assuming dompdf is aliased as PDF in config/app.php
 use App\Imports\MahasiswaImport;
+use App\Exports\MahasiswaTemplateExport;
+use App\Exports\MahasiswaFlatExport;
 use Illuminate\Support\Facades\Validator;
 use App\Services\TerminalService;
 
@@ -25,56 +27,14 @@ class DataAkademikMahasiswaController extends Controller
     public function renderDataAkademikMahasiswa(Request $request)
     {
         $user = Auth::user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Master";
         $data['pages'] = "Data Akademik Mahasantri";
         $data['academy'] = $data['webs']->school_apps . ' oleh ' . $data['webs']->school_name;
         
-        // Build query with filters
-        $query = Mahasantri::with(['prodi', 'kelas.taka', 'kelas.pstudi', 'kelas.jenisKelas', 'takhasusOption']);
-        
-        // Apply filters
-        if ($request->filled('prodi_filter')) {
-            $query->where('prodi_id', $request->prodi_filter);
-        }
-        
-        if ($request->filled('kelas_filter')) {
-            $query->where('kelas_id', $request->kelas_filter);
-        }
-        
-        if ($request->filled('semester_filter')) {
-            $query->where('semester', $request->semester_filter);
-        }
-        
-        if ($request->filled('takhasus_filter')) {
-            $query->where('takhasus', 'LIKE', '%' . $request->takhasus_filter . '%');
-        }
-        
-        if ($request->filled('status_filter')) {
-            $query->where('type', $request->status_filter);
-        }
-        
-        if ($request->filled('terminal_filter')) {
-            if ($request->terminal_filter == '1') {
-                // Show only terminated students
-                $query->where('is_terminated', true);
-            } elseif ($request->terminal_filter == '0') {
-                // Show only active (non-terminated) students
-                $query->where('is_terminated', false);
-            }
-        }
-        
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function($q) use ($search) {
-                $q->where('name', 'LIKE', '%' . $search . '%')
-                  ->orWhere('email', 'LIKE', '%' . $search . '%')
-                  ->orWhere('numb_nim', 'LIKE', '%' . $search . '%');
-            });
-        }
-        
-        $data['mahasiswa'] = $query->get();
+        // Load all mahasiswa with necessary relations for instant client-side DataTables filtering
+        $data['mahasiswa'] = Mahasantri::with(['prodi', 'kelas.taka', 'kelas.pstudi', 'kelas.jenisKelas', 'takhasusOption', 'terminalBy', 'dispensationBy'])->get();
         $data['program_studi'] = ProgramStudi::where('status', 'Aktif')->get();
         $data['tahun_akademik'] = TahunAkademik::where('status', 'Aktif')->get();
         $data['kelas'] = Kelas::with(['pstudi', 'taka', 'jenisKelas'])->get();
@@ -111,7 +71,7 @@ class DataAkademikMahasiswaController extends Controller
     public function searchMahasiswa(Request $request)
     {
         // Build query with filters and relationships
-        $query = Mahasantri::with(['prodi', 'kelas.taka', 'kelas.pstudi', 'kelas.jenisKelas', 'takhasusOption']);
+        $query = Mahasantri::with(['prodi', 'kelas.taka', 'kelas.pstudi', 'kelas.jenisKelas', 'takhasusOption', 'terminalBy']);
         
         // Apply search filter
         if ($request->filled('search')) {
@@ -145,12 +105,20 @@ class DataAkademikMahasiswaController extends Controller
         }
 
         if ($request->filled('terminal_filter')) {
-            if ($request->terminal_filter == '1') {
-                // Show only terminated students
-                $query->where('is_terminated', true);
-            } elseif ($request->terminal_filter == '0') {
-                // Show only active (non-terminated) students
+            if ($request->terminal_filter === '1') {
+                // Show terminated students without active dispensation
+                $query->where('is_terminated', true)
+                      ->where(function($q) {
+                          $q->whereNull('dispensation_until')
+                            ->orWhere('dispensation_until', '<', now()->toDateString());
+                      });
+            } elseif ($request->terminal_filter === '0') {
+                // Show active (non-terminated) students
                 $query->where('is_terminated', false);
+            } elseif ($request->terminal_filter === 'dispensation') {
+                // Show students with active dispensation
+                $query->whereNotNull('dispensation_until')
+                      ->where('dispensation_until', '>=', now()->toDateString());
             }
         }
 
@@ -170,8 +138,14 @@ class DataAkademikMahasiswaController extends Controller
                 'semester' => $item->semester ?? '-',
                 'takhasus' => $item->takhasusOption->name ?? $item->takhasus ?? '-',
                 'terminal_status' => $item->getTerminalStatusBadge(),
-                'terminal_date' => $item->terminal_date ? $item->terminal_date->format('d/m/Y') : '-',
-                'is_terminal' => $item->isTerminal()
+                'terminal_date' => $item->terminated_at ? $item->terminated_at->format('d/m/Y') : '-',
+                'is_terminal' => $item->isTerminal(),
+                'is_marked_terminated' => $item->isMarkedAsTerminated(),
+                'has_dispensation' => $item->hasActiveDispensation(),
+                'dispensation_until' => $item->dispensation_until ? $item->dispensation_until->format('d/m/Y') : null,
+                'dispensation_reason' => $item->dispensation_reason,
+                'dispensation_by' => $item->dispensationBy ? $item->dispensationBy->name : null,
+                'days_remaining' => $item->getDispensationDaysRemaining(),
             ];
         });
 
@@ -327,6 +301,26 @@ class DataAkademikMahasiswaController extends Controller
         }
     }
 
+    public function getProfileMahasiswa($code)
+    {
+        try {
+            $mahasiswa = Mahasantri::where('code', $code)->firstOrFail();
+            $data = $mahasiswa->toArray();
+            if (!empty($mahasiswa->bio_datebirth)) {
+                $data['bio_datebirth'] = date('Y-m-d', strtotime($mahasiswa->bio_datebirth));
+            }
+            return response()->json([
+                'success' => true,
+                'data' => $data
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Mahasiswa tidak ditemukan: ' . $e->getMessage()
+            ], 404);
+        }
+    }
+
     public function exportDataAkademikMahasiswa(Request $request)
     {
         $format = $request->get('format', 'excel');
@@ -376,37 +370,42 @@ class DataAkademikMahasiswaController extends Controller
         $mahasiswa = $query->get();
 
         if ($format === 'excel') {
-            // Build grouped export data from all kelas master so empty classes are still exported as sheets
-            $kelasMasterQuery = Kelas::with('jenisKelas');
+            if ($request->export_mode === 'grouped') {
+                // Build grouped export data from all kelas master so empty classes are still exported as sheets
+                $kelasMasterQuery = Kelas::with('jenisKelas');
 
-            if ($request->filled('kelas_filter')) {
-                $kelasMasterQuery->where('id', $request->kelas_filter);
-            }
+                if ($request->filled('kelas_filter')) {
+                    $kelasMasterQuery->where('id', $request->kelas_filter);
+                }
 
-            $kelasMaster = $kelasMasterQuery->get();
-            $grouped = collect();
+                $kelasMaster = $kelasMasterQuery->get();
+                $grouped = collect();
 
-            foreach ($kelasMaster as $kelas) {
-                $jenisKelas = $kelas->jenisKelas ? $kelas->jenisKelas->name : 'Reguler';
-                $sheetName = $kelas->name . ' - ' . $jenisKelas;
+                foreach ($kelasMaster as $kelas) {
+                    $jenisKelas = $kelas->jenisKelas ? $kelas->jenisKelas->name : 'Reguler';
+                    $sheetName = $kelas->name . ' - ' . $jenisKelas;
 
-                $kelasMahasiswa = $mahasiswa->filter(function ($item) use ($kelas) {
-                    return (int) $item->kelas_id === (int) $kelas->id;
+                    $kelasMahasiswa = $mahasiswa->filter(function ($item) use ($kelas) {
+                        return (int) $item->kelas_id === (int) $kelas->id;
+                    })->values();
+
+                    $grouped->put($sheetName, $kelasMahasiswa);
+                }
+
+                // Include "Tanpa Kelas" sheet when any students have no kelas assigned
+                $tanpaKelas = $mahasiswa->filter(function ($item) {
+                    return empty($item->kelas_id);
                 })->values();
 
-                $grouped->put($sheetName, $kelasMahasiswa);
+                if ($tanpaKelas->isNotEmpty()) {
+                    $grouped->put('Tanpa Kelas', $tanpaKelas);
+                }
+
+                return Excel::download(new \App\Exports\MahasiswaGroupedExport($grouped), 'data-mahasiswa-per-kelas-' . date('Ymd') . '.xlsx');
             }
 
-            // Include "Tanpa Kelas" sheet when any students have no kelas assigned
-            $tanpaKelas = $mahasiswa->filter(function ($item) {
-                return empty($item->kelas_id);
-            })->values();
-
-            if ($tanpaKelas->isNotEmpty()) {
-                $grouped->put('Tanpa Kelas', $tanpaKelas);
-            }
-
-            return Excel::download(new \App\Exports\MahasiswaGroupedExport($grouped), 'data-mahasiswa-' . date('Ymd') . '.xlsx');
+            // Default: Flat Single-Sheet Export (Jauh lebih cepat & ramah ribuan data)
+            return Excel::download(new MahasiswaFlatExport($mahasiswa), 'data-mahasiswa-' . date('Ymd') . '.xlsx');
         } elseif ($format === 'pdf') {
             // Group by kelas name with jenis kelas
             $grouped = $mahasiswa->groupBy(function($item) {
@@ -422,6 +421,11 @@ class DataAkademikMahasiswaController extends Controller
         } else {
             return redirect()->back()->with('error', 'Format export tidak didukung');
         }
+    }
+
+    public function downloadTemplateMahasiswa()
+    {
+        return Excel::download(new MahasiswaTemplateExport(), 'template-import-mahasantri-baru.xlsx');
     }
 
     public function importDataAkademikMahasiswa(Request $request)
@@ -717,39 +721,38 @@ class DataAkademikMahasiswaController extends Controller
             DB::beginTransaction();
 
             $request->validate([
-                'terminal_reason' => 'required_if:action,activate|string|max:500',
-                'action' => 'required|in:activate,deactivate'
+                'action' => 'required|in:activate,deactivate,grant_dispensation,revoke_dispensation',
+                'terminal_reason' => 'required_if:action,activate|nullable|string|max:500',
+                'dispensation_until' => 'required_if:action,grant_dispensation|nullable|date|after_or_equal:today',
+                'dispensation_reason' => 'required_if:action,grant_dispensation|nullable|string|max:500',
             ], [
                 'terminal_reason.required_if' => 'Alasan terminal wajib diisi saat mengaktifkan terminal',
                 'terminal_reason.max' => 'Alasan terminal maksimal 500 karakter',
+                'dispensation_until.required_if' => 'Batas waktu dispensasi wajib diisi',
+                'dispensation_until.date' => 'Format tanggal batas dispensasi tidak valid',
+                'dispensation_until.after_or_equal' => 'Batas dispensasi harus hari ini atau di masa mendatang',
+                'dispensation_reason.required_if' => 'Keterangan/perjanjian dispensasi wajib diisi',
+                'dispensation_reason.max' => 'Keterangan dispensasi maksimal 500 karakter',
                 'action.required' => 'Aksi terminal harus dipilih',
                 'action.in' => 'Aksi terminal tidak valid'
             ]);
 
             $mahasiswa = Mahasantri::where('code', $code)->firstOrFail();
+            $terminalService = app(TerminalService::class);
 
             if ($request->action === 'activate') {
-                // Activate terminal
-                $mahasiswa->update([
-                    'is_terminated' => true,
-                    'termination_reason' => $request->terminal_reason,
-                    'terminated_at' => now(),
-                    'terminated_by' => Auth::id(),
-                ]);
-
-                $message = 'Terminal berhasil diaktifkan untuk ' . $mahasiswa->name;
-                $logMessage = 'Terminal diaktifkan dengan alasan: ' . $request->terminal_reason;
-            } else {
-                // Deactivate terminal
-                $mahasiswa->update([
-                    'is_terminated' => false,
-                    'termination_reason' => null,
-                    'terminated_at' => null,
-                    'terminated_by' => null,
-                ]);
-
-                $message = 'Terminal berhasil dinonaktifkan untuk ' . $mahasiswa->name;
-                $logMessage = 'Terminal dinonaktifkan';
+                $terminalService->manualTerminate($mahasiswa, $request->terminal_reason, Auth::id());
+                $message = 'Akun berhasil dibekukan untuk ' . $mahasiswa->name;
+            } elseif ($request->action === 'deactivate') {
+                $terminalService->reactivateStudent($mahasiswa, Auth::id());
+                $message = 'Akun berhasil dicairkan (dibuka) untuk ' . $mahasiswa->name;
+            } elseif ($request->action === 'grant_dispensation') {
+                $terminalService->grantDispensation($mahasiswa, $request->dispensation_until, $request->dispensation_reason, Auth::id());
+                $dateFormatted = \Carbon\Carbon::parse($request->dispensation_until)->format('d/m/Y');
+                $message = "Keringanan/Dispensasi berhasil diberikan kepada {$mahasiswa->name} s/d {$dateFormatted}. Akses layanan akademik telah dibuka hingga batas perjanjian.";
+            } elseif ($request->action === 'revoke_dispensation') {
+                $terminalService->revokeDispensation($mahasiswa, Auth::id());
+                $message = "Keringanan/Dispensasi berhasil dicabut untuk {$mahasiswa->name}. Akun dibekukan kembali.";
             }
 
             DB::commit();
@@ -758,7 +761,7 @@ class DataAkademikMahasiswaController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
             return redirect()->back()
-                ->with('error', 'Gagal mengubah status terminal: ' . $e->getMessage())
+                ->with('error', 'Gagal memproses aksi status akun: ' . $e->getMessage())
                 ->withInput();
         }
     }
@@ -770,15 +773,22 @@ class DataAkademikMahasiswaController extends Controller
 
             $request->validate([
                 'selected_students' => 'required|json',
-                'bulk_action' => 'required|in:activate,deactivate',
+                'bulk_action' => 'required|in:activate,deactivate,grant_dispensation',
                 'bulk_terminal_reason' => 'required_if:bulk_action,activate|nullable|string|max:500',
+                'bulk_dispensation_until' => 'required_if:bulk_action,grant_dispensation|nullable|date|after_or_equal:today',
+                'bulk_dispensation_reason' => 'required_if:bulk_action,grant_dispensation|nullable|string|max:500',
             ], [
                 'selected_students.required' => 'Pilih minimal satu mahasiswa',
                 'selected_students.json' => 'Data mahasiswa tidak valid',
-                'bulk_action.required' => 'Aksi terminal harus dipilih',
-                'bulk_action.in' => 'Aksi terminal tidak valid',
-                'bulk_terminal_reason.required_if' => 'Alasan terminal wajib diisi saat mengaktifkan terminal',
-                'bulk_terminal_reason.max' => 'Alasan terminal maksimal 500 karakter',
+                'bulk_action.required' => 'Aksi status akun harus dipilih',
+                'bulk_action.in' => 'Aksi status akun tidak valid',
+                'bulk_terminal_reason.required_if' => 'Alasan pembekuan wajib diisi saat membekukan akun',
+                'bulk_terminal_reason.max' => 'Alasan pembekuan maksimal 500 karakter',
+                'bulk_dispensation_until.required_if' => 'Batas tanggal dispensasi wajib diisi saat memberikan dispensasi',
+                'bulk_dispensation_until.date' => 'Format tanggal batas dispensasi tidak valid',
+                'bulk_dispensation_until.after_or_equal' => 'Batas dispensasi harus hari ini atau di masa mendatang',
+                'bulk_dispensation_reason.required_if' => 'Catatan/perjanjian dispensasi wajib diisi saat memberikan dispensasi',
+                'bulk_dispensation_reason.max' => 'Catatan dispensasi maksimal 500 karakter',
             ]);
 
             $selectedStudents = json_decode($request->selected_students, true);
@@ -793,6 +803,7 @@ class DataAkademikMahasiswaController extends Controller
                 return redirect()->back()->with('error', 'Beberapa mahasiswa tidak ditemukan');
             }
 
+            $terminalService = app(TerminalService::class);
             $successCount = 0;
             $errorCount = 0;
             $errors = [];
@@ -800,21 +811,19 @@ class DataAkademikMahasiswaController extends Controller
             foreach ($mahasiswaList as $mahasiswa) {
                 try {
                     if ($request->bulk_action === 'activate') {
-                        // Activate terminal
-                        $mahasiswa->update([
-                            'is_terminated' => true,
-                            'termination_reason' => $request->bulk_terminal_reason,
-                            'terminated_at' => now(),
-                            'terminated_by' => Auth::id(),
-                        ]);
+                        // Activate terminal / freeze
+                        $terminalService->manualTerminate($mahasiswa, $request->bulk_terminal_reason, Auth::id());
+                    } elseif ($request->bulk_action === 'grant_dispensation') {
+                        // Grant dispensation / extension
+                        $terminalService->grantDispensation(
+                            $mahasiswa,
+                            $request->bulk_dispensation_until,
+                            $request->bulk_dispensation_reason,
+                            Auth::id()
+                        );
                     } else {
-                        // Deactivate terminal
-                        $mahasiswa->update([
-                            'is_terminated' => false,
-                            'termination_reason' => null,
-                            'terminated_at' => null,
-                            'terminated_by' => null,
-                        ]);
+                        // Deactivate terminal / unfreeze
+                        $terminalService->reactivateStudent($mahasiswa, Auth::id());
                     }
                     $successCount++;
                 } catch (\Exception $e) {
@@ -825,8 +834,12 @@ class DataAkademikMahasiswaController extends Controller
 
             DB::commit();
 
-            $action = $request->bulk_action === 'activate' ? 'diaktifkan' : 'dinonaktifkan';
-            $message = "Terminal berhasil {$action} untuk {$successCount} mahasiswa";
+            $actionText = match ($request->bulk_action) {
+                'activate' => 'dibekukan',
+                'grant_dispensation' => 'diberikan dispensasi',
+                default => 'dicairkan',
+            };
+            $message = "Status akun berhasil {$actionText} untuk {$successCount} mahasiswa";
             
             if ($errorCount > 0) {
                 $message .= ". {$errorCount} mahasiswa gagal diproses.";
@@ -843,7 +856,7 @@ class DataAkademikMahasiswaController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
             return redirect()->back()
-                ->with('error', 'Gagal melakukan terminal massal: ' . $e->getMessage())
+                ->with('error', 'Gagal melakukan pembekuan massal: ' . $e->getMessage())
                 ->withInput();
         }
     }
@@ -867,24 +880,28 @@ class DataAkademikMahasiswaController extends Controller
                 $wouldReactivate = [];
                 
                 foreach ($activeStudents as $mahasiswa) {
-                    // Check current status and what would happen
-                    $unpaidSppBills = $this->getUnpaidSppBills($mahasiswa);
+                    // Skip students who currently have active dispensation
+                    if ($mahasiswa->hasActiveDispensation()) {
+                        continue;
+                    }
+
+                    $unpaidSppBills = $terminalService->getUnpaidSppBills($mahasiswa);
                     
-                    if ($mahasiswa->isTerminal()) {
+                    if ($mahasiswa->isMarkedAsTerminated()) {
                         // Check if would be reactivated
-                        if ($this->wasTerminatedForUnpaidSpp($mahasiswa) && $unpaidSppBills->isEmpty()) {
+                        if ($terminalService->wasTerminatedForUnpaidSpp($mahasiswa) && !$terminalService->shouldTerminateStudent($mahasiswa, $unpaidSppBills)) {
                             $wouldReactivate[] = [
                                 'code' => $mahasiswa->code,
                                 'name' => $mahasiswa->name,
                                 'nim' => $mahasiswa->numb_nim ?? $mahasiswa->id,
                                 'prodi' => $mahasiswa->prodi->name ?? 'N/A',
                                 'semester' => $mahasiswa->semester,
-                                'reason' => 'Tagihan SPP sudah lunas'
+                                'reason' => $unpaidSppBills->isEmpty() ? 'Tagihan SPP sudah lunas' : 'Tunggakan sudah tidak memenuhi kriteria terminal'
                             ];
                         }
                     } else {
                         // Check if would be terminated
-                        if ($unpaidSppBills->isNotEmpty() && $this->shouldTerminateStudent($mahasiswa, $unpaidSppBills)) {
+                        if ($unpaidSppBills->isNotEmpty() && $terminalService->shouldTerminateStudent($mahasiswa, $unpaidSppBills)) {
                             $wouldTerminate[] = [
                                 'code' => $mahasiswa->code,
                                 'name' => $mahasiswa->name,
@@ -947,13 +964,29 @@ class DataAkademikMahasiswaController extends Controller
     public function getTerminalStatus($code)
     {
         try {
-            $mahasiswa = Mahasantri::where('code', $code)->with(['prodi', 'tagihanKuliah'])->firstOrFail();
+            $mahasiswa = Mahasantri::where('code', $code)->with(['prodi', 'tagihanKuliah', 'dispensationBy', 'terminalBy'])->firstOrFail();
             $terminalService = app(TerminalService::class);
             $terminalStatus = $terminalService->getTerminalStatus($mahasiswa);
             
             return response()->json([
                 'success' => true,
-                'status' => $terminalStatus
+                'status' => $terminalStatus,
+                'student' => [
+                    'name' => $mahasiswa->name,
+                    'nim' => $mahasiswa->numb_nim,
+                    'is_terminal' => $mahasiswa->isTerminal(),
+                    'is_marked_terminated' => $mahasiswa->isMarkedAsTerminated(),
+                    'has_dispensation' => $mahasiswa->hasActiveDispensation(),
+                    'dispensation_until' => $mahasiswa->dispensation_until ? $mahasiswa->dispensation_until->format('Y-m-d') : null,
+                    'dispensation_until_formatted' => $mahasiswa->dispensation_until ? $mahasiswa->dispensation_until->format('d/m/Y') : null,
+                    'dispensation_reason' => $mahasiswa->dispensation_reason,
+                    'dispensation_by' => $mahasiswa->dispensationBy ? $mahasiswa->dispensationBy->name : null,
+                    'dispensation_at' => $mahasiswa->dispensation_at ? $mahasiswa->dispensation_at->format('d/m/Y H:i') : null,
+                    'days_remaining' => $mahasiswa->getDispensationDaysRemaining(),
+                    'termination_reason' => $mahasiswa->termination_reason,
+                    'terminated_at' => $mahasiswa->terminated_at ? $mahasiswa->terminated_at->format('d/m/Y H:i') : null,
+                    'terminated_by' => $mahasiswa->terminalBy ? $mahasiswa->terminalBy->name : null,
+                ]
             ]);
         } catch (\Exception $e) {
             return response()->json([

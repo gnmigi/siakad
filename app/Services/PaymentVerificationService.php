@@ -63,9 +63,14 @@ class PaymentVerificationService
                     $proofFile = $this->handleProofFileUpload($data['proof_file'], $transaction);
                 }
 
-                // delete old proof file when replacing
-                if ($oldProofFile && $oldProofFile !== $proofFile && Storage::disk('public')->exists($oldProofFile)) {
-                    Storage::disk('public')->delete($oldProofFile);
+                // delete old proof file when replacing (check both local and public storage)
+                if ($oldProofFile && $oldProofFile !== $proofFile) {
+                    if (Storage::disk('local')->exists($oldProofFile)) {
+                        Storage::disk('local')->delete($oldProofFile);
+                    }
+                    if (Storage::disk('public')->exists($oldProofFile)) {
+                        Storage::disk('public')->delete($oldProofFile);
+                    }
                 }
             }
 
@@ -80,6 +85,7 @@ class PaymentVerificationService
                     'bank_reference' => $data['bank_reference'] ?? null,
                     'notes' => $data['notes'] ?? null,
                     'proof_file' => $proofFile,
+                    'proof_hash' => $data['proof_hash'] ?? null,
                 ]);
                 $verification = $existingVerification->fresh();
             } else {
@@ -91,6 +97,7 @@ class PaymentVerificationService
                     'bank_reference' => $data['bank_reference'] ?? null,
                     'notes' => $data['notes'] ?? null,
                     'proof_file' => $proofFile,
+                    'proof_hash' => $data['proof_hash'] ?? null,
                 ]);
             }
 
@@ -382,7 +389,7 @@ class PaymentVerificationService
     private function handleProofFileUpload($file, $transaction)
     {
         $fileName = 'payment_proof_' . $transaction->transaction_code . '_' . time() . '.' . $file->getClientOriginalExtension();
-        $path = $file->storeAs('payment_proofs', $fileName, 'public');
+        $path = $file->storeAs('payment_proofs', $fileName, 'local');
         
         return $path;
     }

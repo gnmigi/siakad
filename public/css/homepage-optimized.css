@@ -27,20 +27,27 @@
 .hero-content {
     position: relative;
     z-index: 2;
-    opacity: 0;
-    transform: translateY(30px);
-    animation: fadeInUp 1s ease-out forwards;
+    opacity: 1;
+    transform: translateY(20px);
+    animation: fadeInUp 0.65s ease-out forwards;
 }
 
 @keyframes fadeInUp {
     from {
-        opacity: 0;
-        transform: translateY(30px);
+        opacity: 0.99;
+        transform: translateY(20px);
     }
     to {
         opacity: 1;
         transform: translateY(0);
     }
+}
+
+/* Defer rendering work for below-the-fold sections */
+section.py-6,
+section.cta-section {
+    content-visibility: auto;
+    contain-intrinsic-size: 480px;
 }
 
 /* Performance Optimized Button Styles */
@@ -127,17 +134,19 @@
 /* Mobile Responsive Improvements */
 @media (max-width: 768px) {
     .hero-section {
-        min-height: 70vh;
-        padding: 2rem 0;
+        min-height: 480px;
+        padding: 3rem 0.75rem 3.5rem 0.75rem;
+        border-radius: 0 0 1.75rem 1.75rem;
     }
     
     .floating-stats {
-        margin-top: -4rem;
-        padding: 1.5rem;
+        margin-top: -2.75rem;
+        padding: 1.25rem 0.75rem;
+        border-radius: 1.25rem;
     }
     
     .news-card {
-        margin-bottom: 1.5rem;
+        margin-bottom: 1.25rem;
     }
     
     .news-card img {
@@ -147,12 +156,14 @@
 
 @media (max-width: 576px) {
     .hero-section {
-        min-height: 60vh;
+        min-height: 440px;
+        padding: 2.5rem 0.5rem 3rem 0.5rem;
     }
     
     .floating-stats {
-        margin-top: -2rem;
-        padding: 1rem;
+        margin-top: -2.25rem;
+        padding: 1rem 0.5rem;
+        border-radius: 1rem;
     }
     
     .news-card img {
@@ -160,79 +171,18 @@
     }
 }
 
-/* Gallery Slider Optimization */
-.gallery-slider, .program-slider {
-    position: relative;
-    overflow: hidden;
+/* Stat Box Styling for Mobile Grid */
+.stat-box {
+    padding: 0.85rem 0.5rem;
+    border-radius: 12px;
+    background: rgba(var(--tblr-primary-rgb, 13, 148, 136), 0.04);
+    border: 1px solid var(--tblr-border-color, rgba(0, 0, 0, 0.08));
+    transition: transform 0.2s ease, background 0.2s ease;
 }
 
-.gallery-track, .program-track {
-    display: flex;
-    transition: transform 0.3s ease;
-    will-change: transform;
-}
-
-.gallery-item, .program-item {
-    flex: 0 0 auto;
-    width: 100%;
-    padding: 0 0.5rem;
-}
-
-@media (min-width: 768px) {
-    .gallery-item, .program-item {
-        width: 50%;
-    }
-}
-
-@media (min-width: 992px) {
-    .gallery-item, .program-item {
-        width: 33.333%;
-    }
-}
-
-/* CTA Section Optimization */
-.cta-section {
-    background: linear-gradient(135deg, var(--tblr-primary), #14b8a6);
-    border-radius: 2rem;
-    padding: 5rem 3rem;
-    position: relative;
-    overflow: hidden;
-    box-shadow: 0 20px 40px rgba(13, 148, 136, 0.3);
-}
-
-/* Achievement Counter */
-.achievement-counter {
-    font-size: 3rem;
-    font-weight: bold;
-    color: var(--tblr-primary);
-    margin-bottom: 0.5rem;
-}
-
-@media (max-width: 768px) {
-    .achievement-counter {
-        font-size: 2rem;
-    }
-}
-
-@media (max-width: 576px) {
-    .achievement-counter {
-        font-size: 1.5rem;
-    }
-}
-
-/* Lazy Loading Optimization */
-.lazy-load {
-    opacity: 0;
-    transition: opacity 0.3s ease;
-}
-
-.lazy-load.loaded {
-    opacity: 1;
-}
-
-/* Preload Critical Images */
-.hero-section {
-    background-image: url('https://images.unsplash.com/photo-1576495199011-eb94736d05d6?q=80&w=2072&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D');
+[data-bs-theme="dark"] .stat-box {
+    background: rgba(255, 255, 255, 0.03);
+    border-color: rgba(255, 255, 255, 0.08);
 }
 
 /* Accessibility Improvements */

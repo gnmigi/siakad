@@ -35,7 +35,7 @@
         border: none;
         border-radius: 1.5rem;
         box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
-        transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+        transition: transform 0.4s cubic-bezier(0.165, 0.84, 0.44, 1), opacity 0.4s cubic-bezier(0.165, 0.84, 0.44, 1), box-shadow 0.4s cubic-bezier(0.165, 0.84, 0.44, 1), background-color 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
     }
 
     .content-card:hover {
@@ -130,7 +130,7 @@
                             
                             @if($page->image)
                                 <div class="text-center mb-4">
-                                    <img src="{{ asset($page->image) }}" 
+                                    <img loading="lazy" decoding="async" src="{{ asset($page->image) }}" 
                                          alt="{{ $page->title }}" 
                                          class="img-fluid rounded-4">
                                 </div>

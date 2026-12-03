@@ -24,6 +24,14 @@ class Saldo extends Model
     ];
 
     /**
+     * Skip duplicate activity logs for auto-generated Saldo entries linked to a tagihan/payment.
+     */
+    public function shouldLogAktivitas(string $action): bool
+    {
+        return $this->tagihan_id === null;
+    }
+
+    /**
      * Relationship with TagihanKuliah
      */
     public function tagihan()

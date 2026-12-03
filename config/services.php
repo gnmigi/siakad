@@ -51,5 +51,12 @@ return [
         'webhook_key' => env('WHATSAPP_WEBHOOK_KEY'),
     ],
 
+    'wa_webhook_token' => env('WHATSAPP_WEBHOOK_KEY'),
+
+    'github' => [
+        'owner' => env('GITHUB_OWNER', 'mjaya69703'),
+        'repo'  => env('GITHUB_REPO', 'siakad-pt.internal-dev.id'),
+    ],
+
 
 ];

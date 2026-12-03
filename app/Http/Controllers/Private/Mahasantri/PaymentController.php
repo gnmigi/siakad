@@ -27,7 +27,7 @@ class PaymentController extends Controller
      */
     private function getTemplateData()
     {
-        $webs = WebSetting::first();
+        $webs = WebSetting::getSettings();
         return [
             'webs' => $webs,
             'spref' => 'mahasiswa.',
@@ -59,15 +59,23 @@ class PaymentController extends Controller
             $totalRemainingAmount += $remainingAmount;
         }
 
+        // Calculate total paid across verified/paid transactions and bills (including installments/cicilan)
+        $txPaid = PaymentTransaction::where('mahasiswa_id', $mahasiswa->id)
+            ->whereIn('status', ['paid', 'verified', 'sukses'])
+            ->sum(\Illuminate\Support\Facades\DB::raw('COALESCE(NULLIF(paid_amount, 0), total_amount, amount, 0)'));
+
+        $tagihanPaid = TagihanKuliah::where('mahasiswa_id', $mahasiswa->id)
+            ->sum('paid_amount');
+
+        $totalPaid = max((float)$txPaid, (float)$tagihanPaid);
+
         // Get payment statistics
         $stats = [
             'total_tagihan' => TagihanKuliah::where('mahasiswa_id', $mahasiswa->id)->count(),
             'paid_tagihan' => TagihanKuliah::where('mahasiswa_id', $mahasiswa->id)
                 ->whereIn('status', ['Sukses', 'sukses', 'SUKSES'])->count(),
             'pending_amount' => $totalRemainingAmount,
-            'total_paid' => PaymentTransaction::where('mahasiswa_id', $mahasiswa->id)
-                ->where('status', 'verified')
-                ->sum('total_amount'),
+            'total_paid' => $totalPaid,
         ];
 
         // Get template data
@@ -121,6 +129,17 @@ class PaymentController extends Controller
         // Extract payment methods and bank accounts from service response
         $paymentMethods = $paymentData['payment_methods'] ?? [];
         $bankAccounts = $paymentData['bank_accounts'] ?? [];
+
+        // Filter out 'cash' method for mahasantri self-service (cash payments are handled directly at the finance office)
+        if ($paymentMethods instanceof \Illuminate\Support\Collection) {
+            $paymentMethods = $paymentMethods->reject(function ($method) {
+                return $method->type === 'cash';
+            });
+        } elseif (is_array($paymentMethods)) {
+            $paymentMethods = array_filter($paymentMethods, function ($method) {
+                return (is_object($method) ? $method->type : ($method['type'] ?? '')) !== 'cash';
+            });
+        }
 
         // Get template data
         $data = $this->getTemplateData();
@@ -209,8 +228,16 @@ class PaymentController extends Controller
                     // Handle manual bank transfer (only for actual manual transfers)
                     return $this->handleManualBankTransfer($request, $mahasiswa);
                 } elseif ($paymentMethodType === 'cash') {
-                    // Handle cash payment
-                    return $this->handleCashPayment($request, $mahasiswa);
+                    // Cash payment is disabled on mahasantri self-service (handled directly at cashier)
+                    if ($request->ajax()) {
+                        return response()->json([
+                            'success' => false,
+                            'message' => 'Pembayaran tunai hanya dapat dilakukan langsung di loket bagian keuangan.'
+                        ], 422);
+                    }
+                    return redirect()->back()
+                        ->with('error', 'Pembayaran tunai hanya dapat dilakukan langsung di loket bagian keuangan.')
+                        ->withInput();
                 } else {
                     Log::warning('⚠️ Unknown payment method type', [
                         'payment_method_type' => $paymentMethodType,
@@ -236,6 +263,20 @@ class PaymentController extends Controller
                         ], 422);
                     }
                     return redirect()->back()->with('error', 'Payment method ID is required')->withInput();
+                }
+
+                // Reject cash payment via legacy form
+                $legacyMethod = \App\Models\Keuangan\PaymentMethod::find($request->payment_method_id);
+                if ($legacyMethod && $legacyMethod->type === 'cash') {
+                    if ($request->ajax()) {
+                        return response()->json([
+                            'success' => false,
+                            'message' => 'Pembayaran tunai hanya dapat dilakukan langsung di loket bagian keuangan.'
+                        ], 422);
+                    }
+                    return redirect()->back()
+                        ->with('error', 'Pembayaran tunai hanya dapat dilakukan langsung di loket bagian keuangan.')
+                        ->withInput();
                 }
 
                 Log::info('🔄 Processing legacy payment form', [
@@ -896,14 +937,24 @@ class PaymentController extends Controller
         
         $transaction = PaymentTransaction::where('id', $transactionId)
             ->where('mahasiswa_id', $mahasiswa->id)
-            ->where('status', 'verified')
+            ->whereIn('status', ['verified', 'paid', 'sukses'])
             ->with(['tagihan', 'paymentMethod', 'bankAccount'])
             ->firstOrFail();
+
+        // Calculate expected paid amount for this transaction
+        $expectedAmount = (int) ($transaction->paid_amount ?: $transaction->total_amount ?: $transaction->amount ?: 0);
 
         // Get or create receipt
         $receipt = \App\Models\Keuangan\PaymentReceipt::where('payment_transaction_id', $transaction->id)->first();
         if (!$receipt) {
             $receipt = \App\Models\Keuangan\PaymentReceipt::createFromTransaction($transaction);
+        } elseif (!(bool) data_get($receipt->receipt_data, 'is_accumulated_installment', false)) {
+            if ($expectedAmount > 0 && (int)$receipt->amount !== $expectedAmount) {
+                $receipt->update([
+                    'amount' => $expectedAmount,
+                    'amount_words' => '',
+                ]);
+            }
         }
 
         // Get template data required by layout
@@ -947,14 +998,23 @@ class PaymentController extends Controller
         
         $transaction = PaymentTransaction::where('id', $transactionId)
             ->where('mahasiswa_id', $mahasiswa->id)
-            ->where('status', 'verified')
+            ->whereIn('status', ['verified', 'paid', 'sukses'])
             ->with(['tagihan', 'paymentMethod', 'bankAccount', 'receipts'])
             ->firstOrFail();
+
+        $expectedAmount = (int) ($transaction->paid_amount ?: $transaction->total_amount ?: $transaction->amount ?: 0);
 
         // Get or create receipt
         $receipt = $transaction->receipts()->first();
         if (!$receipt) {
             $receipt = \App\Models\Keuangan\PaymentReceipt::createFromTransaction($transaction);
+        } elseif (!(bool) data_get($receipt->receipt_data, 'is_accumulated_installment', false)) {
+            if ($expectedAmount > 0 && (int)$receipt->amount !== $expectedAmount) {
+                $receipt->update([
+                    'amount' => $expectedAmount,
+                    'amount_words' => '',
+                ]);
+            }
         }
 
         // Get tagihan data
@@ -1071,7 +1131,7 @@ class PaymentController extends Controller
                                 'signature_key' => 'verified_status_check_' . time()
                             ]);
                             
-                            $webhookResult = $gatewayService->handleWebhook($webhookData);
+                            $webhookResult = $gatewayService->handleWebhook($webhookData, true);
                             
                             if ($webhookResult['success']) {
                                 $transaction = $transaction->fresh();
@@ -1338,7 +1398,7 @@ class PaymentController extends Controller
         $mahasiswa = Auth::guard('mahasiswa')->user();
         
         $payments = PaymentTransaction::where('mahasiswa_id', $mahasiswa->id)
-            ->with(['tagihan', 'paymentMethod', 'bankAccount', 'receipts'])
+            ->with(['tagihan.paymentTransactions', 'paymentMethod', 'bankAccount', 'receipts'])
             ->orderBy('created_at', 'desc')
             ->paginate(20);
 
@@ -1559,7 +1619,7 @@ class PaymentController extends Controller
                                 'signature_key' => 'status_check_' . time()
                             ]);
                             
-                            $webhookResult = $gatewayService->handleWebhook($webhookData);
+                            $webhookResult = $gatewayService->handleWebhook($webhookData, true);
                             
                             if ($webhookResult['success']) {
                                 $transaction = $transaction->fresh();
@@ -1690,22 +1750,57 @@ class PaymentController extends Controller
             });
 
         if (!$receipt) {
-            return redirect()->back()->with('error', 'Kwitansi akumulasi cicilan belum tersedia.');
+            $isBeasiswa = ($tagihan->potongan_beasiswa >= ($tagihan->original_amount ?: $tagihan->amount))
+                || ($tagihan->beasiswa_persen >= 100)
+                || ($tagihan->amount == 0 && $tagihan->potongan_beasiswa > 0 && $tagihan->status === TagihanKuliah::PAYMENT_SUKSES);
+
+            if ($isBeasiswa) {
+                $receipt = PaymentReceipt::createOrGetBeasiswaReceipt($tagihan);
+            } else {
+                $receipt = PaymentReceipt::createOrUpdateAccumulatedInstallmentReceipt($tagihan);
+            }
         }
 
-        $transactions = PaymentTransaction::query()
-            ->whereIn('id', data_get($receipt->receipt_data, 'installment_transaction_ids', []))
-            ->orderBy('created_at')
-            ->get();
+        if (!$receipt) {
+            return redirect()->back()->with('error', 'Kwitansi belum tersedia.');
+        }
+
+        $isBeasiswaReceipt = (bool) data_get($receipt->receipt_data, 'is_beasiswa', false);
+        if ($isBeasiswaReceipt) {
+            $lastTx = (object) [
+                'id' => null,
+                'transaction_code' => 'BEASISWA-' . $tagihan->code,
+                'paid_amount' => 0,
+                'total_amount' => $tagihan->original_amount ?: $tagihan->amount,
+                'amount' => $tagihan->original_amount ?: $tagihan->amount,
+                'paid_at' => $tagihan->paid_at ?: $tagihan->created_at,
+                'status' => 'verified',
+                'paymentMethod' => (object) [
+                    'name' => 'Beasiswa (' . ($tagihan->beasiswa_keterangan ?: 'Beasiswa Penuh 100%') . ')'
+                ],
+                'bankAccount' => null,
+                'metadata' => [
+                    'is_beasiswa' => true,
+                    'beasiswa_persen' => $tagihan->beasiswa_persen ?? 100
+                ]
+            ];
+            $transactions = collect([$lastTx]);
+        } else {
+            $transactions = PaymentTransaction::query()
+                ->whereIn('id', data_get($receipt->receipt_data, 'installment_transaction_ids', []))
+                ->orderBy('created_at')
+                ->get();
+            $lastTx = $transactions->last();
+        }
 
         $templateData = $this->getTemplateData();
         $templateData['menus'] = "Pembayaran";
-        $templateData['pages'] = "Kwitansi Akumulasi Cicilan";
+        $templateData['pages'] = $isBeasiswaReceipt ? "Kwitansi Beasiswa" : "Kwitansi Akumulasi Cicilan";
         $templateData['mahasiswa'] = $mahasiswa;
 
         $data = [
             'receipt' => $receipt,
-            'transaction' => $transactions->last(),
+            'transaction' => $lastTx,
             'transactions' => $transactions,
             'mahasiswa' => $mahasiswa,
             'tagihan' => $tagihan,
@@ -1718,7 +1813,8 @@ class PaymentController extends Controller
                 'logo' => asset('images/logo.png')
             ],
             'generated_at' => now(),
-            'is_accumulated_installment' => true,
+            'is_accumulated_installment' => !$isBeasiswaReceipt,
+            'is_beasiswa' => $isBeasiswaReceipt,
         ];
 
         $receipt->incrementDownloadCount();
@@ -1747,24 +1843,60 @@ class PaymentController extends Controller
             });
 
         if (!$receipt) {
-            return redirect()->back()->with('error', 'Kwitansi akumulasi cicilan belum tersedia.');
+            $isBeasiswa = ($tagihan->potongan_beasiswa >= ($tagihan->original_amount ?: $tagihan->amount))
+                || ($tagihan->beasiswa_persen >= 100)
+                || ($tagihan->amount == 0 && $tagihan->potongan_beasiswa > 0 && $tagihan->status === TagihanKuliah::PAYMENT_SUKSES);
+
+            if ($isBeasiswa) {
+                $receipt = PaymentReceipt::createOrGetBeasiswaReceipt($tagihan);
+            } else {
+                $receipt = PaymentReceipt::createOrUpdateAccumulatedInstallmentReceipt($tagihan);
+            }
         }
 
-        $transactions = PaymentTransaction::query()
-            ->whereIn('id', data_get($receipt->receipt_data, 'installment_transaction_ids', []))
-            ->orderBy('created_at')
-            ->get();
+        if (!$receipt) {
+            return redirect()->back()->with('error', 'Kwitansi belum tersedia.');
+        }
+
+        $isBeasiswaReceipt = (bool) data_get($receipt->receipt_data, 'is_beasiswa', false);
+        if ($isBeasiswaReceipt) {
+            $lastTx = (object) [
+                'id' => null,
+                'transaction_code' => 'BEASISWA-' . $tagihan->code,
+                'paid_amount' => 0,
+                'total_amount' => $tagihan->original_amount ?: $tagihan->amount,
+                'amount' => $tagihan->original_amount ?: $tagihan->amount,
+                'paid_at' => $tagihan->paid_at ?: $tagihan->created_at,
+                'status' => 'verified',
+                'paymentMethod' => (object) [
+                    'name' => 'Beasiswa (' . ($tagihan->beasiswa_keterangan ?: 'Beasiswa Penuh 100%') . ')'
+                ],
+                'bankAccount' => null,
+                'metadata' => [
+                    'is_beasiswa' => true,
+                    'beasiswa_persen' => $tagihan->beasiswa_persen ?? 100
+                ]
+            ];
+            $transactions = collect([$lastTx]);
+        } else {
+            $transactions = PaymentTransaction::query()
+                ->whereIn('id', data_get($receipt->receipt_data, 'installment_transaction_ids', []))
+                ->orderBy('created_at')
+                ->get();
+            $lastTx = $transactions->last();
+        }
 
         $data = $this->getTemplateData();
 
         $pdfData = array_merge($data, [
-            'transaction' => $transactions->last(),
+            'transaction' => $lastTx,
             'transactions' => $transactions,
             'receipt' => $receipt,
             'mahasiswa' => $mahasiswa,
             'tagihan' => $tagihan,
             'generated_at' => now(),
-            'is_accumulated_installment' => true,
+            'is_accumulated_installment' => !$isBeasiswaReceipt,
+            'is_beasiswa' => $isBeasiswaReceipt,
             'institution' => [
                 'name' => $data['webs']->school_name ?? 'Institusi Pendidikan',
                 'address' => $data['webs']->school_address ?? 'Alamat Institusi',
@@ -1779,6 +1911,7 @@ class PaymentController extends Controller
 
         $receipt->incrementDownloadCount();
 
-        return $pdf->download('kwitansi-akumulasi-' . $receipt->receipt_code . '.pdf');
+        $filenamePrefix = $isBeasiswaReceipt ? 'kwitansi-beasiswa-' : 'kwitansi-akumulasi-';
+        return $pdf->download($filenamePrefix . $receipt->receipt_code . '.pdf');
     }
 }

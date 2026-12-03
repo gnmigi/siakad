@@ -12,6 +12,7 @@ use App\Models\Mahasantri;
 use App\Models\Akademik\TahunAkademik;
 use App\Models\Akademik\ProgramStudi;
 use Illuminate\Support\Facades\DB;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 class AnalisisPembayaranController extends Controller
 {
@@ -20,7 +21,7 @@ class AnalisisPembayaranController extends Controller
         $data['menus'] = 'Analisis Pembayaran';
         $data['pages'] = 'Dashboard Analisis';
         $data['academy'] = config('app.name', 'SIAKAD');
-        $routeParts = explode('.', request()->route()->getName());
+        $routeParts = request()->route() ? explode('.', (string)request()->route()->getName()) : [];
         $validPrefixes = ['web-admin', 'akademik', 'finance', 'kemahasiswaan', 'it', 'library', 'umum', 'admisi'];
         $prefix = (!empty($routeParts[0]) && in_array($routeParts[0], $validPrefixes))
             ? $routeParts[0]
@@ -28,7 +29,7 @@ class AnalisisPembayaranController extends Controller
         $data['spref'] = $prefix . '.';
         // Get real web settings to use consistent logo
         try {
-            $data['webs'] = \App\Models\Pengaturan\WebSetting::first();
+            $data['webs'] = \App\Models\Pengaturan\WebSetting::getSettings();
         } catch (\Exception $e) {
             // Fallback if WebSetting doesn't exist
             $data['webs'] = (object)[
@@ -38,106 +39,156 @@ class AnalisisPembayaranController extends Controller
             ];
         }
         
-        // Get filter parameters - use wider default range to include existing data
+        // Get filter parameters
         $startDate = $request->get('start_date', Carbon::now()->subMonths(6)->startOfMonth()->format('Y-m-d'));
         $endDate = $request->get('end_date', Carbon::now()->addMonth()->endOfMonth()->format('Y-m-d'));
         $takaId = $request->get('taka_id');
         $prodiId = $request->get('prodi_id');
         
-        // Success Rate Analysis - using Saldo table
-        $totalTransactions = Saldo::whereBetween('created_at', [$startDate, $endDate])->count();
-        $successfulTransactions = Saldo::where('status', 'Sukses')
-            ->whereBetween('created_at', [$startDate, $endDate])->count();
+        // Base Saldo Query with filters
+        $baseSaldoQuery = Saldo::where('type', 'Pemasukan')
+            ->where('status', 'Sukses')
+            ->whereBetween('created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59']);
         
-        $data['successRate'] = $totalTransactions > 0 ? 
-            round(($successfulTransactions / $totalTransactions) * 100, 1) : 0;
+        if ($takaId) {
+            $baseSaldoQuery->whereHas('tagihan', function($q) use ($takaId) {
+                $q->where('taka_id', $takaId);
+            });
+        }
+        if ($prodiId) {
+            $baseSaldoQuery->whereHas('tagihan.mahasiswa', function($q) use ($prodiId) {
+                $q->where('prodi_id', $prodiId);
+            });
+        }
+
+        // Base Tagihan Query with filters
+        $baseTagihanQuery = TagihanKuliah::whereBetween('created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59']);
+        if ($takaId) {
+            $baseTagihanQuery->where('taka_id', $takaId);
+        }
+        if ($prodiId) {
+            $baseTagihanQuery->whereHas('mahasiswa', function($q) use ($prodiId) {
+                $q->where('prodi_id', $prodiId);
+            });
+        }
+
+        $totalCollected = (clone $baseSaldoQuery)->sum('amount') ?? 0;
+        $successfulTransactions = (clone $baseSaldoQuery)->count();
+        $totalTransactions = $successfulTransactions;
+        $data['totalCollected'] = $totalCollected;
+        $data['successfulTransactions'] = $successfulTransactions;
+        $data['successRate'] = 100.0;
         
-        // Average Payment Time (days from tagihan created to payment) - using Saldo
+        // Average Payment Time (days from tagihan created to payment)
         try {
-            $avgPaymentTime = Saldo::select(DB::raw('AVG(DATEDIFF(saldos.created_at, tagihan_kuliahs.created_at)) as avg_days'))
+            $avgQuery = Saldo::select(DB::raw('AVG(DATEDIFF(saldos.created_at, tagihan_kuliahs.created_at)) as avg_days'))
                 ->join('tagihan_kuliahs', 'saldos.tagihan_id', '=', 'tagihan_kuliahs.id')
                 ->where('saldos.status', 'Sukses')
                 ->where('saldos.type', 'Pemasukan')
-                ->whereBetween('saldos.created_at', [$startDate, $endDate])
-                ->first();
+                ->whereBetween('saldos.created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59']);
             
-            $data['averagePaymentTime'] = $avgPaymentTime->avg_days ?? 0;
+            if ($takaId) {
+                $avgQuery->where('tagihan_kuliahs.taka_id', $takaId);
+            }
+            if ($prodiId) {
+                $avgQuery->whereHas('tagihan.mahasiswa', function($q) use ($prodiId) {
+                    $q->where('prodi_id', $prodiId);
+                });
+            }
+            $avgPaymentTime = $avgQuery->first();
+            $data['averagePaymentTime'] = max(0, round($avgPaymentTime->avg_days ?? 0, 1));
         } catch (\Exception $e) {
             $data['averagePaymentTime'] = 0;
         }
         
-        // Peak Payment Hour - using Saldo
-        $peakHour = Saldo::select(DB::raw('HOUR(created_at) as hour'), DB::raw('COUNT(*) as count'))
-            ->where('status', 'Sukses')
-            ->where('type', 'Pemasukan')
-            ->whereBetween('created_at', [$startDate, $endDate])
+        // Peak Payment Hour
+        $peakHourRow = (clone $baseSaldoQuery)
+            ->select(DB::raw('HOUR(created_at) as hour'), DB::raw('COUNT(*) as count'))
             ->groupBy(DB::raw('HOUR(created_at)'))
             ->orderByDesc('count')
             ->first();
+        $data['peakPaymentHour'] = $peakHourRow->hour ?? 8;
         
-        $data['peakPaymentHour'] = $peakHour->hour ?? 14;
-        
-        // Collection Efficiency - using Saldo
-        try {
-            $totalBilled = TagihanKuliah::whereBetween('created_at', [$startDate, $endDate])->sum('amount') ?? 0;
-        } catch (\Exception $e) {
-            $totalBilled = 0;
-        }
-        
-        $totalCollected = Saldo::where('status', 'Sukses')
-            ->where('type', 'Pemasukan')
-            ->whereBetween('created_at', [$startDate, $endDate])->sum('amount') ?? 0;
-        
-        // Store collection efficiency percentage for other uses
+        // Collection Efficiency
+        $totalBilled = (clone $baseTagihanQuery)->sum('amount') ?? 0;
+        $data['totalBilled'] = $totalBilled;
         $collectionEfficiencyPercentage = $totalBilled > 0 ? 
             round(($totalCollected / $totalBilled) * 100, 1) : 0;
+        $data['collectionEfficiencyPercentage'] = $collectionEfficiencyPercentage;
         
-        $sixMonthsAgo = Carbon::now()->subMonths(5)->startOfMonth();
-        $monthlySummaries = Saldo::selectRaw('YEAR(created_at) as year, MONTH(created_at) as month, SUM(amount) as amount, COUNT(*) as count')
-            ->where('status', 'Sukses')
-            ->where('type', 'Pemasukan')
-            ->where('created_at', '>=', $sixMonthsAgo)
-            ->groupByRaw('YEAR(created_at), MONTH(created_at)')
-            ->get()
-            ->keyBy(function($item) {
-                return $item->year . '-' . str_pad($item->month, 2, '0', STR_PAD_LEFT);
-            });
+        // Dynamic Trend Calculation (Monthly or Daily depending on range)
+        $startCarbon = Carbon::parse($startDate);
+        $endCarbon = Carbon::parse($endDate);
+        $diffMonths = $startCarbon->diffInMonths($endCarbon);
 
-        $trendData = collect();
-        for ($i = 5; $i >= 0; $i--) {
-            $month = Carbon::now()->subMonths($i);
-            $key = $month->format('Y-m');
-            $summary = $monthlySummaries->get($key);
-            
-            $amount = $summary ? $summary->amount : 0;
-            $transactions = $summary ? $summary->count : 0;
-            
-            $trendData->push((object)[
-                'month' => $month->translatedFormat('M'),
-                'amount' => (float)$amount,
-                'transactions' => (int)$transactions
-            ]);
+        $monthlyTrend = collect();
+        if ($diffMonths <= 2) {
+            $dailySummaries = (clone $baseSaldoQuery)
+                ->selectRaw("DATE(created_at) as date, SUM(amount) as total_amount, COUNT(*) as transaction_count")
+                ->groupByRaw("DATE(created_at)")
+                ->get()
+                ->keyBy('date');
+
+            $curr = $startCarbon->copy();
+            while ($curr->lte($endCarbon)) {
+                $key = $curr->format('Y-m-d');
+                $summary = $dailySummaries->get($key);
+                $monthlyTrend->push((object)[
+                    'label' => $curr->translatedFormat('d M'),
+                    'year' => $curr->year,
+                    'month' => $curr->month,
+                    'total_amount' => $summary ? (float)$summary->total_amount : 0.0,
+                    'transaction_count' => $summary ? (int)$summary->transaction_count : 0
+                ]);
+                $curr->addDay();
+            }
+        } else {
+            $monthlySummaries = (clone $baseSaldoQuery)
+                ->selectRaw('YEAR(created_at) as year, MONTH(created_at) as month, SUM(amount) as total_amount, COUNT(*) as transaction_count')
+                ->groupByRaw('YEAR(created_at), MONTH(created_at)')
+                ->get()
+                ->keyBy(function($item) {
+                    return $item->year . '-' . str_pad($item->month, 2, '0', STR_PAD_LEFT);
+                });
+
+            $curr = $startCarbon->copy()->startOfMonth();
+            $endMonth = $endCarbon->copy()->endOfMonth();
+            while ($curr->lte($endMonth)) {
+                $key = $curr->format('Y-m');
+                $summary = $monthlySummaries->get($key);
+                $monthlyTrend->push((object)[
+                    'label' => $curr->translatedFormat('M Y'),
+                    'year' => $curr->year,
+                    'month' => $curr->month,
+                    'total_amount' => $summary ? (float)$summary->total_amount : 0.0,
+                    'transaction_count' => $summary ? (int)$summary->transaction_count : 0
+                ]);
+                $curr->addMonth();
+            }
         }
+        $data['trendData'] = $monthlyTrend;
         
-        $data['trendData'] = $trendData;
-        
-        // Payment Method Analysis - Auto-detect payment methods from source field
-        $paymentMethodsRaw = Saldo::select('source')
-            ->selectRaw('COUNT(*) as transaction_count')
-            ->selectRaw('SUM(amount) as total_amount')
-            ->selectRaw('AVG(amount) as avg_amount')
-            ->selectRaw('MIN(created_at) as first_payment')
-            ->selectRaw('MAX(created_at) as last_payment')
-            ->where('status', 'Sukses')
-            ->where('type', 'Pemasukan')
-            ->whereBetween('created_at', [$startDate, $endDate])
-            ->groupBy('source')
+        // Payment Method Analysis - joined with payment_transactions & payment_methods
+        $paymentMethodsRaw = Saldo::leftJoin('payment_transactions', 'saldos.transaction_code', '=', 'payment_transactions.transaction_code')
+            ->leftJoin('payment_methods', 'payment_transactions.payment_method_id', '=', 'payment_methods.id')
+            ->select(
+                DB::raw("COALESCE(payment_methods.name, 'Tunai') as method_name"),
+                DB::raw('COUNT(saldos.id) as transaction_count'),
+                DB::raw('SUM(saldos.amount) as total_amount'),
+                DB::raw('AVG(saldos.amount) as avg_amount'),
+                DB::raw('MIN(saldos.created_at) as first_payment'),
+                DB::raw('MAX(saldos.created_at) as last_payment')
+            )
+            ->where('saldos.status', 'Sukses')
+            ->where('saldos.type', 'Pemasukan')
+            ->whereBetween('saldos.created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59'])
+            ->groupBy(DB::raw("COALESCE(payment_methods.name, 'Tunai')"))
             ->get();
         
         // Group by detected payment method
         $paymentMethodGroups = [];
         foreach ($paymentMethodsRaw as $item) {
-            $methodName = $this->detectPaymentMethod($item->source);
+            $methodName = $this->detectPaymentMethod($item->method_name);
             
             if (!isset($paymentMethodGroups[$methodName])) {
                 $paymentMethodGroups[$methodName] = [
@@ -272,41 +323,37 @@ class AnalisisPembayaranController extends Controller
         
         // Outstanding Analysis by Program Studi - Real data from TagihanKuliah
         try {
-            $outstandingTagihan = TagihanKuliah::where('status', '!=', 'Sukses')
-                ->with('mahasiswa.prodi')
-                ->get();
-            
-            $prodiGroups = [];
-            foreach ($outstandingTagihan as $tagihan) {
-                $prodiName = $tagihan->mahasiswa->prodi->name ?? 'Unknown';
-                if (!isset($prodiGroups[$prodiName])) {
-                    $prodiGroups[$prodiName] = [
-                        'total_bills' => 0,
-                        'total_amount' => 0,
-                        'overdue_count' => 0,
-                        'overdue_amount' => 0
-                    ];
+            $prodis = ProgramStudi::when($prodiId, function($q) use ($prodiId) {
+                $q->where('id', $prodiId);
+            })->get();
+
+            $outstandingAnalysis = collect();
+            foreach ($prodis as $prodi) {
+                $pQuery = TagihanKuliah::whereHas('mahasiswa', function($q) use ($prodi) {
+                    $q->where('prodi_id', $prodi->id);
+                });
+                if ($takaId) {
+                    $pQuery->where('taka_id', $takaId);
                 }
-                
-                $prodiGroups[$prodiName]['total_bills']++;
-                $prodiGroups[$prodiName]['total_amount'] += $tagihan->amount;
-                
-                // Check if overdue (created more than 30 days ago)
-                if ($tagihan->created_at->diffInDays(Carbon::now()) > 30) {
-                    $prodiGroups[$prodiName]['overdue_count']++;
-                    $prodiGroups[$prodiName]['overdue_amount'] += $tagihan->amount;
+
+                $totalBills = (clone $pQuery)->count();
+                $totalAmount = (clone $pQuery)->sum('amount') ?? 0;
+
+                // Tunggakan riil adalah tagihan dengan status belum sukses (Pending & Cicilan)
+                $unpaidQuery = (clone $pQuery)->where('status', '!=', 'Sukses');
+                $overdueCount = (clone $unpaidQuery)->count();
+                $overdueAmount = (clone $unpaidQuery)->sum('amount') ?? 0;
+
+                if ($totalBills > 0) {
+                    $outstandingAnalysis->push((object)[
+                        'prodi_name' => $prodi->name,
+                        'total_bills' => $totalBills,
+                        'total_amount' => $totalAmount,
+                        'overdue_count' => $overdueCount,
+                        'overdue_amount' => $overdueAmount
+                    ]);
                 }
             }
-            
-            $outstandingAnalysis = collect($prodiGroups)->map(function($data, $prodiName) {
-                return (object)[
-                    'prodi_name' => $prodiName,
-                    'total_bills' => $data['total_bills'],
-                    'total_amount' => $data['total_amount'],
-                    'overdue_count' => $data['overdue_count'],
-                    'overdue_amount' => $data['overdue_amount']
-                ];
-            });
             
             $data['outstandingAnalysis'] = $outstandingAnalysis->isNotEmpty() ? $outstandingAnalysis : collect([
                 (object)['prodi_name' => 'Semua tagihan sudah dibayar', 'total_bills' => 0, 'total_amount' => 0, 'overdue_count' => 0, 'overdue_amount' => 0]
@@ -318,44 +365,56 @@ class AnalisisPembayaranController extends Controller
             ]);
         }
         
-        // Collection Efficiency by Program Studi - Real data from database
+        // Collection Efficiency by Program Studi - Clean separate queries per prodi
         try {
-            // Get all program studi with their students and payment data
-            $collectionEfficiencyRaw = DB::table('program_studis')
-                ->leftJoin('mahasiswas', 'program_studis.id', '=', 'mahasiswas.prodi_id')
-                ->leftJoin('tagihan_kuliahs', 'mahasiswas.id', '=', 'tagihan_kuliahs.mahasiswa_id')
-                ->leftJoin('saldos', function($join) use ($startDate, $endDate) {
-                    $join->on('tagihan_kuliahs.id', '=', 'saldos.tagihan_id')
-                         ->where('saldos.status', 'Sukses')
-                         ->where('saldos.type', 'Pemasukan')
-                         ->whereBetween('saldos.created_at', [$startDate, $endDate]);
-                })
-                ->select(
-                    'program_studis.name as prodi_name',
-                    DB::raw('COUNT(DISTINCT mahasiswas.id) as total_students'),
-                    DB::raw('COUNT(DISTINCT CASE WHEN saldos.id IS NOT NULL THEN mahasiswas.id END) as paying_students'),
-                    DB::raw('COALESCE(SUM(saldos.amount), 0) as collected_amount'),
-                    DB::raw('COALESCE(SUM(tagihan_kuliahs.amount), 0) as total_billed_amount')
-                )
-                ->groupBy('program_studis.id', 'program_studis.name')
-                ->havingRaw('COUNT(DISTINCT mahasiswas.id) > 0')
-                ->get();
-            
+            $prodis = ProgramStudi::when($prodiId, function($q) use ($prodiId) {
+                $q->where('id', $prodiId);
+            })->get();
+
             $collectionEfficiency = collect();
-            foreach ($collectionEfficiencyRaw as $efficiency) {
-                $collectionRate = $efficiency->total_students > 0 ? 
-                    round(($efficiency->paying_students / $efficiency->total_students) * 100, 1) : 0;
-                
-                $amountCollectionRate = $efficiency->total_billed_amount > 0 ? 
-                    round(($efficiency->collected_amount / $efficiency->total_billed_amount) * 100, 1) : 0;
-                
+            foreach ($prodis as $prodi) {
+                $totalStudents = Mahasantri::where('prodi_id', $prodi->id)->count();
+                if ($totalStudents === 0) continue;
+
+                $billedQuery = TagihanKuliah::whereHas('mahasiswa', function($q) use ($prodi) {
+                    $q->where('prodi_id', $prodi->id);
+                });
+                if ($takaId) {
+                    $billedQuery->where('taka_id', $takaId);
+                }
+                $totalBilledAmount = (clone $billedQuery)->sum('amount') ?? 0;
+
+                $collectedQuery = Saldo::where('saldos.type', 'Pemasukan')
+                    ->where('saldos.status', 'Sukses')
+                    ->whereBetween('saldos.created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59'])
+                    ->whereHas('tagihan.mahasiswa', function($q) use ($prodi) {
+                        $q->where('prodi_id', $prodi->id);
+                    });
+                if ($takaId) {
+                    $collectedQuery->whereHas('tagihan', function($q) use ($takaId) {
+                        $q->where('taka_id', $takaId);
+                    });
+                }
+                $collectedAmount = (clone $collectedQuery)->sum('amount') ?? 0;
+
+                $payingStudents = (clone $collectedQuery)
+                    ->join('tagihan_kuliahs', 'saldos.tagihan_id', '=', 'tagihan_kuliahs.id')
+                    ->distinct('tagihan_kuliahs.mahasiswa_id')
+                    ->count('tagihan_kuliahs.mahasiswa_id');
+
+                $collectionRate = $totalStudents > 0 ? 
+                    round(($payingStudents / $totalStudents) * 100, 1) : 0;
+
+                $amountCollectionRate = $totalBilledAmount > 0 ? 
+                    round(($collectedAmount / $totalBilledAmount) * 100, 1) : 0;
+
                 $collectionEfficiency->push((object)[
-                    'prodi_name' => $efficiency->prodi_name,
-                    'total_students' => $efficiency->total_students,
-                    'paying_students' => $efficiency->paying_students,
+                    'prodi_name' => $prodi->name,
+                    'total_students' => $totalStudents,
+                    'paying_students' => $payingStudents,
                     'collection_rate' => $collectionRate,
-                    'collected_amount' => $efficiency->collected_amount,
-                    'total_billed_amount' => $efficiency->total_billed_amount,
+                    'collected_amount' => $collectedAmount,
+                    'total_billed_amount' => $totalBilledAmount,
                     'amount_collection_rate' => $amountCollectionRate
                 ]);
             }
@@ -376,32 +435,27 @@ class AnalisisPembayaranController extends Controller
             }
             
             $data['collectionEfficiency'] = $collectionEfficiency;
-            
         } catch (\Exception $e) {
-            // Fallback data in case of error
-            $data['collectionEfficiency'] = collect([
-                (object)[
-                    'prodi_name' => 'Error loading data', 
-                    'total_students' => 0, 
-                    'paying_students' => 0, 
-                    'collection_rate' => 0, 
-                    'collected_amount' => 0, 
-                    'total_billed_amount' => 0, 
-                    'amount_collection_rate' => 0
-                ]
-            ]);
+            $data['collectionEfficiency'] = collect();
         }
         
-        // Monthly Trend (detailed) - fallback data
-        $data['monthlyTrend'] = collect([
-            (object)['year' => Carbon::now()->year, 'month' => Carbon::now()->month, 'total_amount' => $totalCollected, 'transaction_count' => $successfulTransactions]
-        ]);
+        // Dynamic Monthly Trend
+        $data['monthlyTrend'] = $monthlyTrend;
         
-        // Peak Times Analysis (hourly) - fallback data
-        $data['peakTimesAnalysis'] = collect([
-            (object)['hour' => 9, 'transaction_count' => 0],
-            (object)['hour' => 14, 'transaction_count' => $successfulTransactions]
-        ]);
+        // Real Hourly Peak Times Analysis (06:00 to 22:00)
+        $hourlyRaw = (clone $baseSaldoQuery)
+            ->selectRaw('HOUR(created_at) as hour, COUNT(*) as count')
+            ->groupByRaw('HOUR(created_at)')
+            ->pluck('count', 'hour');
+
+        $peakTimesAnalysis = collect();
+        for ($h = 6; $h <= 22; $h++) {
+            $peakTimesAnalysis->push((object)[
+                'hour' => $h,
+                'transaction_count' => (int)($hourlyRaw[$h] ?? 0)
+            ]);
+        }
+        $data['peakTimesAnalysis'] = $peakTimesAnalysis;
         
         // Payment Timing Analysis - fallback data
         $data['paymentTimingAnalysis'] = collect([
@@ -523,7 +577,7 @@ class AnalisisPembayaranController extends Controller
         $type = $request->get('type', 'summary');
 
         if ($type === 'behavior') {
-            // Export student behavior analysis
+            // Export student behavior / compliance analysis
             $studentBehaviorRaw = Saldo::join('tagihan_kuliahs', 'saldos.tagihan_id', '=', 'tagihan_kuliahs.id')
                 ->join('mahasiswas', 'tagihan_kuliahs.mahasiswa_id', '=', 'mahasiswas.id')
                 ->leftJoin('program_studis', 'mahasiswas.prodi_id', '=', 'program_studis.id')
@@ -535,7 +589,7 @@ class AnalisisPembayaranController extends Controller
                 ->where('saldos.status', 'Sukses')
                 ->where('saldos.type', 'Pemasukan')
                 ->whereNotNull('saldos.tagihan_id')
-                ->whereBetween('saldos.created_at', [$startDate, $endDate]);
+                ->whereBetween('saldos.created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59']);
 
             if ($takaId) {
                 $studentBehaviorRaw->where('tagihan_kuliahs.taka_id', $takaId);
@@ -553,93 +607,336 @@ class AnalisisPembayaranController extends Controller
                 $behaviorScore = min(100, ($student->payment_frequency * 10) + ($student->payment_span_days > 0 ? (365 / max(1, $student->payment_span_days)) * 20 : 0));
                 $exportData[] = [
                     'NIM' => $student->numb_nim ?? '-',
-                    'Nama' => $student->name,
+                    'Nama Mahasantri' => $student->name,
                     'Program Studi' => $student->prodi_name ?? '-',
                     'Total Pembayaran (Rp)' => (float)$student->total_paid,
-                    'Frekuensi Transaksi' => $student->payment_frequency,
-                    'Rata-rata Pembayaran (Rp)' => (float)$student->avg_payment,
-                    'Rentang Waktu (Hari)' => $student->payment_span_days ?? 0,
-                    'Behavior Score' => round($behaviorScore, 1)
+                    'Frekuensi Transaksi' => (int)$student->payment_frequency,
+                    'Rata-rata Nominal Transaksi (Rp)' => round((float)$student->avg_payment, 0),
+                    'Rentang Pelunasan (Hari)' => (int)($student->payment_span_days ?? 0),
+                    'Tingkat Kepatuhan (%)' => round($behaviorScore, 1)
                 ];
             }
 
             return (new \Rap2hpoutre\FastExcel\FastExcel(collect($exportData)))
-                ->download('Analisis_Perilaku_Mahasiswa_' . date('Ymd_His') . '.xlsx');
+                ->download('Laporan_Kepatuhan_Mahasantri_' . date('Ymd_His') . '.xlsx');
 
         } elseif ($type === 'trends') {
-            // Export monthly trend numbers
-            $sixMonthsAgo = Carbon::now()->subMonths(5)->startOfMonth();
-            $monthlySummaries = Saldo::selectRaw('YEAR(created_at) as year, MONTH(created_at) as month, SUM(amount) as amount, COUNT(*) as count')
-                ->where('status', 'Sukses')
-                ->where('type', 'Pemasukan')
-                ->where('created_at', '>=', $sixMonthsAgo)
-                ->groupByRaw('YEAR(created_at), MONTH(created_at)')
-                ->get()
-                ->keyBy(function($item) {
-                    return $item->year . '-' . str_pad($item->month, 2, '0', STR_PAD_LEFT);
+            // Export dynamic trend data based on date range & filters
+            $start = Carbon::parse($startDate)->startOfDay();
+            $end = Carbon::parse($endDate)->endOfDay();
+            $monthsDiff = $start->diffInMonths($end);
+
+            $trendQuery = Saldo::where('saldos.status', 'Sukses')
+                ->where('saldos.type', 'Pemasukan')
+                ->whereBetween('saldos.created_at', [$start, $end]);
+
+            if ($takaId || $prodiId) {
+                $trendQuery->whereHas('tagihan', function($q) use ($takaId, $prodiId) {
+                    if ($takaId) $q->where('taka_id', $takaId);
+                    if ($prodiId) {
+                        $q->whereHas('mahasiswa', function($mq) use ($prodiId) {
+                            $mq->where('prodi_id', $prodiId);
+                        });
+                    }
                 });
+            }
 
             $exportData = [];
-            for ($i = 5; $i >= 0; $i--) {
-                $month = Carbon::now()->subMonths($i);
-                $key = $month->format('Y-m');
-                $summary = $monthlySummaries->get($key);
-                
-                $amount = $summary ? $summary->amount : 0;
-                $transactions = $summary ? $summary->count : 0;
-                
-                $exportData[] = [
-                    'Bulan' => $month->translatedFormat('F Y'),
-                    'Total Nominal (Rp)' => (float)$amount,
-                    'Jumlah Transaksi' => $transactions
-                ];
+            if ($monthsDiff <= 2) {
+                $results = (clone $trendQuery)
+                    ->selectRaw('DATE(saldos.created_at) as date, SUM(saldos.amount) as total, COUNT(*) as count')
+                    ->groupByRaw('DATE(saldos.created_at)')
+                    ->get()
+                    ->keyBy('date');
+
+                $curr = $start->copy();
+                while ($curr->lte($end)) {
+                    $key = $curr->format('Y-m-d');
+                    $row = $results->get($key);
+                    $exportData[] = [
+                        'Tanggal' => $curr->translatedFormat('d F Y'),
+                        'Total Penerimaan (Rp)' => (float)($row ? $row->total : 0),
+                        'Jumlah Transaksi' => (int)($row ? $row->count : 0)
+                    ];
+                    $curr->addDay();
+                }
+            } else {
+                $results = (clone $trendQuery)
+                    ->selectRaw('YEAR(saldos.created_at) as yr, MONTH(saldos.created_at) as mo, SUM(saldos.amount) as total, COUNT(*) as count')
+                    ->groupByRaw('YEAR(saldos.created_at), MONTH(saldos.created_at)')
+                    ->get()
+                    ->keyBy(function($item) {
+                        return $item->yr . '-' . str_pad($item->mo, 2, '0', STR_PAD_LEFT);
+                    });
+
+                $curr = $start->copy()->startOfMonth();
+                while ($curr->lte($end)) {
+                    $key = $curr->format('Y-m');
+                    $row = $results->get($key);
+                    $exportData[] = [
+                        'Bulan' => $curr->translatedFormat('F Y'),
+                        'Total Penerimaan (Rp)' => (float)($row ? $row->total : 0),
+                        'Jumlah Transaksi' => (int)($row ? $row->count : 0)
+                    ];
+                    $curr->addMonth();
+                }
             }
 
             return (new \Rap2hpoutre\FastExcel\FastExcel(collect($exportData)))
-                ->download('Analisis_Tren_Bulanan_' . date('Ymd_His') . '.xlsx');
+                ->download('Laporan_Tren_Penerimaan_' . date('Ymd_His') . '.xlsx');
 
         } else {
-            // Export general summary metrics
-            $totalTransactions = Saldo::whereBetween('created_at', [$startDate, $endDate])->count();
-            $successfulTransactions = Saldo::where('status', 'Sukses')
-                ->whereBetween('created_at', [$startDate, $endDate])->count();
-            
-            $successRate = $totalTransactions > 0 ? 
-                round(($successfulTransactions / $totalTransactions) * 100, 1) : 0;
-
-            // Average Payment Time
-            try {
-                $avgPaymentTime = Saldo::select(DB::raw('AVG(DATEDIFF(saldos.created_at, tagihan_kuliahs.created_at)) as avg_days'))
-                    ->join('tagihan_kuliahs', 'saldos.tagihan_id', '=', 'tagihan_kuliahs.id')
-                    ->where('saldos.status', 'Sukses')
-                    ->where('saldos.type', 'Pemasukan')
-                    ->whereBetween('saldos.created_at', [$startDate, $endDate])
-                    ->first();
-                $avgDays = $avgPaymentTime->avg_days ?? 0;
-            } catch (\Exception $e) {
-                $avgDays = 0;
+            // General executive summary export
+            $baseTagihanQuery = TagihanKuliah::query();
+            if ($takaId) $baseTagihanQuery->where('tagihan_kuliahs.taka_id', $takaId);
+            if ($prodiId) {
+                $baseTagihanQuery->whereHas('mahasiswa', function($q) use ($prodiId) {
+                    $q->where('prodi_id', $prodiId);
+                });
             }
 
-            // Peak Hour
-            $peakHour = Saldo::select(DB::raw('HOUR(created_at) as hour'), DB::raw('COUNT(*) as count'))
-                ->where('status', 'Sukses')
-                ->where('type', 'Pemasukan')
-                ->whereBetween('created_at', [$startDate, $endDate])
-                ->groupBy(DB::raw('HOUR(created_at)'))
-                ->orderByDesc('count')
-                ->first();
-            $hour = $peakHour->hour ?? 14;
+            $totalBilled = (clone $baseTagihanQuery)->sum('amount');
+            $totalBillsCount = (clone $baseTagihanQuery)->count();
+
+            $baseSaldoQuery = Saldo::where('saldos.status', 'Sukses')
+                ->where('saldos.type', 'Pemasukan')
+                ->whereBetween('saldos.created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59']);
+
+            if ($takaId || $prodiId) {
+                $baseSaldoQuery->whereHas('tagihan', function($q) use ($takaId, $prodiId) {
+                    if ($takaId) $q->where('taka_id', $takaId);
+                    if ($prodiId) {
+                        $q->whereHas('mahasiswa', function($mq) use ($prodiId) {
+                            $mq->where('prodi_id', $prodiId);
+                        });
+                    }
+                });
+            }
+
+            $totalCollected = (clone $baseSaldoQuery)->sum('amount');
+            $successfulTransactions = (clone $baseSaldoQuery)->count();
+            $totalOverdue = max(0, $totalBilled - $totalCollected);
+            $collectionRate = $totalBilled > 0 ? round(($totalCollected / $totalBilled) * 100, 1) : 0;
 
             $exportData = [
-                ['Metrik Analisis' => 'Success Rate Transaksi', 'Nilai' => $successRate . '%'],
-                ['Metrik Analisis' => 'Rata-rata Waktu Pembayaran', 'Nilai' => round($avgDays, 1) . ' Hari'],
-                ['Metrik Analisis' => 'Jam Puncak Pembayaran', 'Nilai' => $hour . ':00'],
-                ['Metrik Analisis' => 'Jumlah Transaksi Sukses', 'Nilai' => $successfulTransactions . ' Transaksi']
+                ['Indikator Keuangan' => 'Periode Tanggal', 'Nilai' => $startDate . ' s/d ' . $endDate],
+                ['Indikator Keuangan' => 'Total Target Tagihan', 'Nilai' => 'Rp ' . number_format($totalBilled, 0, ',', '.')],
+                ['Indikator Keuangan' => 'Total Realisasi Terkumpul', 'Nilai' => 'Rp ' . number_format($totalCollected, 0, ',', '.')],
+                ['Indikator Keuangan' => 'Sisa Tunggakan (Piutang)', 'Nilai' => 'Rp ' . number_format($totalOverdue, 0, ',', '.')],
+                ['Indikator Keuangan' => 'Persentase Capaian Penagihan', 'Nilai' => $collectionRate . '%'],
+                ['Indikator Keuangan' => 'Jumlah Tagihan Diterbitkan', 'Nilai' => number_format($totalBillsCount) . ' Tagihan'],
+                ['Indikator Keuangan' => 'Jumlah Transaksi Pembayaran Berhasil', 'Nilai' => number_format($successfulTransactions) . ' Transaksi'],
             ];
 
             return (new \Rap2hpoutre\FastExcel\FastExcel(collect($exportData)))
-                ->download('Analisis_Ringkasan_Pembayaran_' . date('Ymd_His') . '.xlsx');
+                ->download('Laporan_Ringkasan_Keuangan_' . date('Ymd_His') . '.xlsx');
         }
+    }
+
+    public function exportPdf(Request $request)
+    {
+        $startDate = $request->get('start_date', Carbon::now()->subMonths(6)->startOfMonth()->format('Y-m-d'));
+        $endDate = $request->get('end_date', Carbon::now()->addMonth()->endOfMonth()->format('Y-m-d'));
+        $takaId = $request->get('taka_id');
+        $prodiId = $request->get('prodi_id');
+
+        $takaName = null;
+        if ($takaId) {
+            $taka = TahunAkademik::find($takaId);
+            $takaName = $taka ? $taka->name : null;
+        }
+
+        $prodiName = null;
+        if ($prodiId) {
+            $prodi = ProgramStudi::find($prodiId);
+            $prodiName = $prodi ? $prodi->name : null;
+        }
+
+        $webs = \App\Models\Pengaturan\WebSetting::getSettings();
+
+        // Base Tagihan Query
+        $baseTagihanQuery = TagihanKuliah::query();
+        if ($takaId) {
+            $baseTagihanQuery->where('tagihan_kuliahs.taka_id', $takaId);
+        }
+        if ($prodiId) {
+            $baseTagihanQuery->whereHas('mahasiswa', function($q) use ($prodiId) {
+                $q->where('prodi_id', $prodiId);
+            });
+        }
+
+        $totalBilled = (clone $baseTagihanQuery)->sum('amount');
+        $totalBillsCount = (clone $baseTagihanQuery)->count();
+        $totalStudentsCount = (clone $baseTagihanQuery)->distinct('mahasiswa_id')->count('mahasiswa_id');
+
+        // Base Saldo Query
+        $baseSaldoQuery = Saldo::where('saldos.status', 'Sukses')
+            ->where('saldos.type', 'Pemasukan')
+            ->whereBetween('saldos.created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59']);
+
+        if ($takaId || $prodiId) {
+            $baseSaldoQuery->whereHas('tagihan', function($q) use ($takaId, $prodiId) {
+                if ($takaId) $q->where('taka_id', $takaId);
+                if ($prodiId) {
+                    $q->whereHas('mahasiswa', function($mq) use ($prodiId) {
+                        $mq->where('prodi_id', $prodiId);
+                    });
+                }
+            });
+        }
+
+        $totalCollected = (clone $baseSaldoQuery)->sum('amount');
+        $successfulTransactions = (clone $baseSaldoQuery)->count();
+
+        $payingStudentsCount = (clone $baseSaldoQuery)
+            ->whereNotNull('saldos.tagihan_id')
+            ->join('tagihan_kuliahs', 'saldos.tagihan_id', '=', 'tagihan_kuliahs.id')
+            ->distinct('tagihan_kuliahs.mahasiswa_id')
+            ->count('tagihan_kuliahs.mahasiswa_id');
+
+        $totalOverdue = (clone $baseTagihanQuery)->where('status', '!=', 'Sukses')->sum('amount') ?? 0;
+        $overdueBillsCount = (clone $baseTagihanQuery)->where('status', '!=', 'Sukses')->count();
+        $overdueStudentsCount = (clone $baseTagihanQuery)->where('status', '!=', 'Sukses')->distinct('mahasiswa_id')->count('mahasiswa_id');
+        $collectionRate = $totalBilled > 0 ? round(($totalCollected / $totalBilled) * 100, 1) : 0;
+
+        // Breakdown Cicilan & Kelunasan
+        $studentsWithUnpaid = (clone $baseTagihanQuery)
+            ->where('status', '!=', 'Sukses')
+            ->distinct('mahasiswa_id')
+            ->pluck('mahasiswa_id');
+
+        $fullyPaidStudentsCount = (clone $baseTagihanQuery)
+            ->whereNotIn('mahasiswa_id', $studentsWithUnpaid)
+            ->distinct('mahasiswa_id')
+            ->count('mahasiswa_id');
+
+        $installmentStudentsCount = (clone $baseSaldoQuery)
+            ->whereNotNull('saldos.tagihan_id')
+            ->join('tagihan_kuliahs', 'saldos.tagihan_id', '=', 'tagihan_kuliahs.id')
+            ->whereIn('tagihan_kuliahs.mahasiswa_id', $studentsWithUnpaid)
+            ->distinct('tagihan_kuliahs.mahasiswa_id')
+            ->count('tagihan_kuliahs.mahasiswa_id');
+
+        $unpaidStudentsCount = max(0, $totalStudentsCount - $payingStudentsCount);
+
+        $kpi = [
+            'total_billed' => $totalBilled,
+            'total_bills_count' => $totalBillsCount,
+            'total_collected' => $totalCollected,
+            'successful_transactions' => $successfulTransactions,
+            'total_overdue' => $totalOverdue,
+            'overdue_bills_count' => $overdueBillsCount,
+            'overdue_students_count' => $overdueStudentsCount,
+            'collection_rate' => $collectionRate,
+            'paying_students_count' => $payingStudentsCount,
+            'fully_paid_students_count' => $fullyPaidStudentsCount,
+            'installment_students_count' => $installmentStudentsCount,
+            'unpaid_students_count' => $unpaidStudentsCount,
+            'total_students_count' => $totalStudentsCount,
+        ];
+
+        // Program Studi Efficiency
+        $prodis = ProgramStudi::when($prodiId, function($q) use ($prodiId) {
+            $q->where('id', $prodiId);
+        })->get();
+
+        $prodiEfficiency = collect();
+        foreach ($prodis as $prodi) {
+            $totalStudents = Mahasantri::where('prodi_id', $prodi->id)->count();
+            if ($totalStudents === 0) continue;
+
+            $billedQuery = TagihanKuliah::whereHas('mahasiswa', function($q) use ($prodi) {
+                $q->where('prodi_id', $prodi->id);
+            });
+            if ($takaId) {
+                $billedQuery->where('taka_id', $takaId);
+            }
+            $totalBilledAmount = (clone $billedQuery)->sum('amount') ?? 0;
+
+            $collectedQuery = Saldo::where('saldos.type', 'Pemasukan')
+                ->where('saldos.status', 'Sukses')
+                ->whereBetween('saldos.created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59'])
+                ->whereHas('tagihan.mahasiswa', function($q) use ($prodi) {
+                    $q->where('prodi_id', $prodi->id);
+                });
+            if ($takaId) {
+                $collectedQuery->whereHas('tagihan', function($q) use ($takaId) {
+                    $q->where('taka_id', $takaId);
+                });
+            }
+            $collectedAmount = (clone $collectedQuery)->sum('amount') ?? 0;
+
+            $payingStudents = (clone $collectedQuery)
+                ->join('tagihan_kuliahs', 'saldos.tagihan_id', '=', 'tagihan_kuliahs.id')
+                ->distinct('tagihan_kuliahs.mahasiswa_id')
+                ->count('tagihan_kuliahs.mahasiswa_id');
+
+            $amountRate = $totalBilledAmount > 0 ?
+                round(($collectedAmount / $totalBilledAmount) * 100, 1) : 0;
+
+            $prodiEfficiency->push((object)[
+                'prodi_name' => $prodi->name,
+                'total_students' => $totalStudents,
+                'paying_students' => $payingStudents,
+                'total_billed_amount' => $totalBilledAmount,
+                'collected_amount' => $collectedAmount,
+                'amount_collection_rate' => $amountRate
+            ]);
+        }
+
+        // Payment Methods Breakdown
+        $methodsRaw = (clone $baseSaldoQuery)
+            ->leftJoin('payment_transactions', 'saldos.transaction_code', '=', 'payment_transactions.transaction_code')
+            ->leftJoin('payment_methods', 'payment_transactions.payment_method_id', '=', 'payment_methods.id')
+            ->select(
+                DB::raw("COALESCE(payment_methods.name, 'Tunai') as method_name"),
+                DB::raw('COUNT(saldos.id) as count'),
+                DB::raw('SUM(saldos.amount) as total')
+            )
+            ->groupBy(DB::raw("COALESCE(payment_methods.name, 'Tunai')"))
+            ->get();
+
+        $paymentMethods = collect();
+        foreach ($methodsRaw as $row) {
+            $name = $this->detectPaymentMethod($row->method_name);
+            $paymentMethods->push((object)[
+                'name' => $name,
+                'transaction_count' => (int) $row->count,
+                'total_amount' => (int) $row->total
+            ]);
+        }
+
+        // Top overdue students (Akumulasi Total Tunggakan per Mahasantri)
+        $topOverdueStudents = Mahasantri::query()
+            ->join('tagihan_kuliahs', 'tagihan_kuliahs.mahasiswa_id', '=', 'mahasiswas.id')
+            ->leftJoin('program_studis', 'mahasiswas.prodi_id', '=', 'program_studis.id')
+            ->when($takaId, function($q) use ($takaId) {
+                $q->where('tagihan_kuliahs.taka_id', $takaId);
+            })
+            ->when($prodiId, function($q) use ($prodiId) {
+                $q->where('mahasiswas.prodi_id', $prodiId);
+            })
+            ->whereNotIn('tagihan_kuliahs.status', ['Lunas', 'Paid', 'Sukses'])
+            ->select(
+                'mahasiswas.id',
+                'mahasiswas.numb_nim',
+                'mahasiswas.name',
+                'program_studis.name as prodi_name',
+                DB::raw('COUNT(tagihan_kuliahs.id) as pending_bills_count'),
+                DB::raw('SUM(tagihan_kuliahs.amount - COALESCE((SELECT SUM(amount) FROM saldos WHERE saldos.tagihan_id = tagihan_kuliahs.id AND saldos.status = "Sukses"), 0)) as remaining_amount')
+            )
+            ->groupBy('mahasiswas.id', 'mahasiswas.numb_nim', 'mahasiswas.name', 'program_studis.name')
+            ->havingRaw('remaining_amount > 0')
+            ->orderByDesc('remaining_amount')
+            ->limit(15)
+            ->get();
+
+        $pdf = Pdf::loadView('master.keuangan.pdf-laporan-eksekutif', compact(
+            'startDate', 'endDate', 'takaName', 'prodiName', 'webs', 'kpi',
+            'prodiEfficiency', 'paymentMethods', 'topOverdueStudents'
+        ))->setPaper('a4', 'portrait');
+
+        return $pdf->download('Laporan_Eksekutif_Keuangan_' . date('Ymd_His') . '.pdf');
     }
     
     /**
@@ -651,12 +948,29 @@ class AnalisisPembayaranController extends Controller
         // Convert to lowercase for easier matching
         $sourceLower = strtolower($source);
         
-        // Midtrans payments (from auto-sync)
-        if (strpos($sourceLower, 'midtrans') !== false) {
-            return 'Midtrans';
+        // Midtrans payments (from auto-sync / gateway)
+        if (strpos($sourceLower, 'midtrans') !== false || strpos($sourceLower, 'snap') !== false) {
+            return 'Midtrans (Online)';
         }
         
-        // Bank transfers
+        // Virtual Account
+        if (strpos($sourceLower, 'virtual') !== false || strpos($sourceLower, 'va') !== false) {
+            return 'Virtual Account';
+        }
+
+        // QRIS
+        if (strpos($sourceLower, 'qris') !== false || strpos($sourceLower, 'qr') !== false) {
+            return 'QRIS';
+        }
+
+        // Cash / Tunai payments (Manual Admin Keuangan)
+        if (strpos($sourceLower, 'tunai') !== false ||
+            strpos($sourceLower, 'cash') !== false ||
+            strpos($sourceLower, 'kas') !== false) {
+            return 'Tunai';
+        }
+
+        // Bank transfers (Manual Transfer Admin Keuangan)
         if (strpos($sourceLower, 'transfer') !== false || 
             strpos($sourceLower, 'bank') !== false ||
             strpos($sourceLower, 'bca') !== false ||
@@ -677,39 +991,12 @@ class AnalisisPembayaranController extends Controller
             return 'E-Wallet';
         }
         
-        // Cash payments
-        if (strpos($sourceLower, 'cash') !== false ||
-            strpos($sourceLower, 'tunai') !== false ||
-            strpos($sourceLower, 'kas') !== false) {
-            return 'Cash';
-        }
-        
         // Credit card
         if (strpos($sourceLower, 'credit') !== false ||
             strpos($sourceLower, 'kartu kredit') !== false ||
             strpos($sourceLower, 'visa') !== false ||
             strpos($sourceLower, 'mastercard') !== false) {
             return 'Kartu Kredit';
-        }
-        
-        // Virtual Account
-        if (strpos($sourceLower, 'virtual') !== false ||
-            strpos($sourceLower, 'va') !== false) {
-            return 'Virtual Account';
-        }
-        
-        // QRIS
-        if (strpos($sourceLower, 'qris') !== false ||
-            strpos($sourceLower, 'qr') !== false) {
-            return 'QRIS';
-        }
-        
-        // Online banking
-        if (strpos($sourceLower, 'internet banking') !== false ||
-            strpos($sourceLower, 'mobile banking') !== false ||
-            strpos($sourceLower, 'klikbca') !== false ||
-            strpos($sourceLower, 'klikpay') !== false) {
-            return 'Internet Banking';
         }
         
         // Retail payments
@@ -719,7 +1006,7 @@ class AnalisisPembayaranController extends Controller
             return 'Retail';
         }
         
-        // Default to manual payment for anything else
-        return 'Pembayaran Manual';
+        // Default
+        return !empty($source) ? $source : 'Tunai';
     }
 }

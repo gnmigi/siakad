@@ -6,7 +6,6 @@
 
 @section('custom-css')
     <!-- SweetAlert2 CSS -->
-    <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css" rel="stylesheet">
     <style>
         /* Mobile-first responsive design */
         .payment-card {
@@ -917,7 +916,6 @@
 
 @section('custom-js')
     <!-- SweetAlert2 JS -->
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.js"></script>
     
     <!-- Midtrans Snap.js Script -->
     @if($transaction->paymentMethod->type === 'midtrans_snap')

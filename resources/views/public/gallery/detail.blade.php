@@ -116,7 +116,7 @@
                 <div class="card-body p-0">
                     <!-- Large Image Display -->
                     <div class="position-relative" style="height: 60vh; background: #f8f9fa;">
-                        <img src="{{ asset('storage/images/galeri/' . $galeri->photo) }}" 
+                        <img loading="lazy" decoding="async" src="{{ asset('storage/images/galeri/' . $galeri->photo) }}" 
                              class="w-100 h-100" 
                              alt="{{ $galeri->name }}"
                              style="object-fit: contain; cursor: pointer;"
@@ -204,7 +204,7 @@
                                 @foreach($galeri->fotos->take(6) as $foto)
                                     <div class="col-6 col-md-4 col-lg-3">
                                         <div class="ratio ratio-1x1">
-                                            <img src="{{ asset('storage/images/galeri/foto/' . $foto->photo) }}" 
+                                            <img loading="lazy" decoding="async" src="{{ asset('storage/images/galeri/foto/' . $foto->photo) }}" 
                                                  class="img-fluid rounded shadow-sm" 
                                                  alt="Foto {{ $loop->iteration }}"
                                                  style="object-fit: cover; cursor: pointer;"
@@ -262,7 +262,7 @@
                                     <a href="{{ route('root.gallery.detail', $item->code) }}" class="text-decoration-none">
                                         <div class="card border-0 shadow-sm h-100">
                                             <div class="ratio ratio-4x3">
-                                                <img src="{{ asset('storage/images/galeri/' . $item->photo) }}" 
+                                                <img loading="lazy" decoding="async" src="{{ asset('storage/images/galeri/' . $item->photo) }}" 
                                                      class="card-img-top" 
                                                      alt="{{ $item->name }}"
                                                      style="object-fit: cover;">
@@ -332,7 +332,7 @@ function openFullscreen(img) {
         display: flex;
         align-items: center;
         justify-content: center;
-        transition: all 0.3s ease;
+        transition: transform 0.3s ease, opacity 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease;
         font-weight: 300;
     `;
     

@@ -366,7 +366,7 @@ class PaymentVerification extends Model
 
     public function getProofFileUrlAttribute()
     {
-        return $this->proof_file ? asset('storage/' . $this->proof_file) : null;
+        return $this->proof_file ? route('pembayaran.proof.show', ['filename' => basename($this->proof_file)]) : null;
     }
 
     // STATIC METHODS
@@ -374,9 +374,13 @@ class PaymentVerification extends Model
     {
         $prefix = 'VER';
         $date = now()->format('Ymd');
-        $random = strtoupper(substr(md5(uniqid()), 0, 6));
         
-        return $prefix . $date . $random;
+        do {
+            $random = strtoupper(bin2hex(random_bytes(4))); // 8 random characters
+            $code = $prefix . $date . $random;
+        } while (static::where('verification_code', $code)->exists());
+        
+        return $code;
     }
 
     public static function createAutoVerification($paymentTransactionId, $verificationData = [])
@@ -406,6 +410,7 @@ class PaymentVerification extends Model
             'bank_reference' => $data['bank_reference'] ?? null,
             'notes' => $data['notes'] ?? null,
             'proof_file' => $data['proof_file'] ?? null,
+            'proof_hash' => $data['proof_hash'] ?? null,
         ]);
     }
 

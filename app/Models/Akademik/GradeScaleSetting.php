@@ -34,9 +34,18 @@ class GradeScaleSetting extends Model
      */
     public static function getActiveGradeScales()
     {
-        return self::where('is_active', true)
-            ->orderBy('order')
-            ->get();
+        return \Illuminate\Support\Facades\Cache::remember('active_grade_scales', 3600, function () {
+            return self::where('is_active', true)
+                ->orderBy('order')
+                ->get();
+        });
+    }
+
+    protected static function booted()
+    {
+        $clear = fn () => \Illuminate\Support\Facades\Cache::forget('active_grade_scales');
+        static::saved($clear);
+        static::deleted($clear);
     }
 
     /**

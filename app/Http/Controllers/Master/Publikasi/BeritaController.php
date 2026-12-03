@@ -20,7 +20,7 @@ class BeritaController extends Controller
     public function renderBerita()
     {
         $user = Auth::user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Master";
         $data['pages'] = "Berita";
@@ -39,7 +39,7 @@ class BeritaController extends Controller
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Master";
         $data['pages'] = "Berita";
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['academy'] = $data['webs']->school_apps . ' oleh ' . $data['webs']->school_name;
         $data['berita'] = Berita::where('slug', $slug)->firstOrFail();
         
@@ -236,7 +236,7 @@ class BeritaController extends Controller
             foreach ($request->file('attachment_files') as $index => $file) {
                 if ($file && $file->isValid()) {
                     $originalName = $file->getClientOriginalName();
-                    $extension = $file->getClientOriginalExtension();
+                    $extension = $file->extension() ?: 'bin';
                     $fileName = time() . '-' . $code . '-' . $index . '-' . uniqid() . '.' . $extension;
                     
                     // Store file

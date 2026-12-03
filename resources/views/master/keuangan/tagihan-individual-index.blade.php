@@ -351,7 +351,15 @@
                                         data-kelas-id="{{ $mahasiswa->kelas_id ?? '' }}" 
                                         data-semester-id="{{ $mahasiswa->semester ?? '' }}">
                                         <td>{{ $mahasiswas->firstItem() + $key }}</td>
-                                        <td>{{ $mahasiswa->name }}</td>
+                                        <td>
+                                            <div class="fw-bold">{{ $mahasiswa->name }}</div>
+                                            @if($mahasiswa->hasActiveBeasiswa())
+                                                @php $b = $mahasiswa->activeBeasiswa; @endphp
+                                                <span class="badge bg-info-lt text-primary mt-1" title="{{ $b->nama_beasiswa_internal }}">
+                                                    <i class="fas fa-graduation-cap me-1"></i> {{ $b->preset_label }} ({{ (int)$b->nilai_potongan }}%)
+                                                </span>
+                                            @endif
+                                        </td>
                                         <td>{{ $mahasiswa->numb_nim }}</td>
                                         <td>{{ $mahasiswa->prodi->name ?? '-' }}</td>
                                         <td>

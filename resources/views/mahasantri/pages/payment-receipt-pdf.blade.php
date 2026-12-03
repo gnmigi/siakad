@@ -90,6 +90,25 @@
             color: #000;
             font-size: 10px;
         }
+
+        .status-badge {
+            display: inline-block;
+            padding: 3px 6px;
+            font-size: 9px;
+            font-weight: bold;
+            text-transform: uppercase;
+            border-radius: 2px;
+        }
+
+        .status-badge.badge-lunas {
+            background-color: #198754;
+            color: #ffffff;
+        }
+
+        .status-badge.badge-cicilan {
+            background-color: #0d6efd;
+            color: #ffffff;
+        }
         
         .payment-table {
             width: 100%;
@@ -215,7 +234,10 @@
     <div class="container">
         {{-- HEADER WITH KOP SURAT --}}
         <div class="receipt-header">
-            @php use Illuminate\Support\Facades\Storage; @endphp
+            @php 
+                use Illuminate\Support\Facades\Storage; 
+                $webs = $webs ?? \App\Models\WebSetting::first();
+            @endphp
 
             @if($webs && $webs->kop_surat)
                 @php
@@ -274,6 +296,33 @@
 
         <div class="receipt-title">KWITANSI PEMBAYARAN</div>
 
+        @php
+            $isAccumulated = (bool) ($is_accumulated_installment ?? false);
+            $fee = (int) ($transaction->fee_amount ?? 0);
+            $paidAmount = $isAccumulated 
+                ? (int) ($receipt->amount ?? 0) 
+                : (int) ($transaction->paid_amount ?: $receipt->amount ?: $transaction->total_amount ?: $transaction->amount ?: 0);
+            $billTotal = (int) ($tagihan->amount ?? $transaction->total_amount ?? $paidAmount);
+            $tagihanRemaining = isset($tagihan->remaining_amount) ? (int) $tagihan->remaining_amount : max(0, $billTotal - $paidAmount);
+
+            $isCicilan = false;
+            if ($isAccumulated) {
+                $isCicilan = $tagihanRemaining > 0;
+            } else {
+                $isCicilan = (bool) data_get($transaction->metadata, 'is_installment', false)
+                    || (bool) ($tagihan->is_installment ?? false)
+                    || strtolower($tagihan->status ?? '') === 'cicilan'
+                    || ($paidAmount > 0 && $billTotal > $paidAmount && $tagihanRemaining > 0);
+            }
+
+            $receiptDate = (isset($transaction) && !empty($transaction->paid_at))
+                ? \Carbon\Carbon::parse($transaction->paid_at)
+                : ((isset($tagihan) && !empty($tagihan->paid_at)) ? \Carbon\Carbon::parse($tagihan->paid_at) : ($receipt->created_at ?? now()));
+            
+            $isBeasiswa = (isset($tagihan) && ($tagihan->potongan_beasiswa >= ($tagihan->original_amount ?: $tagihan->amount) || ($tagihan->beasiswa_persen >= 100)))
+                || (bool) data_get($receipt->receipt_data, 'is_beasiswa', false);
+        @endphp
+
         {{-- RECEIPT INFO --}}
         <div class="receipt-info">
             <div class="info-section">
@@ -288,12 +337,18 @@
                 </div>
                 <div class="info-item">
                     <span class="info-label">Tanggal:</span>
-                    <span class="info-value">{{ $receipt->created_at->locale('id')->translatedFormat('d F Y') }}</span>
+                    <span class="info-value">{{ $receiptDate->locale('id')->translatedFormat('d F Y') }}</span>
                 </div>
                 <div class="info-item">
                     <span class="info-label">Status:</span>
                     <span class="info-value">
-                        <span class="status-badge">LUNAS</span>
+                        @if($isBeasiswa)
+                            <span class="status-badge" style="background: #198754; color: #fff;">BEASISWA 100%</span>
+                        @elseif($isCicilan)
+                            <span class="status-badge badge-cicilan">CICILAN</span>
+                        @else
+                            <span class="status-badge badge-lunas">LUNAS</span>
+                        @endif
                     </span>
                 </div>
             </div>
@@ -347,6 +402,11 @@
                             }
                         @endphp
                         {{ $paymentDescription }}
+                        @if($isCicilan)
+                            <div style="font-size: 9px; color: #555555; font-style: italic; margin-top: 2px;">
+                                (Pembayaran Cicilan)
+                            </div>
+                        @endif
                     </td>
                     <td>
                         @php
@@ -387,7 +447,7 @@
                         @endphp
                         {{ $jenisTagihan }}
                     </td>
-                    <td class="amount">{{ number_format(($is_accumulated_installment ?? false) ? ($receipt->amount ?? 0) : ($transaction->amount ?? $receipt->amount), 0, ',', '.') }}</td>
+                    <td class="amount">{{ number_format($paidAmount, 0, ',', '.') }}</td>
                 </tr>
                 @if(isset($transaction->fee_amount) && $transaction->fee_amount > 0)
                 <tr>
@@ -398,7 +458,7 @@
                 @endif
                 <tr class="total-row">
                     <td colspan="2" style="text-align: center;"><strong>TOTAL PEMBAYARAN</strong></td>
-                    <td class="amount"><strong>{{ number_format(($is_accumulated_installment ?? false) ? ($receipt->amount ?? 0) : ($transaction->total_amount ?? $receipt->amount), 0, ',', '.') }}</strong></td>
+                    <td class="amount"><strong>{{ number_format($paidAmount + $fee, 0, ',', '.') }}</strong></td>
                 </tr>
             </tbody>
         </table>
@@ -406,8 +466,30 @@
         {{-- AMOUNT IN WORDS --}}
         <div class="amount-words">
             <strong>Terbilang:</strong><br>
-            {{ $receipt->getAmountInWords() }}
+            {{ $receipt->getAmountInWords($paidAmount + $fee) }}
         </div>
+
+        @if($isCicilan && isset($tagihan))
+        <table style="width: 100%; margin: 10px 0 15px 0; border: 1px solid #d0d0d0; background-color: #fafafa; font-size: 10px; border-collapse: collapse;">
+            <tr>
+                <td colspan="2" style="padding: 5px 8px; font-weight: bold; color: #222222; border-bottom: 1px solid #d0d0d0; text-align: left; text-transform: uppercase; font-size: 9px; letter-spacing: 0.5px;">
+                    Rincian Status Tagihan (Cicilan)
+                </td>
+            </tr>
+            <tr>
+                <td style="padding: 4px 8px; color: #495057; text-align: left; border: none; width: 60%;">Total Kewajiban Tagihan:</td>
+                <td style="padding: 4px 8px; font-weight: bold; text-align: right; border: none;">Rp {{ number_format($billTotal, 0, ',', '.') }}</td>
+            </tr>
+            <tr>
+                <td style="padding: 4px 8px; color: #495057; text-align: left; border: none;">Total Sudah Terbayar:</td>
+                <td style="padding: 4px 8px; font-weight: bold; color: #198754; text-align: right; border: none;">Rp {{ number_format($tagihan->paid_amount ?: $paidAmount, 0, ',', '.') }}</td>
+            </tr>
+            <tr style="border-top: 1px dashed #d0d0d0;">
+                <td style="padding: 4px 8px; color: #495057; text-align: left; border: none;">Sisa Tagihan Belum Dibayar:</td>
+                <td style="padding: 4px 8px; font-weight: bold; color: #dc3545; text-align: right; border: none;">Rp {{ number_format($tagihanRemaining, 0, ',', '.') }}</td>
+            </tr>
+        </table>
+        @endif
 
         {{-- PAYMENT METHOD INFO --}}
         @if(isset($transaction->paymentMethod))
@@ -443,13 +525,13 @@
         <div class="signatures">
             <div class="signature-box">
                 <div class="signature-title">Yang Menerima</div>
-                <div class="signature-date">Telaga Langsat, {{ $receipt->created_at->locale('id')->translatedFormat('d F Y') }}</div>
+                <div class="signature-date">Telaga Langsat, {{ $receiptDate->locale('id')->translatedFormat('d F Y') }}</div>
                 <div class="signature-name">Bagian Keuangan</div>
             </div>
             
             <div class="signature-box">
                 <div class="signature-title">Yang Membayar</div>
-                <div class="signature-date">Telaga Langsat, {{ $receipt->created_at->locale('id')->translatedFormat('d F Y') }}</div>
+                <div class="signature-date">Telaga Langsat, {{ $receiptDate->locale('id')->translatedFormat('d F Y') }}</div>
                 <div class="signature-name">{{ $mahasiswa->name ?? 'Mahasiswa' }}</div>
             </div>
         </div>

@@ -10,7 +10,7 @@ class JadwalPMBController extends Controller
 {
     public function renderJadwal()
     {
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = '';
         $data['menus'] = 'PMB';
         $data['pages'] = 'Jadwal PMB';

@@ -62,7 +62,7 @@ body.colorblind-mode .table-rekap .badge.bg-danger { background-color: #000 !imp
                     <select name="kelompok" id="dropdownKelompok" class="form-select border-primary" onchange="showLoader(); this.form.submit()" {{ !request('mata_kuliah_id') ? 'disabled' : '' }}>
                         <option value="all" {{ $kelompokPilih == 'all' ? 'selected' : '' }}>Semua Kelas (Keseluruhan)</option>
                         @if(isset($groupedMahasiswa))
-                            @foreach(collect($groupedMahasiswa)->sortKeysDesc() as $kel => $mhs)
+                            @foreach(collect($groupedMahasiswa)->sortKeys() as $kel => $mhs)
                                 <option value="{{ $kel }}" {{ $kelompokPilih == $kel ? 'selected' : '' }}>
                                     {{ $kel }} ({{ count($mhs) }} Mahasantri)
                                 </option>
@@ -109,7 +109,7 @@ body.colorblind-mode .table-rekap .badge.bg-danger { background-color: #000 !imp
         <div class="card-header p-0 border-bottom-0">
             <ul class="nav nav-tabs swipeable-tabs px-3 pt-3" data-bs-toggle="tabs" role="tablist">
                 @php $tabIndex = 0; @endphp
-                @foreach(collect($rekapDataByKelas)->sortKeysDesc() as $kelompok => $rekapData)
+                @foreach(collect($rekapDataByKelas)->sortKeys() as $kelompok => $rekapData)
                 <li class="nav-item" role="presentation">
                     <a href="#tab-rekap-{{ $tabIndex }}" class="nav-link {{ $tabIndex == 0 ? 'active' : '' }}" data-bs-toggle="tab">
                         <i class="fas fa-users me-2"></i> {{ $kelompok }} <span class="badge bg-white text-primary ms-2">{{ count($rekapData) }}</span>
@@ -123,9 +123,24 @@ body.colorblind-mode .table-rekap .badge.bg-danger { background-color: #000 !imp
         <div class="card-body p-0">
             <div class="tab-content">
                 @php $contentIndex = 0; @endphp
-                @foreach(collect($rekapDataByKelas)->sortKeysDesc() as $kelompok => $rekapData)
+                @foreach(collect($rekapDataByKelas)->sortKeys() as $kelompok => $rekapData)
                 <div class="tab-pane {{ $contentIndex == 0 ? 'active show' : '' }}" id="tab-rekap-{{ $contentIndex }}" role="tabpanel">
-                    
+                    @php $kelasMeetings = $pertemuansByKelas[$kelompok] ?? collect(); @endphp
+                    @if($kelasMeetings->isNotEmpty())
+                    <div class="px-3 py-2 border-bottom bg-body-tertiary d-flex flex-wrap align-items-center gap-2 d-print-none">
+                        <span class="text-muted small fw-bold me-1"><i class="fas fa-calendar-check me-1"></i>Pertemuan Tercatat (klik silang untuk batalkan salah input):</span>
+                        @foreach($kelasMeetings as $km)
+                            <form action="{{ route('akademik.rekap-absensi-delete-pertemuan', $km->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Batalkan absensi Pertemuan Ke-{{ $km->pertemuan_ke }} ({{ $kelompok }}, {{ $km->tanggal ? date('d/m/Y', strtotime($km->tanggal)) : '-' }})? Data kehadiran & sinkronisasi keaktifan sesi ini akan dihapus.')">
+                                @csrf
+                                @method('DELETE')
+                                <span class="badge bg-azure-lt d-inline-flex align-items-center gap-1 px-2 py-1">
+                                    <span>P{{ $km->pertemuan_ke }} ({{ $km->tanggal ? date('d/m', strtotime($km->tanggal)) : '-' }})</span>
+                                    <button type="submit" class="btn btn-link p-0 ms-1 text-danger fw-bold lh-1" title="Batalkan Pertemuan Ke-{{ $km->pertemuan_ke }}" style="text-decoration: none; font-size: 0.85rem;">&times;</button>
+                                </span>
+                            </form>
+                        @endforeach
+                    </div>
+                    @endif
                     <div class="table-rekap-container">
                         <table class="table table-vcenter table-bordered table-striped table-hover table-rekap mb-0">
                             <thead class="table-dark">

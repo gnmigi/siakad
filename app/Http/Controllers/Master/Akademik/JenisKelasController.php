@@ -17,7 +17,7 @@ class JenisKelasController extends Controller
     public function renderJenisKelas()
     {
         $user = Auth::user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Master";
         $data['pages'] = "Jenis Kelas";

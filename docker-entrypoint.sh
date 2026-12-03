@@ -30,10 +30,13 @@ php artisan package:discover --ansi || true
 # Storage link
 php artisan storage:link || true
 
-# Clear any stale caches
+# Clear stale caches then warm production caches
 php artisan config:clear || true
 php artisan route:clear || true
 php artisan view:clear || true
+php artisan config:cache || true
+php artisan route:cache || true
+php artisan view:cache || true
 
 # Ensure correct permissions for www-data
 chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache

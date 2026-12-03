@@ -24,6 +24,7 @@ class Dosen extends Authenticatable
         $types = [
             0 => 'Dosen Non-Aktif',                    // => Prefix dosen-nonaktif  => For Dosen Non-Aktif
             1 => 'Dosen Aktif',                        // => Prefix dosen           => For Dosen Aktif
+            2 => 'Asisten Dosen',                      // => Prefix asdos           => For Asisten Dosen
         ];
 
         return isset($types[$value]) ? $types[$value] : 'Unknown';
@@ -31,7 +32,15 @@ class Dosen extends Authenticatable
 
     public function getPhotoAttribute($value)
     {
-        return $value == 'default.jpg' ? asset('storage/images/profile/default.jpg') : asset('storage/images/profile/' . $value);
+        if (empty($value) || $value === 'default.jpg' || $value === 'placeholder.jpg') {
+            return asset('storage/images/profile/default.jpg');
+        }
+        if (str_starts_with($value, 'http://') || str_starts_with($value, 'https://')) {
+            return $value;
+        }
+        return is_file(storage_path('app/public/images/profile/' . $value))
+            ? asset('storage/images/profile/' . $value)
+            : asset('storage/images/profile/default.jpg');
     }
 
 
@@ -54,10 +63,26 @@ class Dosen extends Authenticatable
         $prefixes = [
             0 => 'dosen-nonaktif.',
             1 => 'dosen.',
+            2 => 'asdos.',
         ];
 
         // Jika type valid, kembalikan prefixnya, kalau tidak 'unknown'
         return isset($prefixes[$this->attributes['type']]) ? $prefixes[$this->attributes['type']] : 'unknown';
+    }
+
+    public function isAsdos(): bool
+    {
+        return (int)($this->attributes['type'] ?? 0) === 2;
+    }
+
+    public function isDosenAktif(): bool
+    {
+        return (int)($this->attributes['type'] ?? 0) === 1;
+    }
+
+    public function pertemuanBertugas()
+    {
+        return $this->hasMany(\App\Models\Akademik\PertemuanKuliah::class, 'dosen_id');
     }
 
     // RELASI UNTUK DASHBOARD
@@ -160,6 +185,9 @@ class Dosen extends Authenticatable
 
     public function getTotalMahasiswaBimbinganAttribute()
     {
+        if (array_key_exists('active_bimbingan_count', $this->attributes)) {
+            return (int) $this->attributes['active_bimbingan_count'];
+        }
         return $this->mahasiswaBimbingan()->where('type', 1)->count();
     }
 
@@ -182,8 +210,58 @@ class Dosen extends Authenticatable
 
 
     // WILL BE DELETED
-    // public function getRawDsnStatAttribute()
-    // {
-    //     return $this->attributes['dsn_stat'];
-    // }
+    // Relasi Risalah Ilmiah & Munaqasyah
+    public function tugasAkhirBimbingan1()
+    {
+        return $this->hasMany(\App\Models\Akademik\TugasAkhir::class, 'pembimbing_1_id');
+    }
+
+    public function tugasAkhirBimbingan2()
+    {
+        return $this->hasMany(\App\Models\Akademik\TugasAkhir::class, 'pembimbing_2_id');
+    }
+
+    public function bimbinganLogbooks()
+    {
+        return $this->hasMany(\App\Models\Akademik\BimbinganTugasAkhir::class, 'dosen_id');
+    }
+
+    public function penilaianMunaqasyahs()
+    {
+        return $this->hasMany(\App\Models\Akademik\PenilaianSidangMunaqasyah::class, 'dosen_id');
+    }
+
+    // Relasi & Helper Status Kaprodi
+    public function programStudiKaprodi()
+    {
+        return $this->hasOne(\App\Models\Akademik\ProgramStudi::class, 'kaprodi_id');
+    }
+
+    public function getIsKaprodiAttribute(): bool
+    {
+        return $this->programStudiKaprodi()->exists();
+    }
+
+    public function getIsDospemAttribute(): bool
+    {
+        return $this->tugasAkhirBimbingan1()->exists() || $this->tugasAkhirBimbingan2()->exists();
+    }
+
+    public function getNamaDosenAttribute()
+    {
+        return $this->name;
+    }
+
+    public function getNamaLengkapGelarAttribute(): string
+    {
+        $nama = '';
+        if ($this->title_front) {
+            $nama .= trim($this->title_front) . ' ';
+        }
+        $nama .= trim($this->name);
+        if ($this->title_behind) {
+            $nama .= ', ' . trim($this->title_behind);
+        }
+        return $nama;
+    }
 }

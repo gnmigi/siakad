@@ -20,7 +20,7 @@ class LaporanKeuanganController extends Controller
         $data['menus'] = 'Laporan Keuangan';
         $data['pages'] = 'Dashboard Laporan';
         $data['academy'] = config('app.name', 'SIAKAD');
-        $routeParts = explode('.', request()->route()->getName());
+        $routeParts = request()->route() ? explode('.', (string)request()->route()->getName()) : [];
         $validPrefixes = ['web-admin', 'akademik', 'finance', 'kemahasiswaan', 'it', 'library', 'umum', 'admisi'];
         $prefix = (!empty($routeParts[0]) && in_array($routeParts[0], $validPrefixes))
             ? $routeParts[0]
@@ -28,7 +28,7 @@ class LaporanKeuanganController extends Controller
         $data['spref'] = $prefix . '.';
         // Get real web settings to use consistent logo
         try {
-            $data['webs'] = \App\Models\Pengaturan\WebSetting::first();
+            $data['webs'] = \App\Models\Pengaturan\WebSetting::getSettings();
         } catch (\Exception $e) {
             // Fallback if WebSetting doesn't exist
             $data['webs'] = (object)[
@@ -72,63 +72,103 @@ class LaporanKeuanganController extends Controller
             $data['rataRataTransaksi'] = $data['totalTransaksi'] > 0 ? 
                 round($data['totalPemasukan'] / $data['totalTransaksi'], 0) : 0;
             
-            // Total Pending (dari Saldo dengan status Pending)
-            $totalPendingQuery = Saldo::where('status', 'Pending')
-                ->whereBetween('created_at', [$startDate, $endDate]);
-            
+            // Total Tunggakan / Piutang (dari TagihanKuliah dengan status != Sukses)
+            $tunggakanQuery = TagihanKuliah::where('status', '!=', 'Sukses');
             if ($takaId) {
-                $totalPendingQuery->whereHas('tagihan', function($q) use ($takaId) {
-                    $q->where('taka_id', $takaId);
-                });
+                $tunggakanQuery->where('taka_id', $takaId);
             }
-            
             if ($prodiId) {
-                $totalPendingQuery->whereHas('tagihan.mahasiswa', function($q) use ($prodiId) {
+                $tunggakanQuery->whereHas('mahasiswa', function($q) use ($prodiId) {
                     $q->where('prodi_id', $prodiId);
                 });
             }
             
-            $data['totalPending'] = $totalPendingQuery->sum('amount') ?? 0;
-            $data['jumlahTagihanPending'] = $totalPendingQuery->count();
+            $data['totalTunggakan'] = (clone $tunggakanQuery)->sum('amount') ?? 0;
+            $data['jumlahTagihanTunggakan'] = (clone $tunggakanQuery)->count();
+            $data['jumlahMahasantriTunggakan'] = (clone $tunggakanQuery)->distinct('mahasiswa_id')->count('mahasiswa_id');
+            // Backward compatibility
+            $data['totalPending'] = $data['totalTunggakan'];
+            $data['jumlahTagihanPending'] = $data['jumlahTagihanTunggakan'];
             
-            $sevenDaysAgo = Carbon::now()->subDays(6)->startOfDay();
-            $dailySummaries = Saldo::selectRaw('DATE(created_at) as date, SUM(amount) as amount, COUNT(*) as count')
-                ->where('type', 'Pemasukan')
+            $chartQuery = Saldo::where('type', 'Pemasukan')
                 ->where('status', 'Sukses')
-                ->where('created_at', '>=', $sevenDaysAgo)
-                ->groupByRaw('DATE(created_at)')
-                ->get()
-                ->keyBy('date');
-            
+                ->whereBetween('created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59']);
+            if ($takaId) {
+                $chartQuery->whereHas('tagihan', function($q) use ($takaId) {
+                    $q->where('taka_id', $takaId);
+                });
+            }
+            if ($prodiId) {
+                $chartQuery->whereHas('tagihan.mahasiswa', function($q) use ($prodiId) {
+                    $q->where('prodi_id', $prodiId);
+                });
+            }
+
+            $startC = Carbon::parse($startDate)->startOfDay();
+            $endC = Carbon::parse($endDate)->endOfDay();
+            $diffDays = $startC->diffInDays($endC);
+
             $chartData = collect();
-            for ($i = 6; $i >= 0; $i--) {
-                $dateObj = Carbon::now()->subDays($i);
-                $dateStr = $dateObj->format('Y-m-d');
-                $summary = $dailySummaries->get($dateStr);
-                
-                $chartData->push((object)[
-                    'date' => $dateStr,
-                    'total' => $summary ? (float)$summary->amount : 0.0,
-                    'count' => $summary ? (int)$summary->count : 0
-                ]);
+            if ($diffDays <= 31) {
+                $dailySummaries = (clone $chartQuery)
+                    ->selectRaw('DATE(created_at) as date, SUM(amount) as amount, COUNT(*) as count')
+                    ->groupByRaw('DATE(created_at)')
+                    ->get()
+                    ->keyBy('date');
+
+                $curr = $startC->copy();
+                while ($curr->lte($endC)) {
+                    $dStr = $curr->format('Y-m-d');
+                    $summary = $dailySummaries->get($dStr);
+                    $chartData->push((object)[
+                        'date' => $dStr,
+                        'total' => $summary ? (float)$summary->amount : 0.0,
+                        'count' => $summary ? (int)$summary->count : 0
+                    ]);
+                    $curr->addDay();
+                }
+            } else {
+                $monthlySummaries = (clone $chartQuery)
+                    ->selectRaw('YEAR(created_at) as yr, MONTH(created_at) as mo, SUM(amount) as amount, COUNT(*) as count')
+                    ->groupByRaw('YEAR(created_at), MONTH(created_at)')
+                    ->get()
+                    ->keyBy(function($item) {
+                        return $item->yr . '-' . str_pad($item->mo, 2, '0', STR_PAD_LEFT);
+                    });
+
+                $curr = $startC->copy()->startOfMonth();
+                while ($curr->lte($endC)) {
+                    $mStr = $curr->format('Y-m');
+                    $summary = $monthlySummaries->get($mStr);
+                    $chartData->push((object)[
+                        'date' => $curr->translatedFormat('M Y'),
+                        'total' => $summary ? (float)$summary->amount : 0.0,
+                        'count' => $summary ? (int)$summary->count : 0
+                    ]);
+                    $curr->addMonth();
+                }
             }
             
             $data['chartData'] = $chartData;
             
-            // Payment Methods Analysis - Auto-detect payment methods from source field
-            $paymentMethodsRaw = Saldo::select('source')
-                ->selectRaw('SUM(amount) as total')
-                ->selectRaw('COUNT(*) as count')
-                ->where('type', 'Pemasukan')
-                ->where('status', 'Sukses')
-                ->whereBetween('created_at', [$startDate, $endDate])
-                ->groupBy('source')
+            // Payment Methods Analysis - joined with payment_transactions & payment_methods
+            $paymentMethodsRaw = Saldo::leftJoin('payment_transactions', 'saldos.transaction_code', '=', 'payment_transactions.transaction_code')
+                ->leftJoin('payment_methods', 'payment_transactions.payment_method_id', '=', 'payment_methods.id')
+                ->select(
+                    DB::raw("COALESCE(payment_methods.name, 'Tunai') as method_name"),
+                    DB::raw('COUNT(saldos.id) as count'),
+                    DB::raw('SUM(saldos.amount) as total')
+                )
+                ->where('saldos.type', 'Pemasukan')
+                ->where('saldos.status', 'Sukses')
+                ->whereBetween('saldos.created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59'])
+                ->groupBy(DB::raw("COALESCE(payment_methods.name, 'Tunai')"))
                 ->get();
             
             // Group by detected payment method (same logic as AnalisisPembayaranController)
             $paymentMethodGroups = [];
             foreach ($paymentMethodsRaw as $item) {
-                $methodName = $this->detectPaymentMethod($item->source);
+                $methodName = $this->detectPaymentMethod($item->method_name);
                 
                 if (!isset($paymentMethodGroups[$methodName])) {
                     $paymentMethodGroups[$methodName] = [
@@ -255,7 +295,7 @@ class LaporanKeuanganController extends Controller
         $data['spref'] = $prefix . '.';
         
         try {
-            $data['webs'] = \App\Models\Pengaturan\WebSetting::first();
+            $data['webs'] = \App\Models\Pengaturan\WebSetting::getSettings();
         } catch (\Exception $e) {
             $data['webs'] = (object)[
                 'school_name' => 'SIAKAD', 
@@ -445,30 +485,35 @@ class LaporanKeuanganController extends Controller
             $totalTransaksi = $totalPemasukanQuery->count();
             $rataRata = $totalTransaksi > 0 ? round($totalPemasukan / $totalTransaksi, 0) : 0;
 
-            $totalPendingQuery = Saldo::where('status', 'Pending')
-                ->whereBetween('created_at', [$startDate, $endDate]);
+            $tunggakanQuery = TagihanKuliah::where('status', '!=', 'Sukses');
             if ($takaId) {
-                $totalPendingQuery->whereHas('tagihan', function($q) use ($takaId) {
-                    $q->where('taka_id', $takaId);
-                });
+                $tunggakanQuery->where('taka_id', $takaId);
             }
             if ($prodiId) {
-                $totalPendingQuery->whereHas('tagihan.mahasiswa', function($q) use ($prodiId) {
+                $tunggakanQuery->whereHas('mahasiswa', function($q) use ($prodiId) {
                     $q->where('prodi_id', $prodiId);
                 });
             }
-            $totalPending = $totalPendingQuery->sum('amount') ?? 0;
+            $totalTunggakan = (clone $tunggakanQuery)->sum('amount') ?? 0;
+            $totalTagihanTunggakan = (clone $tunggakanQuery)->count();
+            $totalMahasantriTunggakan = (clone $tunggakanQuery)->distinct('mahasiswa_id')->count('mahasiswa_id');
 
             $metrics = [
                 ['Metrik Keuangan' => 'Total Pemasukan', 'Nilai' => 'Rp ' . number_format($totalPemasukan, 0, ',', '.')],
                 ['Metrik Keuangan' => 'Total Transaksi Sukses', 'Nilai' => $totalTransaksi . ' transaksi'],
                 ['Metrik Keuangan' => 'Rata-rata Transaksi', 'Nilai' => 'Rp ' . number_format($rataRata, 0, ',', '.')],
-                ['Metrik Keuangan' => 'Total Tagihan Pending', 'Nilai' => 'Rp ' . number_format($totalPending, 0, ',', '.')]
+                ['Metrik Keuangan' => 'Total Sisa Tunggakan (Piutang)', 'Nilai' => 'Rp ' . number_format($totalTunggakan, 0, ',', '.')],
+                ['Metrik Keuangan' => 'Mahasantri Menunggak', 'Nilai' => $totalMahasantriTunggakan . ' Mahasantri (' . $totalTagihanTunggakan . ' Tagihan)'],
             ];
 
             return (new \Rap2hpoutre\FastExcel\FastExcel(collect($metrics)))
                 ->download('Laporan_Keuangan_Ringkasan_' . date('Ymd_His') . '.xlsx');
         }
+    }
+
+    public function exportPdf(Request $request)
+    {
+        return (new AnalisisPembayaranController)->exportPdf($request);
     }
     
     /**
@@ -481,12 +526,29 @@ class LaporanKeuanganController extends Controller
         // Convert to lowercase for easier matching
         $sourceLower = strtolower($source);
         
-        // Midtrans payments (from auto-sync)
-        if (strpos($sourceLower, 'midtrans') !== false) {
-            return 'Midtrans';
+        // Midtrans payments (from auto-sync / gateway)
+        if (strpos($sourceLower, 'midtrans') !== false || strpos($sourceLower, 'snap') !== false) {
+            return 'Midtrans (Online)';
         }
         
-        // Bank transfers
+        // Virtual Account
+        if (strpos($sourceLower, 'virtual') !== false || strpos($sourceLower, 'va') !== false) {
+            return 'Virtual Account';
+        }
+
+        // QRIS
+        if (strpos($sourceLower, 'qris') !== false || strpos($sourceLower, 'qr') !== false) {
+            return 'QRIS';
+        }
+
+        // Cash / Tunai payments (Manual Admin Keuangan)
+        if (strpos($sourceLower, 'tunai') !== false ||
+            strpos($sourceLower, 'cash') !== false ||
+            strpos($sourceLower, 'kas') !== false) {
+            return 'Tunai';
+        }
+
+        // Bank transfers (Manual Transfer Admin Keuangan)
         if (strpos($sourceLower, 'transfer') !== false || 
             strpos($sourceLower, 'bank') !== false ||
             strpos($sourceLower, 'bca') !== false ||
@@ -507,39 +569,12 @@ class LaporanKeuanganController extends Controller
             return 'E-Wallet';
         }
         
-        // Cash payments
-        if (strpos($sourceLower, 'cash') !== false ||
-            strpos($sourceLower, 'tunai') !== false ||
-            strpos($sourceLower, 'kas') !== false) {
-            return 'Cash';
-        }
-        
         // Credit card
         if (strpos($sourceLower, 'credit') !== false ||
             strpos($sourceLower, 'kartu kredit') !== false ||
             strpos($sourceLower, 'visa') !== false ||
             strpos($sourceLower, 'mastercard') !== false) {
             return 'Kartu Kredit';
-        }
-        
-        // Virtual Account
-        if (strpos($sourceLower, 'virtual') !== false ||
-            strpos($sourceLower, 'va') !== false) {
-            return 'Virtual Account';
-        }
-        
-        // QRIS
-        if (strpos($sourceLower, 'qris') !== false ||
-            strpos($sourceLower, 'qr') !== false) {
-            return 'QRIS';
-        }
-        
-        // Online banking
-        if (strpos($sourceLower, 'internet banking') !== false ||
-            strpos($sourceLower, 'mobile banking') !== false ||
-            strpos($sourceLower, 'klikbca') !== false ||
-            strpos($sourceLower, 'klikpay') !== false) {
-            return 'Internet Banking';
         }
         
         // Retail payments
@@ -549,7 +584,7 @@ class LaporanKeuanganController extends Controller
             return 'Retail';
         }
         
-        // Default to manual payment for anything else
-        return 'Pembayaran Manual';
+        // Default
+        return !empty($source) ? $source : 'Tunai';
     }
 }

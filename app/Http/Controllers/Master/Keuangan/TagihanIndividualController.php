@@ -25,7 +25,7 @@ class TagihanIndividualController extends Controller
     public function index(Request $request)
     {
         $user = Auth::user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Master";
         $data['pages'] = "Tagihan Individual";
@@ -40,7 +40,7 @@ class TagihanIndividualController extends Controller
         
         // Build query for mahasiswa with filters
         $query = Mahasantri::select('mahasiswas.*')
-            ->with(['prodi', 'kelas.taka'])
+            ->with(['prodi', 'kelas.taka', 'beasiswas', 'activeBeasiswa'])
             ->withCount([
                 'tagihanKuliah as total_tagihan',
                 'tagihanKuliah as pending_tagihan' => function($query) {
@@ -251,7 +251,7 @@ class TagihanIndividualController extends Controller
     public function viewMahasiswaTagihan($mahasiswaId)
     {
         $user = Auth::user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Master";
         $data['pages'] = "Detail Tagihan Mahasiswa";

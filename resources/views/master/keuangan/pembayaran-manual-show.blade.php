@@ -304,7 +304,7 @@
                                                 @endphp
                                                 
                                                 @if($isImage)
-                                                    <img src="{{ asset('storage/' . $payment->payment_proof) }}" 
+                                                    <img src="{{ $payment->payment_proof_url }}" 
                                                          class="img-fluid rounded" 
                                                          style="max-height: 200px; cursor: pointer;"
                                                          onclick="window.open(this.src, '_blank')">
@@ -314,7 +314,7 @@
                                                             <path d="M14 3v4a1 1 0 0 0 1 1h4" />
                                                             <path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z" />
                                                         </svg>
-                                                        <a href="{{ asset('storage/' . $payment->payment_proof) }}" target="_blank" class="text-decoration-none">
+                                                        <a href="{{ $payment->payment_proof_url }}" target="_blank" class="text-decoration-none">
                                                             Lihat Dokumen ({{ strtoupper($extension) }})
                                                         </a>
                                                     </div>

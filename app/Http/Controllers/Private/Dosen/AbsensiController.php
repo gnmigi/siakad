@@ -16,7 +16,7 @@ class AbsensiController extends Controller
     public function renderAbsensi()
     {
         $user = Auth::guard('dosen')->user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Absensi";
         $data['pages'] = "Absensi Dosen";

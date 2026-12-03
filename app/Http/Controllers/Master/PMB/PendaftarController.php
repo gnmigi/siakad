@@ -15,7 +15,7 @@ class PendaftarController extends Controller
 {
     public function renderPendaftar()
     {
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = '';
         $data['menus'] = 'PMB';
         $data['pages'] = 'Pendaftar';
@@ -43,7 +43,7 @@ class PendaftarController extends Controller
     
     public function renderDetail($code)
     {
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = '';
         $data['menus'] = 'PMB';
         $data['pages'] = 'Detail Pendaftar';

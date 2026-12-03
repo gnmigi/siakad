@@ -278,17 +278,24 @@
         </table>
 
         {{-- SIGNATURE SECTION --}}
+        @php
+            $prodi = $mahasiswa->prodi ?? null;
+            $kaprodi = $prodi ? $prodi->kaprodi : null;
+            
+            // Jika ada Kaprodi di prodi bersangkutan, gunakan data Kaprodi resmi
+            if ($kaprodi) {
+                $signTitle = 'Ketua Program Studi ' . ($prodi->name ?? '');
+                $signName = $kaprodi->nama_lengkap_gelar ?? $kaprodi->name;
+            } else {
+                $signTitle = $webs->signature_title ?? 'Wakil Mudir Bidang Akademik';
+                $signName = $webs->signature_name ?? ($krs->approvedBy->name ?? '_________________________');
+            }
+        @endphp
         <div class="signature-section">
             <div class="signature-box">
-                <div class="signature-title">{{ $webs->signature_title ?? 'Wakil Mudir Bidang Akademik' }}</div>
+                <div class="signature-title">{{ $signTitle }}</div>
                 <div class="signature-name">
-                    @if($webs->signature_name)
-                        ({{ $webs->signature_name }})
-                    @elseif($krs->approvedBy)
-                        ({{ $krs->approvedBy->name }})
-                    @else
-                        ( _________________________ )
-                    @endif
+                    ({{ $signName }})
                 </div>
             </div>
         </div>

@@ -49,7 +49,7 @@
                                 <div class="card btn btn-outline-success">
                                     <div class="card-body d-flex justify-content-around align-items-center">
                                         <span class="icon" style="margin-right: 25px;"><i class="fa-solid fa-user-graduate" style="font-size: 42px"></i></span>
-                                        <span class="text-putih" style="margin-left: 25px; font-size: 16px;">{{ \App\Models\Mahasantri::all()->count() }} <br> Mahasantri</span>
+                                        <span class="text-putih" style="margin-left: 25px; font-size: 16px;">{{ \App\Models\Mahasantri::count() }} <br> Mahasantri</span>
                                     </div>
                                 </div>
                             </a>
@@ -59,7 +59,7 @@
                                 <div class="card btn btn-outline-success">
                                     <div class="card-body d-flex justify-content-around align-items-center">
                                         <span class="icon" style="margin-right: 25px;"><i class="fa-solid fa-user-tie" style="font-size: 42px"></i></span>
-                                        <span class="text-putih" style="margin-left: 25px; font-size: 16px;">{{ \App\Models\Dosen::all()->count() }} <br> Dosen</span>
+                                        <span class="text-putih" style="margin-left: 25px; font-size: 16px;">{{ \App\Models\Dosen::count() }} <br> Dosen</span>
                                     </div>
                                 </div>
                             </a>
@@ -79,7 +79,7 @@
                                 <div class="card btn btn-outline-success">
                                     <div class="card-body d-flex justify-content-around align-items-center">
                                         <span class="icon" style="margin-right: 25px;"><i class="fa-solid fa-book-open-reader" style="font-size: 42px"></i></span>
-                                        <span class="text-putih" style="margin-left: 25px; font-size: 16px;">{{ \App\Models\JadwalKuliah::all()->count() }}<br>Jadwal Kuliah</span>
+                                        <span class="text-putih" style="margin-left: 25px; font-size: 16px;">{{ \App\Models\JadwalKuliah::count() }}<br>Jadwal Kuliah</span>
                                     </div>
                                 </div>
                             </a>
@@ -92,7 +92,7 @@
                                 <div class="card btn btn-outline-success">
                                     <div class="card-body d-flex justify-content-around align-items-center">
                                         <span class="icon" style="margin-right: 25px;"><i class="fa-solid fa-building-columns" style="font-size: 42px"></i></span>
-                                        <span class="text-putih" style="margin-left: 25px; font-size: 16px;">{{ \App\Models\Fakultas::all()->count() }} <br> Fakultas</span>
+                                        <span class="text-putih" style="margin-left: 25px; font-size: 16px;">{{ \App\Models\Fakultas::count() }} <br> Fakultas</span>
                                     </div>
                                 </div>
                             </a>
@@ -102,7 +102,7 @@
                                 <div class="card btn btn-outline-success">
                                     <div class="card-body d-flex justify-content-around align-items-center">
                                         <span class="icon" style="margin-right: 25px;"><i class="fa-solid fa-graduation-cap" style="font-size: 42px"></i></span>
-                                        <span class="text-putih" style="margin-left: 25px; font-size: 16px;">{{ \App\Models\ProgramStudi::all()->count() }}<br>Prodi</span>
+                                        <span class="text-putih" style="margin-left: 25px; font-size: 16px;">{{ \App\Models\ProgramStudi::count() }}<br>Prodi</span>
                                     </div>
                                 </div>
                             </a>
@@ -112,7 +112,7 @@
                                 <div class="card btn btn-outline-success">
                                     <div class="card-body d-flex justify-content-around align-items-center">
                                         <span class="icon" style="margin-right: 25px;"><i class="fa-solid fa-building-user" style="font-size: 42px"></i></span>
-                                        <span class="text-putih" style="margin-left: 25px; font-size: 16px;">{{ \App\Models\Kelas::all()->count() }}<br> Kelas</span>
+                                        <span class="text-putih" style="margin-left: 25px; font-size: 16px;">{{ \App\Models\Kelas::count() }}<br> Kelas</span>
                                     </div>
                                 </div>
                             </a>
@@ -122,7 +122,7 @@
                                 <div class="card btn btn-outline-success">
                                     <div class="card-body d-flex justify-content-around align-items-center">
                                         <span class="icon" style="margin-right: 25px;"><i class="fa-solid fa-book-open" style="font-size: 42px"></i></span>
-                                        <span class="text-putih" style="margin-left: 25px; font-size: 16px;">{{ \App\Models\MataKuliah::all()->count() }} <br> Mata Kuliah</span>
+                                        <span class="text-putih" style="margin-left: 25px; font-size: 16px;">{{ \App\Models\MataKuliah::count() }} <br> Mata Kuliah</span>
                                     </div>
                                 </div>
                             </a>
@@ -135,7 +135,7 @@
                                 <div class="card btn btn-outline-success">
                                     <div class="card-body d-flex justify-content-around align-items-center">
                                         <span class="icon" style="margin-right: 25px;"><i class="fa-solid fa-calendar" style="font-size: 42px"></i></span>
-                                        <span class="text-putih" style="margin-left: 25px; font-size: 16px;">{{ \App\Models\Kurikulum::all()->count() }}<br>Tahun Akademik</span>
+                                        <span class="text-putih" style="margin-left: 25px; font-size: 16px;">{{ \App\Models\Kurikulum::count() }}<br>Tahun Akademik</span>
                                     </div>
                                 </div>
                             </a>
@@ -145,7 +145,7 @@
                                 <div class="card btn btn-outline-success">
                                     <div class="card-body d-flex justify-content-around align-items-center">
                                         <span class="icon" style="margin-right: 25px;"><i class="fa-solid fa-book" style="font-size: 42px"></i></span>
-                                        <span class="text-putih" style="margin-left: 25px; font-size: 16px;">{{ \App\Models\Kurikulum::all()->count() }}<br>Kurikulum</span>
+                                        <span class="text-putih" style="margin-left: 25px; font-size: 16px;">{{ \App\Models\Kurikulum::count() }}<br>Kurikulum</span>
                                     </div>
                                 </div>
                             </a>
@@ -155,7 +155,7 @@
                                 <div class="card btn btn-outline-success">
                                     <div class="card-body d-flex justify-content-around align-items-center">
                                         <span class="icon" style="margin-right: 25px;"><i class="fa-solid fa-list-ol" style="font-size: 42px"></i></span>
-                                        <span class="text-putih" style="margin-left: 25px; font-size: 16px;">{{ \App\Models\ProgramKuliah::all()->count() }}<br> Program Kuliah</span>
+                                        <span class="text-putih" style="margin-left: 25px; font-size: 16px;">{{ \App\Models\ProgramKuliah::count() }}<br> Program Kuliah</span>
                                     </div>
                                 </div>
                             </a>
@@ -165,7 +165,7 @@
                                 <div class="card btn btn-outline-success">
                                     <div class="card-body d-flex justify-content-around align-items-center">
                                         <span class="icon" style="margin-right: 25px;"><i class="fa-solid fa-house-flag" style="font-size: 42px"></i></span>
-                                        <span class="text-putih" style="margin-left: 25px; font-size: 16px;">{{ \App\Models\Ruang::all()->count() }}<br>Ruangan</span>
+                                        <span class="text-putih" style="margin-left: 25px; font-size: 16px;">{{ \App\Models\Ruang::count() }}<br>Ruangan</span>
                                     </div>
                                 </div>
                             </a>
@@ -219,7 +219,7 @@
                                 <div class="card btn btn-outline-success">
                                     <div class="card-body d-flex justify-content-around align-items-center">
                                         <span class="icon" style="margin-right: 25px;"><i class="fa-solid fa-file-invoice" style="font-size: 42px"></i></span>
-                                        <span class="text-putih" style="margin-left: 25px; font-size: 16px;">{{ \App\Models\TagihanKuliah::all()->count() }}<br> Tagihan</span>
+                                        <span class="text-putih" style="margin-left: 25px; font-size: 16px;">{{ \App\Models\TagihanKuliah::count() }}<br> Tagihan</span>
                                     </div>
                                 </div>
                             </a>

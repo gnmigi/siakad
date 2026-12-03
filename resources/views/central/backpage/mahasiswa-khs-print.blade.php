@@ -279,10 +279,9 @@
                             <td>{{ $index + 1 }}</td>
                             <td class="mata-kuliah-name">{{ $grade->mataKuliah->name ?? '-' }}</td>
                             <td class="kode-mk">{{ $grade->mataKuliah->code ?? '-' }}</td>
-                            <td>{{ $grade->mataKuliah->bsks ?? 0 }}</td>
-                            <td>{{ number_format($grade->nilai_akhir, 0) }}</td>
-                            <td><strong>{{ \App\Models\NilaiMahasiswa::convertToLetterGrade($grade->nilai_akhir) }}</strong></td>
-                            <td>{{ number_format(($grade->mataKuliah->bsks ?? 0) * \App\Models\NilaiMahasiswa::convertToGradePoint($grade->nilai_akhir), 2) }}</td>
+                            <td>{{ $grade->nilai_akhir !== null ? number_format($grade->nilai_akhir, 0) : '-' }}</td>
+                            <td><strong>{{ ($grade->nilai_akhir !== null && $grade->huruf_nilai !== null) ? \App\Models\NilaiMahasiswa::convertToLetterGrade($grade->nilai_akhir) : '-' }}</strong></td>
+                            <td>{{ ($grade->nilai_akhir !== null && $grade->huruf_nilai !== null) ? number_format(($grade->mataKuliah->bsks ?? 0) * \App\Models\NilaiMahasiswa::convertToGradePoint($grade->nilai_akhir), 2) : '-' }}</td>
                             <td class="dosen-name">
                                 @if($grade->dosen)
                                     {{ $grade->dosen->title_front ? $grade->dosen->title_front . ' ' : '' }}{{ $grade->dosen->name }}{{ $grade->dosen->title_behind ? ', ' . $grade->dosen->title_behind : '' }}
@@ -321,14 +320,24 @@
         @endif
 
         {{-- SIGNATURE SECTION --}}
+        @php
+            $prodi = $mahasiswa->prodi ?? null;
+            $kaprodi = $prodi ? $prodi->kaprodi : null;
+            
+            // Jika ada Kaprodi di prodi bersangkutan, gunakan data Kaprodi resmi
+            if ($kaprodi) {
+                $signTitle = 'Ketua Program Studi ' . ($prodi->name ?? '');
+                $signName = $kaprodi->nama_lengkap_gelar ?? $kaprodi->name;
+            } else {
+                $signTitle = $webs->signature_title ?? 'Wakil Mudir Bidang Akademik Bagian Kurikulum';
+                $signName = $webs->signature_name ? $webs->signature_name : 'Ust. Syamsul Mu\'arif, M.Pd.Gr';
+            }
+        @endphp
         <div class="signature-section">
             <div class="signature-box">
-                <div class="signature-title">{{ $webs->signature_title ?? 'Wakil Mudir Bidang Akademik Bagian Kurikulum' }}</div>
+                <div class="signature-title">{{ $signTitle }}</div>
                 <div class="signature-name">
-                    @if($webs->signature_name)
-                        {!! $webs->signature_name !!} @else
-                        Ust. Syamsul Mu'arif, M.Pd.Gr
-                    @endif
+                    ({{ $signName }})
                 </div>
             </div>
         </div>

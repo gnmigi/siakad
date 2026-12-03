@@ -20,7 +20,7 @@
                     Pembayaran Manual
                 </h3>
                 <div class="btn-list">
-                    <a href="{{ route('keuangan.pembayaran-manual-index') }}" class="btn btn-outline-primary">
+                    <a href="{{ route('keuangan.pembayaran-manual-history') }}" class="btn btn-outline-primary">
                         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon">
                             <path d="M3 12a9 9 0 1 0 9 -9a9.75 9.75 0 0 0 -6.74 2.74l-1.26 1.26" />
                             <path d="M3 3v6h6" />
@@ -422,6 +422,72 @@
                         </div>
                     </div>
                 </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Cancel Payment Modal -->
+<div class="modal modal-blur fade" id="cancelPaymentModal" tabindex="-1" role="dialog" aria-hidden="true" style="z-index: 9999;" onclick="if(event.target === this) closeCancelModal()">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-status bg-danger"></div>
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="icon text-danger me-2" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                        <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+                        <path d="M12 9v4" />
+                        <path d="M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0z" />
+                        <path d="M12 16h.01" />
+                    </svg>
+                    Konfirmasi Pembatalan Pembayaran
+                </h5>
+                <button type="button" class="btn-close" onclick="closeCancelModal()" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-warning py-2 mb-3">
+                    <div class="d-flex">
+                        <div class="me-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="icon text-warning" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M12 9v4"/><path d="M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0z"/><path d="M12 16h.01"/></svg>
+                        </div>
+                        <div>
+                            Tindakan ini akan <strong>membatalkan transaksi</strong>, mengembalikan tagihan ke status <strong>Belum Bayar</strong>, mencabut kwitansi, dan <strong>menghapus pemasukan saldo kas</strong> terkait agar pembukuan tetap pas.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card card-sm mb-3">
+                    <div class="card-body">
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <span class="text-muted small">Nama Tagihan:</span>
+                                <div class="fw-bold" id="cancelModalBillName">-</div>
+                            </div>
+                            <div class="col-6">
+                                <span class="text-muted small">Nominal Transaksi:</span>
+                                <div class="fw-bold text-danger" id="cancelModalAmount">-</div>
+                            </div>
+                            <div class="col-12 mt-2">
+                                <span class="text-muted small">Kode Transaksi:</span>
+                                <div class="font-monospace small" id="cancelModalTxCode">-</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label required">Alasan Pembatalan</label>
+                    <textarea class="form-control" id="cancelModalReason" rows="3" placeholder="Contoh: Salah input nominal / salah klik tagihan oleh admin"></textarea>
+                    <div class="form-text text-muted">Alasan akan dicatat ke riwayat log aktivitas audit admin.</div>
+                </div>
+                <input type="hidden" id="cancelModalTransactionId">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-link link-secondary me-auto" onclick="closeCancelModal()" data-bs-dismiss="modal">Tutup</button>
+                <button type="button" class="btn btn-danger" id="btnSubmitCancelPayment" onclick="submitCancelPayment()">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-arrow-back-up me-1" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M9 14l-4 -4l4 -4"/><path d="M5 10h11a4 4 0 1 1 0 8h-1"/></svg>
+                    Ya, Batalkan Pembayaran
+                </button>
             </div>
         </div>
     </div>
@@ -894,6 +960,8 @@
 @section('custom-js')
 <script>
 let selectedStudent = null;
+let currentStudentResults = [];
+let isSelectingFromDropdown = false;
 let studentBills = [];
 let selectedBills = [];
 let currentPage = 1;
@@ -904,6 +972,17 @@ let paginationData = null;
 // Modal instances for proper management
 let paymentModalInstance = null;
 let successModalInstance = null;
+let cancelPaymentModalInstance = null;
+
+function escapeHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
 
 document.addEventListener('DOMContentLoaded', function() {
     // Initialize Bootstrap modals properly
@@ -914,7 +993,6 @@ document.addEventListener('DOMContentLoaded', function() {
     const studentSearch = document.getElementById('studentSearch');
     const studentDropdown = document.getElementById('studentDropdown');
     let searchTimeout;
-    let isSelectingFromDropdown = false;
 
     // Load all students when page loads
     loadAllStudents();
@@ -989,6 +1067,20 @@ document.addEventListener('DOMContentLoaded', function() {
             studentDropdown.style.display = 'none';
         }
     });
+
+    // Delegated click handler for student dropdown items
+    if (studentDropdown) {
+        studentDropdown.addEventListener('click', function(e) {
+            const item = e.target.closest('.student-result-item');
+            if (item) {
+                e.preventDefault();
+                const id = item.dataset.id;
+                if (id) {
+                    selectStudentById(id);
+                }
+            }
+        });
+    }
 
     // Payment form submission
     document.getElementById('paymentForm').addEventListener('submit', function(e) {
@@ -1336,17 +1428,19 @@ function searchStudents(query) {
 }
 
 function displayStudentResults(students) {
+    currentStudentResults = Array.isArray(students) ? students : [];
     const dropdown = document.getElementById('studentDropdown');
+    if (!dropdown) return;
     
-    if (students.length === 0) {
-        dropdown.innerHTML = '<div class="dropdown-item-text text-muted">Tidak ada mahasiswa ditemukan</div>';
+    if (currentStudentResults.length === 0) {
+        dropdown.innerHTML = '<div class="dropdown-item-text text-muted py-2 px-3">Tidak ada mahasiswa ditemukan</div>';
     } else {
-        dropdown.innerHTML = students.map(student => `
-            <a href="#" class="dropdown-item" onclick="selectStudent(${student.id}, '${student.name}', '${student.nim}', '${student.program_studi}')">
+        dropdown.innerHTML = currentStudentResults.map(student => `
+            <a href="javascript:void(0)" class="dropdown-item student-result-item" data-id="${student.id}" onclick="selectStudentById(${student.id}); return false;">
                 <div class="d-flex">
                     <div>
-                        <div class="fw-bold">${student.name}</div>
-                        <div class="text-muted small">NIM: ${student.nim} • ${student.program_studi}</div>
+                        <div class="fw-bold">${escapeHtml(student.name)}</div>
+                        <div class="text-muted small">NIM: ${escapeHtml(student.nim)} • ${escapeHtml(student.program_studi)}</div>
                     </div>
                 </div>
             </a>
@@ -1356,26 +1450,59 @@ function displayStudentResults(students) {
     dropdown.style.display = 'block';
 }
 
+function selectStudentById(id) {
+    const student = (currentStudentResults || []).find(s => String(s.id) === String(id));
+    if (student) {
+        selectStudent(student.id, student.name, student.nim, student.program_studi);
+    } else {
+        console.warn('Student not found for id:', id);
+    }
+}
+
 function selectStudent(id, name, nim, prodi) {
+    const searchInput = document.getElementById('studentSearch');
+    
+    // Set flag to prevent clearing when selecting from dropdown
+    isSelectingFromDropdown = true;
+    
     selectedStudent = { id, name, nim, prodi };
     
-    // Update search input
-    document.getElementById('studentSearch').value = name;
-    document.getElementById('studentDropdown').style.display = 'none';
+    // Update search input and mark as selected
+    if (searchInput) {
+        searchInput.value = name || '';
+        searchInput.dataset.selected = 'true';
+    }
+    const dropdown = document.getElementById('studentDropdown');
+    if (dropdown) {
+        dropdown.style.display = 'none';
+    }
     
     // Update student info
-    document.getElementById('studentName').textContent = name;
-    document.getElementById('studentId').textContent = id;
-    document.getElementById('studentNim').textContent = nim;
-    document.getElementById('studentProdi').textContent = prodi;
-    document.getElementById('selectedMahasiswaId').value = id;
+    const elName = document.getElementById('studentName');
+    const elId = document.getElementById('studentId');
+    const elNim = document.getElementById('studentNim');
+    const elProdi = document.getElementById('studentProdi');
+    const elSelectedId = document.getElementById('selectedMahasiswaId');
+    
+    if (elName) elName.textContent = name || '';
+    if (elId) elId.textContent = id || '';
+    if (elNim) elNim.textContent = nim || '';
+    if (elProdi) elProdi.textContent = prodi || '';
+    if (elSelectedId) elSelectedId.value = id || '';
     
     // Show student info section
-    document.getElementById('studentInfoSection').style.display = 'block';
-    document.getElementById('emptyState').style.display = 'none';
+    const elInfoSec = document.getElementById('studentInfoSection');
+    const elEmptyState = document.getElementById('emptyState');
+    if (elInfoSec) elInfoSec.style.display = 'block';
+    if (elEmptyState) elEmptyState.style.display = 'none';
     
     // Load student bills
     loadStudentBills(id);
+    
+    // Reset flag after a short delay
+    setTimeout(() => {
+        isSelectingFromDropdown = false;
+    }, 150);
 }
 
 function loadStudentBills(studentId, page = null) {
@@ -1613,13 +1740,49 @@ function generateTableRow(bill) {
             </td>
             <td>
                 ${!isPaid ? 
-                    `<button type="button" class="btn btn-sm btn-primary" 
-                            onclick="payIndividualBill(${bill.id})">
-                        <i class="fas fa-credit-card me-1"></i>Bayar
-                    </button>` : 
-                    `<button type="button" class="btn btn-sm btn-paid-disabled" disabled>
-                        <i class="fas fa-check me-1"></i>Sudah Dibayar
-                    </button>`
+                    `<div class="d-flex align-items-center gap-1">
+                        <button type="button" class="btn btn-sm btn-primary" 
+                                onclick="payIndividualBill(${bill.id})">
+                            <i class="fas fa-credit-card me-1"></i>Bayar
+                        </button>
+                        ${bill.has_receipt ? `
+                            <a href="${bill.receipt_url}" target="_blank" class="btn btn-sm btn-outline-info" title="Cetak Kwitansi Cicilan">
+                                <i class="fas fa-print me-1"></i>Kwitansi
+                            </a>
+                        ` : ''}
+                        ${bill.can_cancel ? `
+                            <button type="button" class="btn btn-sm btn-outline-danger btn-cancel-action" 
+                                    data-tx-id="${bill.latest_transaction_id}"
+                                    data-bill-name="${encodeURIComponent(bill.name)}"
+                                    data-amount="${encodeURIComponent(bill.formatted_latest_transaction_amount)}"
+                                    data-tx-code="${encodeURIComponent(bill.latest_transaction_code || '')}"
+                                    onclick="handleCancelButtonClick(this)"
+                                    title="Batalkan pembayaran cicilan terakhir">
+                                <i class="fas fa-undo me-1"></i>Batal
+                            </button>
+                        ` : ''}
+                    </div>` : 
+                    `<div class="d-flex align-items-center gap-1">
+                        <button type="button" class="btn btn-sm btn-paid-disabled" disabled>
+                            <i class="fas fa-check me-1"></i>Sudah Dibayar
+                        </button>
+                        ${bill.has_receipt ? `
+                            <a href="${bill.receipt_url}" target="_blank" class="btn btn-sm btn-outline-info" title="Cetak Kwitansi Pembayaran">
+                                <i class="fas fa-print me-1"></i>Kwitansi
+                            </a>
+                        ` : ''}
+                        ${bill.can_cancel ? `
+                            <button type="button" class="btn btn-sm btn-outline-danger btn-cancel-action" 
+                                    data-tx-id="${bill.latest_transaction_id}"
+                                    data-bill-name="${encodeURIComponent(bill.name)}"
+                                    data-amount="${encodeURIComponent(bill.formatted_latest_transaction_amount)}"
+                                    data-tx-code="${encodeURIComponent(bill.latest_transaction_code || '')}"
+                                    onclick="handleCancelButtonClick(this)"
+                                    title="Batalkan pembayaran manual ini">
+                                <i class="fas fa-undo me-1"></i>Batalkan
+                            </button>
+                        ` : ''}
+                    </div>`
                 }
             </td>
         </tr>
@@ -1705,13 +1868,47 @@ function generateMobileCard(bill) {
                 
                 <div>
                     ${!isPaid ? 
-                        `<button type="button" class="btn btn-sm btn-primary" 
-                                onclick="payIndividualBill(${bill.id})">
-                            <i class="fas fa-credit-card me-1"></i>Bayar
-                        </button>` : 
-                        `<button type="button" class="btn btn-sm btn-paid-disabled" disabled>
-                            <i class="fas fa-check me-1"></i>Sudah Dibayar
-                        </button>`
+                        `<div class="d-flex gap-1 flex-wrap">
+                            <button type="button" class="btn btn-sm btn-primary" 
+                                    onclick="payIndividualBill(${bill.id})">
+                                <i class="fas fa-credit-card me-1"></i>Bayar
+                            </button>
+                            ${bill.has_receipt ? `
+                                <a href="${bill.receipt_url}" target="_blank" class="btn btn-sm btn-outline-info" title="Cetak Kwitansi">
+                                    <i class="fas fa-print me-1"></i>Kwitansi
+                                </a>
+                            ` : ''}
+                            ${bill.can_cancel ? `
+                                <button type="button" class="btn btn-sm btn-outline-danger btn-cancel-action" 
+                                        data-tx-id="${bill.latest_transaction_id}"
+                                        data-bill-name="${encodeURIComponent(bill.name)}"
+                                        data-amount="${encodeURIComponent(bill.formatted_latest_transaction_amount)}"
+                                        data-tx-code="${encodeURIComponent(bill.latest_transaction_code || '')}"
+                                        onclick="handleCancelButtonClick(this)">
+                                    <i class="fas fa-undo me-1"></i>Batal
+                                </button>
+                            ` : ''}
+                        </div>` : 
+                        `<div class="d-flex gap-1 flex-wrap">
+                            <button type="button" class="btn btn-sm btn-paid-disabled" disabled>
+                                <i class="fas fa-check me-1"></i>Sudah Dibayar
+                            </button>
+                            ${bill.has_receipt ? `
+                                <a href="${bill.receipt_url}" target="_blank" class="btn btn-sm btn-outline-info" title="Cetak Kwitansi">
+                                    <i class="fas fa-print me-1"></i>Kwitansi
+                                </a>
+                            ` : ''}
+                            ${bill.can_cancel ? `
+                                <button type="button" class="btn btn-sm btn-outline-danger btn-cancel-action" 
+                                        data-tx-id="${bill.latest_transaction_id}"
+                                        data-bill-name="${encodeURIComponent(bill.name)}"
+                                        data-amount="${encodeURIComponent(bill.formatted_latest_transaction_amount)}"
+                                        data-tx-code="${encodeURIComponent(bill.latest_transaction_code || '')}"
+                                        onclick="handleCancelButtonClick(this)">
+                                    <i class="fas fa-undo me-1"></i>Batalkan
+                                </button>
+                            ` : ''}
+                        </div>`
                     }
                 </div>
             </div>
@@ -2090,40 +2287,6 @@ function resetStudentSelection() {
     searchInput.dataset.selected = 'false';
 }
 
-// Enhanced selectStudent function with better UX
-function selectStudent(id, name, nim, prodi) {
-    const searchInput = document.getElementById('studentSearch');
-    
-    // Set flag to prevent clearing when selecting from dropdown
-    isSelectingFromDropdown = true;
-    
-    selectedStudent = { id, name, nim, prodi };
-    
-    // Update search input and mark as selected
-    searchInput.value = name;
-    searchInput.dataset.selected = 'true';
-    document.getElementById('studentDropdown').style.display = 'none';
-    
-    // Update student info
-    document.getElementById('studentName').textContent = name;
-    document.getElementById('studentId').textContent = id;
-    document.getElementById('studentNim').textContent = nim;
-    document.getElementById('studentProdi').textContent = prodi;
-    document.getElementById('selectedMahasiswaId').value = id;
-    
-    // Show student info section
-    document.getElementById('studentInfoSection').style.display = 'block';
-    document.getElementById('emptyState').style.display = 'none';
-    
-    // Load student bills
-    loadStudentBills(id);
-    
-    // Reset flag after a short delay
-    setTimeout(() => {
-        isSelectingFromDropdown = false;
-    }, 100);
-}
-
 // Initialize Bootstrap modals with proper configuration
 function initializeModals() {
     try {
@@ -2141,6 +2304,16 @@ function initializeModals() {
         const successModalElement = document.getElementById('successModal');
         if (successModalElement && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
             successModalInstance = new bootstrap.Modal(successModalElement, {
+                backdrop: true,
+                keyboard: true,
+                focus: true
+            });
+        }
+
+        // Initialize cancel payment modal
+        const cancelModalElement = document.getElementById('cancelPaymentModal');
+        if (cancelModalElement && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+            cancelPaymentModalInstance = new bootstrap.Modal(cancelModalElement, {
                 backdrop: true,
                 keyboard: true,
                 focus: true
@@ -2214,6 +2387,35 @@ function setupModalCloseHandlers() {
         successModal.addEventListener('keydown', function(e) {
             if (e.key === 'Escape') {
                 closeSuccessModal();
+            }
+        });
+    }
+
+    // Cancel Modal close handlers
+    const cancelModal = document.getElementById('cancelPaymentModal');
+    if (cancelModal) {
+        const cancelCloseBtn = cancelModal.querySelector('.btn-close');
+        if (cancelCloseBtn) {
+            cancelCloseBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                closeCancelModal();
+            });
+        }
+        const cancelDismissBtn = cancelModal.querySelector('[data-bs-dismiss="modal"]');
+        if (cancelDismissBtn) {
+            cancelDismissBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                closeCancelModal();
+            });
+        }
+        cancelModal.addEventListener('click', function(e) {
+            if (e.target === cancelModal) {
+                closeCancelModal();
+            }
+        });
+        cancelModal.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                closeCancelModal();
             }
         });
     }
@@ -2310,10 +2512,45 @@ function closeSuccessModal() {
     }
 }
 
+// Close cancel modal function
+function closeCancelModal() {
+    try {
+        const cancelModal = document.getElementById('cancelPaymentModal');
+        
+        if (cancelPaymentModalInstance) {
+            cancelPaymentModalInstance.hide();
+        } else if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+            const modalInstance = bootstrap.Modal.getInstance(cancelModal);
+            if (modalInstance) {
+                modalInstance.hide();
+            }
+        }
+        
+        if (cancelModal) {
+            cancelModal.classList.remove('show');
+            cancelModal.style.display = 'none';
+            cancelModal.setAttribute('aria-hidden', 'true');
+            cancelModal.removeAttribute('aria-modal');
+            cancelModal.removeAttribute('role');
+        }
+        
+        const backdrops = document.querySelectorAll('.modal-backdrop');
+        backdrops.forEach(b => b.remove());
+        document.body.classList.remove('modal-open');
+        document.body.style.overflow = '';
+        document.body.style.paddingRight = '';
+        
+        console.log('Cancel modal closed');
+    } catch (error) {
+        console.error('Error closing cancel modal:', error);
+    }
+}
+
 // Close all modals function
 function closeAllModals() {
     closePaymentModal();
     closeSuccessModal();
+    closeCancelModal();
 }
 
 // Enhanced modal show functions with proper initialization
@@ -2379,6 +2616,112 @@ function showSuccessModal() {
     } catch (error) {
         console.error('Error showing success modal:', error);
     }
+}
+
+function showCancelModal() {
+    try {
+        const cancelModal = document.getElementById('cancelPaymentModal');
+        if (cancelPaymentModalInstance) {
+            cancelPaymentModalInstance.show();
+        } else if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+            const modal = new bootstrap.Modal(cancelModal);
+            modal.show();
+        } else {
+            // Fallback manual show
+            cancelModal.classList.add('show');
+            cancelModal.style.display = 'block';
+            cancelModal.setAttribute('aria-modal', 'true');
+            cancelModal.setAttribute('role', 'dialog');
+            cancelModal.removeAttribute('aria-hidden');
+            
+            // Add backdrop
+            const backdrop = document.createElement('div');
+            backdrop.className = 'modal-backdrop fade show';
+            document.body.appendChild(backdrop);
+            
+            // Add body classes
+            document.body.classList.add('modal-open');
+        }
+        
+        console.log('Cancel modal shown');
+    } catch (error) {
+        console.error('Error showing cancel modal:', error);
+    }
+}
+
+function handleCancelButtonClick(btn) {
+    try {
+        const txId = btn.getAttribute('data-tx-id');
+        const billName = decodeURIComponent(btn.getAttribute('data-bill-name') || '');
+        const amount = decodeURIComponent(btn.getAttribute('data-amount') || '');
+        const txCode = decodeURIComponent(btn.getAttribute('data-tx-code') || '');
+        openCancelPaymentModal(txId, billName, amount, txCode);
+    } catch (e) {
+        console.error('Error handling cancel click:', e);
+    }
+}
+
+function openCancelPaymentModal(transactionId, billName, formattedAmount, txCode) {
+    try {
+        document.getElementById('cancelModalTransactionId').value = transactionId || '';
+        document.getElementById('cancelModalBillName').textContent = billName || '-';
+        document.getElementById('cancelModalAmount').textContent = formattedAmount || '-';
+        document.getElementById('cancelModalTxCode').textContent = txCode || ('ID: ' + transactionId);
+        document.getElementById('cancelModalReason').value = '';
+        
+        showCancelModal();
+    } catch (error) {
+        console.error('Error in openCancelPaymentModal:', error);
+    }
+}
+
+function submitCancelPayment() {
+    const transactionId = document.getElementById('cancelModalTransactionId').value;
+    const reason = document.getElementById('cancelModalReason').value.trim();
+    const btn = document.getElementById('btnSubmitCancelPayment');
+
+    if (!transactionId) {
+        alert('ID transaksi tidak ditemukan.');
+        return;
+    }
+
+    btn.disabled = true;
+    const origHtml = btn.innerHTML;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Memproses...';
+
+    const cancelUrl = `{{ url('keuangan/pembayaran-manual') }}/${transactionId}/cancel`;
+
+    fetch(cancelUrl, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': '{{ csrf_token() }}',
+            'Accept': 'application/json'
+        },
+        body: JSON.stringify({ reason: reason || 'Salah input / salah klik oleh admin' })
+    })
+    .then(res => res.json())
+    .then(data => {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+
+        if (data.success) {
+            closeCancelModal();
+            alert(data.message);
+
+            if (typeof selectedStudent !== 'undefined' && selectedStudent && selectedStudent.id) {
+                loadStudentBills(selectedStudent.id);
+            }
+        } else {
+            alert(data.message || 'Gagal membatalkan pembayaran.');
+        }
+    })
+    .catch(err => {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+        console.error(err);
+        alert('Terjadi kesalahan jaringan atau server saat membatalkan pembayaran.');
+    });
 }
 </script>
 @endsection

@@ -66,11 +66,16 @@ class CheckAutoTerminal extends Command
         $wouldTerminate = [];
 
         foreach ($activeStudents as $mahasiswa) {
-            // Get unpaid SPP bills
-            $unpaidSppBills = $this->getUnpaidSppBills($mahasiswa);
+            // Skip students who currently have an active dispensation agreement
+            if ($mahasiswa->hasActiveDispensation()) {
+                continue;
+            }
+
+            // Get unpaid SPP bills using TerminalService
+            $unpaidSppBills = $this->terminalService->getUnpaidSppBills($mahasiswa);
             
             if ($unpaidSppBills->isNotEmpty()) {
-                $shouldTerminate = $this->shouldTerminateStudent($mahasiswa, $unpaidSppBills);
+                $shouldTerminate = $this->terminalService->shouldTerminateStudent($mahasiswa, $unpaidSppBills);
                 
                 if ($shouldTerminate) {
                     $wouldTerminate[] = [

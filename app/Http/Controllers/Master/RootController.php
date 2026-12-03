@@ -53,7 +53,7 @@ class RootController extends Controller
         // Handle photo upload
         if ($request->hasFile('photo')) {
             $photo = $request->file('photo');
-            $photoName = time() . '_' . $photo->getClientOriginalName();
+            $photoName = time() . '_' . \Illuminate\Support\Str::uuid() . '.' . ($photo->extension() ?: 'jpg');
             $photoPath = $photo->storeAs('images/profile', $photoName, 'public');
             $user->photo = asset('storage/' . $photoPath);
         }

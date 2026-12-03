@@ -15,7 +15,7 @@ class MataKuliahController extends Controller
     public function renderMataKuliah()
     {
         $user = Auth::guard('dosen')->user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Mata Kuliah";
         $data['pages'] = "Daftar Mata Kuliah";

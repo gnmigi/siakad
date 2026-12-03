@@ -25,17 +25,23 @@ class ValidationServiceProvider extends ServiceProvider
         Validator::extend('turnstile', function ($attribute, $value, $parameters, $validator) {
             $rule = new TurnstileRule();
             $passes = true;
-            
-            $rule->validate($attribute, $value, function ($message) use (&$passes) {
+            $failMessage = null;
+
+            $rule->validate($attribute, $value, function ($message) use (&$passes, &$failMessage) {
                 $passes = false;
+                $failMessage = $message;
             });
-            
+
+            if (!$passes && $failMessage) {
+                $validator->setCustomMessages(["{$attribute}.turnstile" => $failMessage]);
+            }
+
             return $passes;
         });
 
-        // Set custom error message for turnstile validation
+        // Set custom error message fallback for turnstile validation
         Validator::replacer('turnstile', function ($message, $attribute, $rule, $parameters) {
-            return 'Please complete the CAPTCHA verification.';
+            return $message ?: 'Verifikasi captcha tidak valid. Silakan muat ulang captcha dan coba lagi.';
         });
     }
 }

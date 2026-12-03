@@ -1,7 +1,6 @@
 @extends('core-themes.core-backpage')
 
 @section('custom-css')
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <style>
         .timeline {
             position: relative;
@@ -206,7 +205,7 @@
                                     <ul class="info-list">
                                         <li>
                                             <div class="label">User</div>
-                                            <div class="value">{{ $log->user->name }}</div>
+                                            <div class="value">{{ $log->user ? $log->user->name : ((int) $log->user_id === 0 ? 'Akun Tidak Dikenal' : 'User tidak ditemukan') }}</div>
                                         </li>
                                         <li>
                                             <div class="label">Tipe User</div>
@@ -215,7 +214,15 @@
                                         <li>
                                             <div class="label">Aksi</div>
                                             <div class="value">
-                                                <span class="badge {{ $log->action == 'create' ? 'bg-light-success text-success' : ($log->action == 'update' ? 'bg-light-warning text-warning' : 'bg-light-danger text-danger') }}">
+                                                @php
+                                                    $viewActionBadge = match($log->action) {
+                                                        'create' => 'bg-light-success text-success',
+                                                        'update' => 'bg-light-warning text-warning',
+                                                        'delete', 'login_failed' => 'bg-light-danger text-danger',
+                                                        default => 'bg-light-info text-info',
+                                                    };
+                                                @endphp
+                                                <span class="badge {{ $viewActionBadge }}">
                                                     {{ $log->actionDescription }}
                                                 </span>
                                             </div>
@@ -226,7 +233,7 @@
                                         </li>
                                         <li>
                                             <div class="label">Waktu</div>
-                                            <div class="value">{{ $log->created_at->format('d/m/Y H:i:s') }}</div>
+                                            <div class="value" data-utc-ts="{{ $log->created_at->timestamp }}" data-with-seconds="1">{{ $log->created_at->format('d/m/Y H:i:s') }}</div>
                                         </li>
                                         <li>
                                             <div class="label">IP Address</div>
@@ -251,20 +258,62 @@
                                          {{-- Loop through changesDetails relationship --}}
                                          @foreach($log->changesDetails as $changeDetail)
                                              <div class="change-item">
-                                                  <span class="field-name">{{ ucwords(str_replace('_', ' ', $changeDetail->field_name)) }}</span>
+                                                  <span class="field-name">{{ \App\Models\Pengaturan\LogAktivitas::formatFieldLabel($changeDetail->field_name) }}</span>
                                                    <div class="value-pair">
                                                         @if($log->action == 'update' || $log->action == 'delete')
-                                                             <span class="old">{{ $changeDetail->old_value ?? '-' }}</span>
+                                                             <span class="old">{{ \App\Models\Pengaturan\LogAktivitas::formatFieldValue($changeDetail->field_name, $changeDetail->old_value) }}</span>
                                                              @if($log->action == 'update')
                                                                   <i class="fas fa-arrow-right text-muted me-2"></i>
                                                              @endif
                                                         @endif
                                                         @if($log->action == 'create' || $log->action == 'update')
-                                                             <span class="new">{{ $changeDetail->new_value ?? '-' }}</span>
+                                                             <span class="new">{{ \App\Models\Pengaturan\LogAktivitas::formatFieldValue($changeDetail->field_name, $changeDetail->new_value) }}</span>
                                                         @endif
                                                    </div>
                                              </div>
                                          @endforeach
+                                    </div>
+                                </div>
+                            @elseif(is_array($log->changes) && (isset($log->changes['old']) || isset($log->changes['new'])))
+                                <div class="card">
+                                    <div class="card-header">
+                                        <h6 class="mb-0">Perubahan Data</h6>
+                                    </div>
+                                    <div class="card-body">
+                                        @foreach($log->formattedChanges as $item)
+                                            @php $fKey = (string) ($item['field'] ?? ''); @endphp
+                                            <div class="change-item">
+                                                <span class="field-name">{{ \App\Models\Pengaturan\LogAktivitas::formatFieldLabel($fKey) }}</span>
+                                                <div class="value-pair">
+                                                    @if(array_key_exists('old', $item))
+                                                        <span class="old">{{ \App\Models\Pengaturan\LogAktivitas::formatFieldValue($fKey, $item['old']) }}</span>
+                                                        @if($log->action === 'update')
+                                                            <i class="fas fa-arrow-right text-muted me-2"></i>
+                                                        @endif
+                                                    @endif
+                                                    @if(array_key_exists('new', $item))
+                                                        <span class="new">{{ \App\Models\Pengaturan\LogAktivitas::formatFieldValue($fKey, $item['new']) }}</span>
+                                                    @endif
+                                                </div>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @elseif(is_array($log->changes) && !empty($log->changes))
+                                <div class="card">
+                                    <div class="card-header">
+                                        <h6 class="mb-0">Ringkasan Detail Aktivitas</h6>
+                                    </div>
+                                    <div class="card-body">
+                                        @foreach($log->changes as $k => $v)
+                                            @php $fKey = (string) $k; @endphp
+                                            <div class="change-item">
+                                                <span class="field-name">{{ \App\Models\Pengaturan\LogAktivitas::formatFieldLabel($fKey) }}</span>
+                                                <div class="value-pair">
+                                                    <span class="new">{{ \App\Models\Pengaturan\LogAktivitas::formatFieldValue($fKey, $v) }}</span>
+                                                </div>
+                                            </div>
+                                        @endforeach
                                     </div>
                                 </div>
                             @else
@@ -282,7 +331,12 @@
                                     <ul class="info-list">
                                         <li>
                                             <div class="label">Model</div>
-                                            <div class="value">{{ $log->model_type }}</div>
+                                            <div class="value">
+                                                <div class="fw-semibold">{{ $log->modelLabel }}</div>
+                                                @if($log->model_type)
+                                                    <small class="text-muted">{{ $log->model_type }}</small>
+                                                @endif
+                                            </div>
                                         </li>
                                         <li>
                                             <div class="label">ID Model</div>
@@ -302,7 +356,7 @@
                                         @foreach($relatedLogs as $relatedLog)
                                             <div class="timeline-item">
                                                 <div class="timeline-content">
-                                                    <div class="timeline-date">{{ $relatedLog->created_at->format('d/m/Y H:i') }}</div>
+                                                    <div class="timeline-date" data-utc-ts="{{ $relatedLog->created_at->timestamp }}">{{ $relatedLog->created_at->format('d/m/Y H:i') }}</div>
                                                     <div class="timeline-title">{{ $relatedLog->description }}</div>
                                                     <div class="timeline-text">
                                                         <span class="badge {{ $relatedLog->action == 'create' ? 'bg-light-success text-success' : ($relatedLog->action == 'update' ? 'bg-light-warning text-warning' : 'bg-light-danger text-danger') }}">
@@ -325,5 +379,21 @@
 
 @section('custom-js')
     <script src="{{ asset('dist') }}/assets/extensions/jquery/jquery.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('[data-utc-ts]').forEach(el => {
+                const ts = Number(el.dataset.utcTs);
+                if (!ts || Number.isNaN(ts)) return;
+                const d = new Date(ts * 1000);
+                const pad = n => String(n).padStart(2, '0');
+                const withSec = el.dataset.withSeconds === '1';
+                const timePart = withSec
+                    ? `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+                    : `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+                const offsetMin = -d.getTimezoneOffset();
+                const tz = offsetMin === 420 ? 'WIB' : (offsetMin === 480 ? 'WITA' : (offsetMin === 540 ? 'WIT' : ''));
+                el.textContent = `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${timePart}${tz ? ' ' + tz : ''}`;
+            });
+        });
+    </script>
 @endsection 

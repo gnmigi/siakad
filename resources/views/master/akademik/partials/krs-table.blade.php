@@ -66,8 +66,14 @@
                 @endif
             </td>
             <td>
+                @php
+                    $prefix = isset($spref) ? $spref : (auth()->user() ? auth()->user()->prefix : '');
+                    $showRoute = \Illuminate\Support\Facades\Route::has($prefix . 'akademik.krs-show') ? route($prefix . 'akademik.krs-show', $krs->id) : route('akademik.krs-show', $krs->id);
+                    $approveRoute = \Illuminate\Support\Facades\Route::has($prefix . 'akademik.krs-approve') ? route($prefix . 'akademik.krs-approve', $krs->id) : route('akademik.krs-approve', $krs->id);
+                    $reopenRoute = \Illuminate\Support\Facades\Route::has($prefix . 'akademik.krs-reopen') ? route($prefix . 'akademik.krs-reopen', $krs->id) : route('akademik.krs-reopen', $krs->id);
+                @endphp
                 <div class="btn-list flex-nowrap">
-                    <a href="{{ route('akademik.krs-show', $krs->id) }}" class="btn btn-sm btn-outline-primary">
+                    <a href="{{ $showRoute }}" class="btn btn-sm btn-outline-primary">
                         <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-sm" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
                             <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
                             <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
@@ -76,7 +82,7 @@
                         Detail
                     </a>
                     @if($krs->status === 'submitted')
-                    <form method="POST" action="{{ route('akademik.krs-approve', $krs->id) }}" class="d-inline">
+                    <form method="POST" action="{{ $approveRoute }}" class="d-inline">
                         @csrf
                         @method('PATCH')
                         <button type="submit" class="btn btn-sm btn-success" onclick="return confirm('Yakin ingin menyetujui KRS ini?')">
@@ -96,7 +102,7 @@
                         Tolak
                     </button>
                     @elseif($krs->status === 'rejected')
-                    <form method="POST" action="{{ route('akademik.krs-reopen', $krs->id) }}" class="d-inline">
+                    <form method="POST" action="{{ $reopenRoute }}" class="d-inline">
                         @csrf
                         @method('PATCH')
                         <button type="submit" class="btn btn-sm btn-warning" onclick="return confirm('Yakin ingin membuka kembali KRS ini untuk diajukan ulang?')">
@@ -108,6 +114,33 @@
                             Ajukan Ulang
                         </button>
                     </form>
+                    @elseif($krs->status === 'draft')
+                        @php
+                            $remindRoute = \Illuminate\Support\Facades\Route::has($prefix . 'akademik.krs-remind-draft') 
+                                ? route($prefix . 'akademik.krs-remind-draft', $krs->id) 
+                                : route('akademik.krs-remind-draft', $krs->id);
+                            $forceSubmitRoute = \Illuminate\Support\Facades\Route::has($prefix . 'akademik.krs-force-submit') 
+                                ? route($prefix . 'akademik.krs-force-submit', $krs->id) 
+                                : route('akademik.krs-force-submit', $krs->id);
+                            $sksCount = $krs->details->sum('sks');
+                        @endphp
+                        <button type="button" class="btn btn-sm btn-outline-warning btn-remind-krs" 
+                                data-url="{{ $remindRoute }}" 
+                                data-name="{{ $krs->mahasiswa->name ?? '-' }}" 
+                                data-semester="{{ $krs->semester }}" 
+                                data-sks="{{ $sksCount }}" 
+                                data-email="{{ $krs->mahasiswa->email ?? '' }}"
+                                title="Kirim Pengingat Notifikasi & Email ke Santri">
+                            <i class="fas fa-bell me-1"></i> Ingatkan
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-success btn-force-submit-krs" 
+                                data-url="{{ $forceSubmitRoute }}" 
+                                data-name="{{ $krs->mahasiswa->name ?? '-' }}" 
+                                data-semester="{{ $krs->semester }}" 
+                                data-sks="{{ $sksCount }}"
+                                title="Bantu Ajukan (Submit) KRS Santri Ini">
+                            <i class="fas fa-paper-plane me-1"></i> Submitkan
+                        </button>
                     @endif
                 </div>
             </td>

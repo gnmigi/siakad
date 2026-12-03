@@ -18,7 +18,7 @@ class WaktuKuliahController extends Controller
     public function renderWaktuKuliah()
     {
         $user = Auth::user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Master";
         $data['pages'] = "Waktu Kuliah";

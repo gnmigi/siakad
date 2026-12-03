@@ -37,10 +37,48 @@ class Handler extends ExceptionHandler
         //         // return response()->view('errors.404', [], 404);
         // });
         $this->renderable(function (QueryException $e, $request) {
-            return redirect()->route('root.welcome');
+            if (!file_exists(storage_path('installed'))) {
+                return redirect()->route('root.welcome');
+            }
+            return null;
         });
         $this->renderable(function (PDOException $e, $request) {
-            return redirect()->route('root.welcome');
+            if (!file_exists(storage_path('installed'))) {
+                return redirect()->route('root.welcome');
+            }
+            return null;
+        });
+
+        // Graceful handling for 419 Page Expired / CSRF Token Mismatch
+        $this->renderable(function (\Illuminate\Session\TokenMismatchException $e, $request) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'Sesi telah kedaluwarsa. Silakan muat ulang halaman.',
+                    'csrf_token' => csrf_token(),
+                ], 419);
+            }
+
+            return redirect()
+                ->route('auth.render-signin')
+                ->withInput($request->except('password', 'password_confirmation', '_token'))
+                ->with('error', 'Sesi halaman telah kedaluwarsa karena terlalu lama tidak aktif. Silakan masukkan kata sandi Anda kembali.');
+        });
+
+        $this->renderable(function (\Symfony\Component\HttpKernel\Exception\HttpException $e, $request) {
+            if ($e->getStatusCode() === 419) {
+                if ($request->expectsJson()) {
+                    return response()->json([
+                        'message' => 'Sesi telah kedaluwarsa. Silakan muat ulang halaman.',
+                        'csrf_token' => csrf_token(),
+                    ], 419);
+                }
+
+                return redirect()
+                    ->route('auth.render-signin')
+                    ->withInput($request->except('password', 'password_confirmation', '_token'))
+                    ->with('error', 'Sesi halaman telah kedaluwarsa karena terlalu lama tidak aktif. Silakan masukkan kata sandi Anda kembali.');
+            }
+            return null;
         });
     }
 }

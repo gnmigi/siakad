@@ -1,7 +1,6 @@
 @extends('core-themes.core-backpage')
 
 @section('custom-css')
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <style>
         /* Stats cards */
         .bg-light-primary {
@@ -257,7 +256,7 @@
                                         <td data-label="No">{{ ++$key }}</td>
                                         <td data-label="Nama Mahasantri">
                                             <div class="d-flex align-items-center">
-                                                <img src="{{ $item->photo }}" alt="{{ $item->name }}" class="rounded-circle me-2" style="width: 40px; height: 40px; object-fit: cover; border: 2px solid #e9ecef;">
+                                                <img src="{{ $item->photo }}" alt="{{ $item->name }}" onerror="this.onerror=null;this.src='{{ asset('storage/images/profile/default.jpg') }}';" class="rounded-circle me-2" style="width: 40px; height: 40px; min-width: 40px; min-height: 40px; max-width: 40px; max-height: 40px; flex-shrink: 0; aspect-ratio: 1/1; object-fit: cover; border-radius: 50%; border: 2px solid #e9ecef;">
                                                 <div>
                                                     <span class="fw-bold">{{ $item->name }}</span>
                                                     <br>
@@ -401,7 +400,6 @@
 
 @section('custom-js')
     <script src="{{ asset('dist') }}/assets/extensions/jquery/jquery.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
     <script>
         $(document).ready(function() {
@@ -542,7 +540,7 @@
                                 <td data-label="No">${index + 1}</td>
                                 <td data-label="Nama Mahasantri">
                                     <div class="d-flex align-items-center">
-                                        <img src="${item.photo}" alt="${item.name}" class="rounded-circle me-2" style="width: 40px; height: 40px; object-fit: cover; border: 2px solid #e9ecef;">
+                                        <img src="${item.photo}" alt="${item.name}" class="rounded-circle me-2" style="width: 40px; height: 40px; min-width: 40px; min-height: 40px; max-width: 40px; max-height: 40px; flex-shrink: 0; aspect-ratio: 1/1; object-fit: cover; border-radius: 50%; border: 2px solid #e9ecef;">
                                         <div>
                                             <span class="fw-bold">${item.name}</span>
                                             <br>
@@ -616,8 +614,7 @@
                 const withoutNim = total - withNim;
                 const withKelas = data.filter(item => item.kelas_name && item.kelas_name !== '-').length;
                 
-                $('#
-totalMahasiswa').text(total);
+                $('#totalMahasiswa').text(total);
                 $('#sudahAdaNim').text(withNim);
                 $('#belumAdaNim').text(withoutNim);
                 $('#sudahAdaKelas').text(withKelas);

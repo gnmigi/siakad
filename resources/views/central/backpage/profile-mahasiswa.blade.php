@@ -29,16 +29,66 @@
             font-size: 0.875rem;
             margin-top: 0.25rem;
         }
+
+        @media (max-width: 767.98px) {
+            .profile-tabs-card-body {
+                padding: 12px 14px 12px 14px !important;
+                background: rgba(0, 0, 0, 0.12);
+                border-bottom: 1px solid var(--tblr-border-color, rgba(255, 255, 255, 0.08));
+                overflow: hidden;
+            }
+            #profileTabs {
+                display: flex !important;
+                flex-direction: row !important;
+                flex-wrap: nowrap !important;
+                overflow-x: auto !important;
+                -webkit-overflow-scrolling: touch !important;
+                scrollbar-width: none !important;
+                -ms-overflow-style: none !important;
+                padding: 2px 0 4px 0 !important;
+                margin: 0 !important;
+                gap: 8px;
+                border-bottom: none !important;
+                width: 100% !important;
+            }
+            #profileTabs::-webkit-scrollbar {
+                display: none !important;
+                width: 0 !important;
+                height: 0 !important;
+            }
+            #profileTabs .list-group-item {
+                display: inline-flex !important;
+                align-items: center !important;
+                width: auto !important;
+                max-width: max-content !important;
+                flex: 0 0 auto !important;
+                border: 1px solid rgba(255, 255, 255, 0.15) !important;
+                border-radius: 9999px !important;
+                margin: 0 !important;
+                padding: 6px 14px !important;
+                white-space: nowrap !important;
+                font-size: 0.85rem !important;
+                background: rgba(255, 255, 255, 0.05);
+                color: var(--tblr-body-color);
+            }
+            #profileTabs .list-group-item.active {
+                background: linear-gradient(135deg, #0f766e, #0d9488) !important;
+                color: #ffffff !important;
+                border-color: #0f766e !important;
+                box-shadow: 0 4px 12px rgba(15, 118, 110, 0.35);
+            }
+        }
     </style>
 @endsection
 
 @section('content')
-    <div class="card">
+    <div class="card overflow-hidden">
         <div class="row g-0">
             <div class="col-12 col-md-3 border-end">
-                <div class="card-body">
-                    <h4 class="subheader">Profile Settings</h4>
-                    <div class="list-group list-group-transparent" id="profileTabs" role="tablist">
+                <div class="card-body p-3 p-md-3 profile-tabs-card-body">
+                    <h4 class="subheader d-none d-md-block mb-3">Profile Settings</h4>
+
+                    <div class="list-group list-group-transparent flex-row flex-md-column overflow-auto flex-nowrap mb-0" id="profileTabs" role="tablist">
                         <a class="list-group-item list-group-item-action d-flex align-items-center active" id="personal-tab" data-bs-toggle="tab" href="#personal" role="tab">
                             <i class="fas fa-user me-2"></i> Data Pribadi
                         </a>
@@ -108,7 +158,7 @@
                                 <h3 class="card-title">Data Pribadi</h3>
                                 <div class="row align-items-center mb-4">
                                     <div class="col-auto">
-                                        <img src="{{ $mahasiswa->photo }}" alt="Profile Photo" class="avatars" id="preview-image">
+                                        <img src="{{ $mahasiswa->photo }}" alt="Profile Photo" class="avatars" id="preview-image" onerror="this.onerror=null;this.src='{{ asset('storage/images/profile/default.jpg') }}';">
                                     </div>
                                     <div class="col-auto">
                                         <input type="file" class="form-control @error('photo') is-invalid @enderror" name="photo" id="photo-input" accept="image/*">
@@ -369,12 +419,36 @@
                                 <h3 class="card-title">Data Identitas</h3>
                                 <div class="row g-3">
                                     <div class="col-md-6">
-                                        <label class="form-label">Nomor KTP</label>
-                                        <input type="text" class="form-control" name="numb_ktp" value="{{ old('numb_ktp', $mahasiswa->numb_ktp) }}">
+                                        <label class="form-label fw-bold">Nomor KTP / NIK</label>
+                                        <input type="text" 
+                                               class="form-control @error('numb_ktp') is-invalid @enderror" 
+                                               name="numb_ktp" 
+                                               id="numb_ktp"
+                                               maxlength="16" 
+                                               inputmode="numeric" 
+                                               oninput="this.value = this.value.replace(/[^0-9]/g, '')"
+                                               placeholder="Contoh: 6304xxxxxxxxxxxx (16 digit)" 
+                                               value="{{ old('numb_ktp', $mahasiswa->numb_ktp) }}">
+                                        <small class="text-muted d-block mt-1">Nomor Induk Kependudukan sesuai KTP/KK (tepat 16 digit angka).</small>
+                                        @error('numb_ktp')
+                                            <div class="invalid-feedback d-block">{{ $message }}</div>
+                                        @enderror
                                     </div>
                                     <div class="col-md-6">
-                                        <label class="form-label">Nomor NISN</label>
-                                        <input type="text" class="form-control" name="numb_nisn" value="{{ old('numb_nisn', $mahasiswa->numb_nisn) }}">
+                                        <label class="form-label fw-bold">Nomor NISN</label>
+                                        <input type="text" 
+                                               class="form-control @error('numb_nisn') is-invalid @enderror" 
+                                               name="numb_nisn" 
+                                               id="numb_nisn"
+                                               maxlength="10" 
+                                               inputmode="numeric" 
+                                               oninput="this.value = this.value.replace(/[^0-9]/g, '')"
+                                               placeholder="Contoh: 007xxxxxxx (10 digit)" 
+                                               value="{{ old('numb_nisn', $mahasiswa->numb_nisn) }}">
+                                        <small class="text-muted d-block mt-1">Nomor Induk Siswa Nasional dari sekolah asal (tepat 10 digit angka).</small>
+                                        @error('numb_nisn')
+                                            <div class="invalid-feedback d-block">{{ $message }}</div>
+                                        @enderror
                                     </div>
                                 </div>
                             </div>
@@ -488,6 +562,7 @@
                     tabLink.classList.add('active');
                     const target = document.querySelector(activeTab);
                     if (target) target.classList.add('show', 'active');
+                    setTimeout(() => tabLink.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }), 100);
                 }
             }
 
@@ -504,7 +579,8 @@
                     
                     // Add active class to current tab and link
                     this.classList.add('active');
-                    target.classList.add('show', 'active');
+                    if (target) target.classList.add('show', 'active');
+                    this.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
                     
                     // Save to localStorage
                     localStorage.setItem('activeProfileTab', targetId);

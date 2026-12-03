@@ -4,13 +4,12 @@ namespace App\Models\Keuangan;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use App\Traits\HasLogAktivitas;
 use App\Models\Mahasantri;
 use App\Models\User;
 
 class RiwayatPembayaran extends Model
 {
-    use SoftDeletes, HasLogAktivitas;
+    use SoftDeletes;
 
     protected $table = 'riwayat_pembayarans';
     protected $guarded = [];

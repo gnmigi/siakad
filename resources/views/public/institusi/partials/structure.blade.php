@@ -17,7 +17,7 @@
                             
                             @if($data['page']->image)
                                 <div class="text-center mb-4">
-                                    <img src="{{ asset($data['page']->image) }}" 
+                                    <img loading="lazy" decoding="async" src="{{ asset($data['page']->image) }}" 
                                          alt="{{ $data['page']->title }}" 
                                          class="img-fluid rounded-4">
                                 </div>
@@ -33,7 +33,7 @@
                                     <div class="mt-5">
                                         <h3 class="section-title">Bagan Organisasi</h3>
                                         <div class="text-center mb-4">
-                                            <img src="{{ asset($data['page']->additional_data['bagan_organisasi']) }}" 
+                                            <img loading="lazy" decoding="async" src="{{ asset($data['page']->additional_data['bagan_organisasi']) }}" 
                                                  alt="Bagan Organisasi" 
                                                  class="img-fluid rounded-4">
                                         </div>
@@ -50,7 +50,7 @@
                                                     <div class="card text-center h-100 leadership-card">
                                                         @if(isset($pengurus['foto']) && !empty($pengurus['foto']))
                                                             <div class="card-img-top d-flex justify-content-center pt-4">
-                                                                <img src="{{ asset($pengurus['foto']) }}" 
+                                                                <img loading="lazy" decoding="async" src="{{ asset($pengurus['foto']) }}" 
                                                                      alt="{{ $pengurus['nama'] ?? '' }}" 
                                                                      class="leader-avatar">
                                                             </div>

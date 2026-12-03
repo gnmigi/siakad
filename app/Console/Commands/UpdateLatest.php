@@ -33,8 +33,8 @@ class UpdateLatest extends Command
     {
         $branch = $this->option('branch') ?? 'stable'; // Default to 'dev-alpha' if no branch is provided
         $client = new Client();
-        $owner = env('GITHUB_OWNER', 'mjaya69703');
-        $repo = env('GITHUB_REPO', 'siakad-pt.internal-dev.id');
+        $owner = config('services.github.owner', 'mjaya69703');
+        $repo = config('services.github.repo', 'siakad-pt.internal-dev.id');
         $url = "https://api.github.com/repos/$owner/$repo/branches/$branch";
 
         // Get the current local commit SHA

@@ -92,7 +92,31 @@ class SmartBillingService
                     }
 
                     // Calculate amount for this specific student
-                    $amount = $template->calculateAmount($student, $additionalData);
+                    $baseAmount = $template->calculateAmount($student, $additionalData);
+                    $originalAmount = $baseAmount;
+                    $finalAmount = $baseAmount;
+                    $discountAmount = 0;
+                    $beasiswaPersen = 0;
+                    $beasiswaId = null;
+                    $beasiswaKeterangan = null;
+                    $beasiswaLabelPublik = 'Beasiswa';
+                    $status = TagihanKuliah::PAYMENT_PENDING;
+
+                    // Cek apakah mahasiswa memiliki beasiswa aktif untuk semester & jenis tagihan ini
+                    $activeBeasiswa = $student->getActiveBeasiswa($student->semester, $template->type);
+                    if ($activeBeasiswa) {
+                        $calc = $activeBeasiswa->calculateDiscount($baseAmount);
+                        $finalAmount = $calc['final_amount'];
+                        $discountAmount = $calc['discount_amount'];
+                        $beasiswaPersen = $calc['discount_percentage'];
+                        $beasiswaId = $activeBeasiswa->id;
+                        $beasiswaKeterangan = $activeBeasiswa->nama_beasiswa_internal;
+                        $beasiswaLabelPublik = $activeBeasiswa->label_publik ?: 'Beasiswa';
+
+                        if ($calc['is_full_scholarship']) {
+                            $status = TagihanKuliah::PAYMENT_SUKSES;
+                        }
+                    }
 
                     // Calculate due date (can be NULL for no due date templates)
                     $dueDate = $template->calculateDueDate();
@@ -112,11 +136,20 @@ class SmartBillingService
                         'taka_id' => $tahunAkademikId,
                         'mahasiswa_id' => $student->id,
                         'group_id' => $group->id,
-                        'amount' => $amount,
+                        'amount' => $finalAmount,
+                        'original_amount' => $originalAmount,
+                        'potongan_beasiswa' => $discountAmount,
+                        'beasiswa_persen' => $beasiswaPersen,
+                        'beasiswa_id' => $beasiswaId,
+                        'beasiswa_keterangan' => $beasiswaKeterangan,
+                        'beasiswa_label_publik' => $beasiswaLabelPublik,
                         'due_date' => $dueDate,
                         'grace_period_days' => $template->grace_period_days,
-                        'status' => TagihanKuliah::PAYMENT_PENDING,
-                        'overdue_status' => $dueDate ? TagihanKuliah::STATUS_ON_TIME : null,
+                        'status' => $status,
+                        'paid_amount' => 0,
+                        'remaining_amount' => ($status === TagihanKuliah::PAYMENT_SUKSES) ? 0 : $finalAmount,
+                        'paid_at' => ($status === TagihanKuliah::PAYMENT_SUKSES) ? now() : null,
+                        'overdue_status' => TagihanKuliah::STATUS_ON_TIME,
                         'payment_priority' => TagihanKuliah::PRIORITY_NORMAL,
                         'desc' => $tagihanDescription,
                         'created_by' => auth()->id(),
@@ -135,7 +168,7 @@ class SmartBillingService
             }
 
             // Update group status and amount if tagihan were created
-            if ($createdCount > 0) {
+            if ($createdCount > 0 || $group->tagihanKuliahs()->count() > 0) {
                 // Recalculate amounts properly using the new methods
                 $group->recalculateAmounts();
                 $group->update([
@@ -413,6 +446,299 @@ class SmartBillingService
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error("Error in bulk template update: " . $e->getMessage());
+            throw $e;
+        }
+    }
+
+    /**
+     * Preview sinkronisasi mahasiswa yang belum bertagihan
+     */
+    public function previewSyncUnbilledStudents($templateId, $criteria = [])
+    {
+        $template = BillingTemplate::findOrFail($templateId);
+        $tahunAkademik = TahunAkademik::where('status', 'Aktif')->first();
+        if (!$tahunAkademik) {
+            throw new \Exception('Tahun akademik aktif tidak ditemukan.');
+        }
+
+        // Cari group tagihan yang sudah ada untuk template dan tahun akademik ini
+        $existingGroup = TagihanKuliahGroup::where('template_id', $template->id)
+            ->where('taka_id', $tahunAkademik->id)
+            ->latest()
+            ->first();
+
+        // Ambil mahasiswa yang eligible
+        $eligibleStudents = $template->getEligibleStudents();
+
+        // Ambil ID mahasiswa yang SUDAH punya tagihan untuk template ini di tahun akademik ini
+        $billedStudentIds = TagihanKuliah::where('taka_id', $tahunAkademik->id)
+            ->where(function($query) use ($existingGroup, $template) {
+                if ($existingGroup) {
+                    $query->where('group_id', $existingGroup->id);
+                } else {
+                    $query->whereIn('group_id', TagihanKuliahGroup::where('template_id', $template->id)->pluck('id'));
+                }
+            })
+            ->pluck('mahasiswa_id')
+            ->toArray();
+
+        $unbilledStudents = $eligibleStudents->whereNotIn('id', $billedStudentIds);
+
+        $regularStudents = [];
+        $beasiswaPartialStudents = [];
+        $beasiswaFullStudents = [];
+
+        foreach ($unbilledStudents as $student) {
+            $baseAmount = $template->calculateAmount($student, $criteria);
+            $activeBeasiswa = $student->getActiveBeasiswa($student->semester, $template->type);
+
+            if ($activeBeasiswa) {
+                $calc = $activeBeasiswa->calculateDiscount($baseAmount);
+                $info = [
+                    'id' => $student->id,
+                    'name' => $student->name,
+                    'nim' => $student->numb_nim ?: $student->nim,
+                    'prodi' => $student->prodi->name ?? '-',
+                    'semester' => $student->semester,
+                    'original_amount' => $baseAmount,
+                    'discount_amount' => $calc['discount_amount'],
+                    'final_amount' => $calc['final_amount'],
+                    'discount_percentage' => $calc['discount_percentage'],
+                    'beasiswa_internal' => $activeBeasiswa->nama_beasiswa_internal,
+                    'preset' => $activeBeasiswa->preset_label,
+                ];
+
+                if ($calc['is_full_scholarship']) {
+                    $beasiswaFullStudents[] = $info;
+                } else {
+                    $beasiswaPartialStudents[] = $info;
+                }
+            } else {
+                $regularStudents[] = [
+                    'id' => $student->id,
+                    'name' => $student->name,
+                    'nim' => $student->numb_nim ?: $student->nim,
+                    'prodi' => $student->prodi->name ?? '-',
+                    'semester' => $student->semester,
+                    'original_amount' => $baseAmount,
+                    'final_amount' => $baseAmount,
+                ];
+            }
+        }
+
+        return [
+            'template' => [
+                'id' => $template->id,
+                'name' => $template->name,
+                'type' => $template->type,
+            ],
+            'tahun_akademik' => $tahunAkademik->name,
+            'existing_group_id' => $existingGroup ? $existingGroup->id : null,
+            'total_unbilled' => count($unbilledStudents),
+            'regular_count' => count($regularStudents),
+            'beasiswa_partial_count' => count($beasiswaPartialStudents),
+            'beasiswa_full_count' => count($beasiswaFullStudents),
+            'regular_students' => $regularStudents,
+            'beasiswa_partial_students' => $beasiswaPartialStudents,
+            'beasiswa_full_students' => $beasiswaFullStudents,
+        ];
+    }
+
+    /**
+     * Eksekusi sinkronisasi tagihan mahasiswa baru yang belum bertagihan (Safe & Idempotent)
+     */
+    public function syncUnbilledStudents($templateId, $criteria = [])
+    {
+        DB::beginTransaction();
+        try {
+            $template = BillingTemplate::findOrFail($templateId);
+            $tahunAkademik = TahunAkademik::where('status', 'Aktif')->first();
+            if (!$tahunAkademik) {
+                throw new \Exception('Tahun akademik aktif tidak ditemukan.');
+            }
+
+            // Cari group yang sudah ada atau buat baru jika belum ada
+            $group = TagihanKuliahGroup::where('template_id', $template->id)
+                ->where('taka_id', $tahunAkademik->id)
+                ->latest()
+                ->first();
+
+            if (!$group) {
+                $group = $this->createGroupFromTemplate($template, $tahunAkademik->id, $criteria);
+            }
+
+            $eligibleStudents = $template->getEligibleStudents();
+
+            $createdCount = 0;
+            $createdDetails = [];
+
+            foreach ($eligibleStudents as $student) {
+                // Cek ketat apakah sudah punya tagihan di group ini atau untuk template ini
+                $existing = TagihanKuliah::where('mahasiswa_id', $student->id)
+                    ->where('group_id', $group->id)
+                    ->first();
+
+                if ($existing) {
+                    continue;
+                }
+
+                $baseAmount = $template->calculateAmount($student, $criteria);
+                $originalAmount = $baseAmount;
+                $finalAmount = $baseAmount;
+                $discountAmount = 0;
+                $beasiswaPersen = 0;
+                $beasiswaId = null;
+                $beasiswaKeterangan = null;
+                $beasiswaLabelPublik = 'Beasiswa';
+                $status = TagihanKuliah::PAYMENT_PENDING;
+
+                $activeBeasiswa = $student->getActiveBeasiswa($student->semester, $template->type);
+                if ($activeBeasiswa) {
+                    $calc = $activeBeasiswa->calculateDiscount($baseAmount);
+                    $finalAmount = $calc['final_amount'];
+                    $discountAmount = $calc['discount_amount'];
+                    $beasiswaPersen = $calc['discount_percentage'];
+                    $beasiswaId = $activeBeasiswa->id;
+                    $beasiswaKeterangan = $activeBeasiswa->nama_beasiswa_internal;
+                    $beasiswaLabelPublik = $activeBeasiswa->label_publik ?: 'Beasiswa';
+
+                    if ($calc['is_full_scholarship']) {
+                        $status = TagihanKuliah::PAYMENT_SUKSES;
+                    }
+                }
+
+                $dueDate = $template->calculateDueDate();
+                $tagihanDescription = $template->use_dynamic_naming 
+                    ? $template->generateDynamicName($tahunAkademik, $student->semester)
+                    : ($template->description ?: $template->name);
+
+                $tagihan = TagihanKuliah::create([
+                    'code' => $this->generateTagihanCode($student),
+                    'taka_id' => $tahunAkademik->id,
+                    'mahasiswa_id' => $student->id,
+                    'group_id' => $group->id,
+                    'amount' => $finalAmount,
+                    'original_amount' => $originalAmount,
+                    'potongan_beasiswa' => $discountAmount,
+                    'beasiswa_persen' => $beasiswaPersen,
+                    'beasiswa_id' => $beasiswaId,
+                    'beasiswa_keterangan' => $beasiswaKeterangan,
+                    'beasiswa_label_publik' => $beasiswaLabelPublik,
+                    'due_date' => $dueDate,
+                    'grace_period_days' => $template->grace_period_days,
+                    'status' => $status,
+                    'paid_amount' => 0,
+                    'remaining_amount' => ($status === TagihanKuliah::PAYMENT_SUKSES) ? 0 : $finalAmount,
+                    'paid_at' => ($status === TagihanKuliah::PAYMENT_SUKSES) ? now() : null,
+                    'overdue_status' => TagihanKuliah::STATUS_ON_TIME,
+                    'payment_priority' => TagihanKuliah::PRIORITY_NORMAL,
+                    'desc' => $tagihanDescription,
+                    'created_by' => auth()->id(),
+                ]);
+
+                $createdCount++;
+                $createdDetails[] = [
+                    'student_name' => $student->name,
+                    'amount' => $finalAmount,
+                    'is_beasiswa' => ($discountAmount > 0)
+                ];
+            }
+
+            if ($createdCount > 0 || $group->tagihanKuliahs()->count() > 0) {
+                $group->recalculateAmounts();
+                $group->update([
+                    'status' => 'Published',
+                    'updated_by' => auth()->id()
+                ]);
+            }
+
+            DB::commit();
+
+            return [
+                'success' => true,
+                'created_count' => $createdCount,
+                'group_id' => $group->id,
+                'group_name' => $group->name,
+                'details' => $createdDetails
+            ];
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Error syncing unbilled students: ' . $e->getMessage());
+            throw $e;
+        }
+    }
+
+    /**
+     * Terapkan beasiswa ke tagihan aktif yang belum dibayar
+     */
+    public function applyBeasiswaToUnpaidBills(\App\Models\Beasiswa\MahasiswaBeasiswa $beasiswa)
+    {
+        DB::beginTransaction();
+        try {
+            $mahasiswa = $beasiswa->mahasiswa;
+            if (!$mahasiswa) {
+                return 0;
+            }
+
+            $unpaidBills = TagihanKuliah::where('mahasiswa_id', $mahasiswa->id)
+                ->where('status', TagihanKuliah::PAYMENT_PENDING)
+                ->get();
+
+            $updatedCount = 0;
+
+            foreach ($unpaidBills as $bill) {
+                $baseAmount = $bill->original_amount > 0 ? (float) $bill->original_amount : (float) $bill->amount;
+
+                $billSemester = $bill->semester ?: ($bill->group->semester ?? null) ?: ($mahasiswa->semester ?? 1);
+                if (!$beasiswa->isApplicableForSemester($billSemester)) {
+                    continue;
+                }
+
+                $calc = $beasiswa->calculateDiscount($baseAmount);
+
+                $updateData = [
+                    'original_amount' => $baseAmount,
+                    'potongan_beasiswa' => $calc['discount_amount'],
+                    'beasiswa_persen' => $calc['discount_percentage'],
+                    'beasiswa_id' => $beasiswa->id,
+                    'beasiswa_keterangan' => $beasiswa->nama_beasiswa_internal,
+                    'beasiswa_label_publik' => $beasiswa->label_publik ?: 'Beasiswa',
+                    'amount' => $calc['final_amount'],
+                    'remaining_amount' => $calc['final_amount'],
+                ];
+
+                if ($calc['is_full_scholarship']) {
+                    $updateData['status'] = TagihanKuliah::PAYMENT_SUKSES;
+                    $updateData['paid_at'] = now();
+                    $updateData['remaining_amount'] = 0;
+                    $updateData['overdue_status'] = TagihanKuliah::STATUS_ON_TIME;
+                }
+
+                $bill->update($updateData);
+                $updatedCount++;
+            }
+
+            // Unblock mahasiswa from terminal status if no pending bills remain
+            $hasUnpaidRemaining = TagihanKuliah::where('mahasiswa_id', $mahasiswa->id)
+                ->where('status', TagihanKuliah::PAYMENT_PENDING)
+                ->where('amount', '>', 0)
+                ->exists();
+
+            if (!$hasUnpaidRemaining && $mahasiswa->is_terminated) {
+                $mahasiswa->is_terminated = false;
+                $mahasiswa->termination_reason = null;
+                $mahasiswa->terminated_at = null;
+                $mahasiswa->terminated_by = null;
+                $mahasiswa->save();
+            }
+
+            DB::commit();
+            return $updatedCount;
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Error applying beasiswa to unpaid bills: ' . $e->getMessage());
             throw $e;
         }
     }

@@ -11,7 +11,7 @@ class GraduationSettingsController extends Controller
 {
     public function index()
     {
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         
         $routeParts = explode('.', request()->route()->getName());
         $validPrefixes = ['web-admin', 'akademik', 'finance', 'kemahasiswaan', 'it', 'library', 'umum', 'admisi'];
@@ -47,7 +47,7 @@ class GraduationSettingsController extends Controller
         ]);
 
         try {
-            $webSetting = WebSetting::first();
+            $webSetting = WebSetting::getSettings();
             
             if (!$webSetting) {
                 $webSetting = new WebSetting();

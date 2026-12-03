@@ -131,7 +131,7 @@ class Berita extends Model
                 $caption = isset($block['data']['caption']) ? '<figcaption class="figure-caption">' . e($block['data']['caption']) . '</figcaption>' : '';
                 $alignment = $block['data']['alignment'] ?? 'center';
                 return '<figure class="content-block image-block text-' . $alignment . '">
-                    <img src="' . $block['data']['image_url'] . '" class="img-fluid" alt="' . e($block['data']['alt_text'] ?? '') . '">
+                    <img src="' . $block['data']['image_url'] . '" class="img-fluid" alt="' . e($block['data']['alt_text'] ?? '') . '" loading="lazy" decoding="async">
                     ' . $caption . '
                 </figure>';
                 
@@ -161,7 +161,14 @@ class Berita extends Model
     {
         parent::boot();
 
-        static::deleting(function ($berita) {
+        $clearCache = function () {
+            \Illuminate\Support\Facades\Cache::forget('homepage_public_data');
+            \Illuminate\Support\Facades\Cache::forget('camaba_header_notifications');
+        };
+
+        static::saved($clearCache);
+        static::deleted(function ($berita) use ($clearCache) {
+            $clearCache();
             if ($berita->attachments) {
                 foreach ($berita->attachments as $attachment) {
                     if ($attachment['type'] === 'file' && isset($attachment['path'])) {

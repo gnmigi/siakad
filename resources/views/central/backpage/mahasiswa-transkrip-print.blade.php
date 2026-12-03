@@ -1,19 +1,22 @@
 <!DOCTYPE html>
 <html>
 <head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
     <title>Transkrip Nilai - {{ $mahasiswa->name }}</title>
     <style>
         @page {
-            margin: 15mm;
+            margin: 10mm 12mm 10mm 12mm;
             size: A4 portrait;
         }
         
         body { 
             font-family: 'Times New Roman', serif; 
-            font-size: 11px;
-            line-height: 1.3;
+            font-size: 10px;
+            line-height: 1.25;
             margin: 0;
             padding: 0;
+            color: #111;
         }
         
         .container { 
@@ -24,8 +27,8 @@
         
         .header { 
             text-align: center; 
-            margin-bottom: 10px;
-            padding-bottom: 5px;
+            margin-bottom: 8px;
+            padding-bottom: 4px;
         }
         
         .header img {
@@ -35,103 +38,106 @@
         }
         
         .title {
-            font-size: 16px;
+            font-size: 15px;
             font-weight: bold;
             text-align: center;
-            margin: 15px 0 20px 0;
+            margin: 10px 0 14px 0;
             text-decoration: underline;
+            letter-spacing: 0.5px;
         }
         
         .info-section {
-            margin-bottom: 20px;
+            margin-bottom: 12px;
         }
         
         .info-table {
             width: 100%;
+            border-collapse: collapse;
             border: none;
-            margin-bottom: 20px;
         }
         
         .info-table td {
             border: none;
-            padding: 3px 0;
+            padding: 2px 2px;
             vertical-align: top;
+            font-size: 10px;
         }
         
         .info-table .label {
-            width: 150px;
             font-weight: normal;
         }
         
         .info-table .colon {
-            width: 20px;
             text-align: center;
+            width: 12px;
+        }
+        
+        .info-table .value {
+            font-weight: bold;
+        }
+        
+        /* Table Layout for Side by Side Tables */
+        .layout-table {
+            width: 100%;
+            border-collapse: collapse;
+            border: none;
+            margin-bottom: 8px;
         }
         
         .nilai-table {
             width: 100%;
             border-collapse: collapse;
-            margin: 20px 0;
         }
         
         .nilai-table th,
         .nilai-table td {
             border: 1px solid #000;
-            padding: 6px 4px;
-            text-align: center;
+            padding: 3.5px 3px;
             vertical-align: middle;
-            font-size: 11px;
+            font-size: 9px;
+            line-height: 1.15;
         }
         
         .nilai-table th {
             background-color: #90EE90;
             font-weight: bold;
+            text-align: center;
+            font-size: 9px;
         }
         
         .nilai-table .mata-kuliah-name {
             text-align: left;
-            padding-left: 8px;
+            padding-left: 5px;
         }
         
-        .nilai-table .total-row {
-            background-color: #90EE90;
-            font-weight: bold;
+        .summary-box {
+            margin-top: 8px;
+            margin-bottom: 12px;
         }
         
         .signature-section {
-            margin-top: 50px;
+            margin-top: 25px;
             text-align: right;
-            padding-right: 50px;
+            padding-right: 25px;
+            page-break-inside: avoid;
         }
         
         .signature-box {
             display: inline-block;
             text-align: center;
-            width: 250px;
+            width: 260px;
         }
         
         .signature-title {
-            margin-bottom: 80px;
+            margin-bottom: 60px;
             font-weight: bold;
+            font-size: 10.5px;
         }
         
         .signature-name {
             font-weight: bold;
             text-decoration: underline;
-        }
-        
-        .footer-notes {
-            margin-top: 30px;
-            font-size: 10px;
-        }
-        
-        .footer-notes ul {
-            margin: 0;
-            padding-left: 20px;
-        }
-        
-        .footer-notes li {
-            margin-bottom: 5px;
+            font-size: 11px;
         }
         
         @media print {
@@ -140,8 +146,8 @@
                 print-color-adjust: exact;
             }
             
-            .container {
-                width: 100%;
+            .container { 
+                width: 100%; 
                 margin: 0;
             }
             
@@ -154,11 +160,11 @@
 <body>
     <!-- Print Button - Only show when not PDF -->
     @if(!isset($isPdf) || !$isPdf)
-        <div class="no-print" style="text-align: center; margin-bottom: 20px;">
-            <button onclick="window.print()" style="padding: 10px 20px; font-size: 14px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer;">
+        <div class="no-print" style="text-align: center; margin-bottom: 15px;">
+            <button onclick="window.print()" style="padding: 8px 18px; font-size: 13px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer;">
                 Print Transkrip
             </button>
-            <button onclick="window.close()" style="padding: 10px 20px; font-size: 14px; background: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer; margin-left: 10px;">
+            <button onclick="window.close()" style="padding: 8px 18px; font-size: 13px; background: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer; margin-left: 10px;">
                 Tutup
             </button>
         </div>
@@ -187,9 +193,9 @@
                 @else
                     {{-- Fallback: teks --}}
                     <div style="text-align:center;">
-                        <h2 style="margin:5px 0;font-size:18px;">{{ $webs->school_name ?? 'NAMA INSTITUSI' }}</h2>
-                        <p style="margin:2px 0;font-size:12px;">{{ $webs->school_address ?? 'Alamat Institusi' }}</p>
-                        <p style="margin:2px 0;font-size:12px;">
+                        <h2 style="margin:4px 0;font-size:16px;">{{ $webs->school_name ?? 'NAMA INSTITUSI' }}</h2>
+                        <p style="margin:2px 0;font-size:11px;">{{ $webs->school_address ?? 'Alamat Institusi' }}</p>
+                        <p style="margin:2px 0;font-size:11px;">
                             @if($webs->school_phone)Telp: {{ $webs->school_phone }}@endif
                             @if($webs->school_email) | Email: {{ $webs->school_email }}@endif
                         </p>
@@ -211,12 +217,12 @@
                     @endphp
 
                     @if($logoData)
-                        <img src="data:{{ $logoMime }};base64,{{ $logoData }}" alt="Logo" style="height:80px;margin-bottom:10px;">
+                        <img src="data:{{ $logoMime }};base64,{{ $logoData }}" alt="Logo" style="height:70px;margin-bottom:8px;">
                     @endif
 
-                    <h2 style="margin:5px 0;font-size:18px;">{{ $webs->school_name ?? 'NAMA INSTITUSI' }}</h2>
-                    <p style="margin:2px 0;font-size:12px;">{{ $webs->school_address ?? 'Alamat Institusi' }}</p>
-                    <p style="margin:2px 0;font-size:12px;">
+                    <h2 style="margin:4px 0;font-size:16px;">{{ $webs->school_name ?? 'NAMA INSTITUSI' }}</h2>
+                    <p style="margin:2px 0;font-size:11px;">{{ $webs->school_address ?? 'Alamat Institusi' }}</p>
+                    <p style="margin:2px 0;font-size:11px;">
                         @if($webs->school_phone)Telp: {{ $webs->school_phone }}@endif
                         @if($webs->school_email) | Email: {{ $webs->school_email }}@endif
                     </p>
@@ -227,129 +233,172 @@
         {{-- TITLE --}}
         <div class="title">TRANSKRIP NILAI AKADEMIK</div>
 
-        {{-- STUDENT INFO --}}
+        {{-- STUDENT INFO (2 Kolom Compact Layout) --}}
         <div class="info-section">
             <table class="info-table">
                 <tr>
-                    <td class="label">Nama</td>
+                    <td class="label" style="width: 14%;">Nama</td>
                     <td class="colon">:</td>
-                    <td>{{ $mahasiswa->name }}</td>
+                    <td class="value" style="width: 35%;">{{ $mahasiswa->name }}</td>
+                    <td class="label" style="width: 15%;">Program Studi</td>
+                    <td class="colon">:</td>
+                    <td class="value" style="width: 33%;">{{ $mahasiswa->prodi->name ?? '-' }}</td>
                 </tr>
                 <tr>
                     <td class="label">NIM</td>
                     <td class="colon">:</td>
-                    <td>{{ $mahasiswa->numb_nim ?? $mahasiswa->nim }}</td>
-                </tr>
-                <tr>
-                    <td class="label">Program Studi</td>
-                    <td class="colon">:</td>
-                    <td>{{ $mahasiswa->prodi->name ?? '-' }}</td>
-                </tr>
-                <tr>
+                    <td class="value">{{ $mahasiswa->numb_nim ?? $mahasiswa->nim }}</td>
                     <td class="label">Takhasus</td>
                     <td class="colon">:</td>
-                    <td>{{ $mahasiswa->takhasusOption->name ?? $mahasiswa->takhasus ?? '-' }}</td>
+                    <td class="value">{{ $mahasiswa->takhasusOption->name ?? $mahasiswa->takhasus ?? '-' }}</td>
                 </tr>
                 <tr>
                     <td class="label">Kelas</td>
                     <td class="colon">:</td>
-                    <td>{{ $mahasiswa->kelas->name ?? '-' }}</td>
+                    <td class="value">{{ $mahasiswa->kelas->name ?? '-' }}</td>
+                    <td class="label">Tahun Masuk</td>
+                    <td class="colon">:</td>
+                    <td class="value">{{ $mahasiswa->angkatan ?? date('Y') }}</td>
                 </tr>
             </table>
         </div>
 
-        {{-- NILAI TABLE --}}
+        {{-- NILAI TABLE (2 KOLOM SIDE-BY-SIDE) --}}
         @if($grades->count() > 0)
-            <table class="nilai-table">
-                <thead>
-                    <tr>
-                        <th style="width: 40px;">No</th>
-                        <th style="width: 300px;">Mata Kuliah</th>
-                        <th style="width: 50px;">SKS</th>
-                        <th style="width: 80px;">Nilai Angka</th>
-                        <th style="width: 60px;">Nilai Huruf</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($grades as $index => $grade)
-                        <tr>
-                            <td>{{ $index + 1 }}</td>
-                            <td class="mata-kuliah-name">{{ $grade->mataKuliah->name ?? '-' }}</td>
-                            <td>{{ $grade->mataKuliah->bsks ?? 0 }}</td>
-                            <td><strong>{{ number_format($grade->nilai_akhir ?? 0, 1) }}</strong></td>
-                            <td>
-                                @php
-                                    $letterGrade = \App\Models\NilaiMahasiswa::convertToLetterGrade($grade->nilai_akhir ?? 0);
-                                @endphp
-                                <strong>{{ $letterGrade }}</strong>
-                            </td>
-                        </tr>
-                    @endforeach
-                    
-                    {{-- Total SKS Row --}}
-                    <tr class="total-row">
-                        <td colspan="2" style="text-align: center;">TOTAL SKS</td>
-                        <td><strong>{{ $totalCredits ?? $grades->sum(function($g) { return $g->mataKuliah->bsks ?? 0; }) }}</strong></td>
-                        <td colspan="2"></td>
-                    </tr>
-                </tbody>
+            @php
+                $totalCount = $grades->count();
+                $half = (int) ceil($totalCount / 2);
+                $leftGrades = $grades->slice(0, $half);
+                $rightGrades = $grades->slice($half);
+            @endphp
+
+            <table class="layout-table">
+                <tr>
+                    {{-- TABEL KOLOM KIRI --}}
+                    <td style="width: 49%; vertical-align: top; padding: 0; border: none;">
+                        <table class="nilai-table">
+                            <thead>
+                                <tr>
+                                    <th style="width: 22px;">No</th>
+                                    <th>Mata Kuliah</th>
+                                    <th style="width: 28px;">SKS</th>
+                                    <th style="width: 44px;">Angka</th>
+                                    <th style="width: 36px;">Huruf</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($leftGrades as $index => $grade)
+                                    <tr>
+                                        <td style="text-align: center;">{{ $index + 1 }}</td>
+                                        <td class="mata-kuliah-name">{{ $grade->mataKuliah->name ?? '-' }}</td>
+                                        <td style="text-align: center;">{{ $grade->mataKuliah->bsks ?? 0 }}</td>
+                                        <td style="text-align: center;"><strong>{{ number_format($grade->nilai_akhir ?? 0, 1) }}</strong></td>
+                                        <td style="text-align: center;">
+                                            @php
+                                                $letterGrade = \App\Models\NilaiMahasiswa::convertToLetterGrade($grade->nilai_akhir ?? 0);
+                                            @endphp
+                                            <strong>{{ $letterGrade }}</strong>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </td>
+
+                    {{-- PEMBATAS TENGAH --}}
+                    <td style="width: 2%; border: none;"></td>
+
+                    {{-- TABEL KOLOM KANAN --}}
+                    <td style="width: 49%; vertical-align: top; padding: 0; border: none;">
+                        @if($rightGrades->count() > 0)
+                            <table class="nilai-table">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 22px;">No</th>
+                                        <th>Mata Kuliah</th>
+                                        <th style="width: 28px;">SKS</th>
+                                        <th style="width: 44px;">Angka</th>
+                                        <th style="width: 36px;">Huruf</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach($rightGrades as $index => $grade)
+                                        <tr>
+                                            <td style="text-align: center;">{{ $half + $index + 1 }}</td>
+                                            <td class="mata-kuliah-name">{{ $grade->mataKuliah->name ?? '-' }}</td>
+                                            <td style="text-align: center;">{{ $grade->mataKuliah->bsks ?? 0 }}</td>
+                                            <td style="text-align: center;"><strong>{{ number_format($grade->nilai_akhir ?? 0, 1) }}</strong></td>
+                                            <td style="text-align: center;">
+                                                @php
+                                                    $letterGrade = \App\Models\NilaiMahasiswa::convertToLetterGrade($grade->nilai_akhir ?? 0);
+                                                @endphp
+                                                <strong>{{ $letterGrade }}</strong>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        @endif
+                    </td>
+                </tr>
             </table>
 
-            {{-- IPK SECTION --}}
-            <div style="text-align: center; margin: 20px 0;">
-                <table style="margin: 0 auto; border-collapse: collapse;">
-                    <tr>
-                        <td style="border: 1px solid #000; padding: 8px 15px; font-weight: bold; background-color: #90EE90;">
-                            IPK (Indeks Prestasi Kumulatif)
+            {{-- RINGKASAN AKADEMIK (TOTAL SKS & IPK) --}}
+            <div class="summary-box">
+                <table style="width: 100%; border-collapse: collapse; border: 1px solid #000;">
+                    <tr style="background-color: #90EE90; font-weight: bold; font-size: 9.5px;">
+                        <td style="border: 1px solid #000; padding: 5px 8px; width: 33.3%; text-align: center;">
+                            TOTAL MATA KULIAH : {{ $grades->count() }}
                         </td>
-                        <td style="border: 1px solid #000; padding: 8px 15px; font-weight: bold; background-color: #90EE90;">
-                            {{ number_format($cumulativeGPA ?? 0, 2) }}
+                        <td style="border: 1px solid #000; padding: 5px 8px; width: 33.3%; text-align: center;">
+                            TOTAL SKS : {{ $totalCredits }}
+                        </td>
+                        <td style="border: 1px solid #000; padding: 5px 8px; width: 33.4%; text-align: center;">
+                            INDEKS PRESTASI KUMULATIF (IPK) : {{ number_format($cumulativeGPA ?? 0, 2) }}
                         </td>
                     </tr>
                 </table>
             </div>
         @else
-            <div style="text-align: center; padding: 50px;">
+            <div style="text-align: center; padding: 40px;">
                 <p><strong>Belum ada data nilai untuk ditampilkan</strong></p>
             </div>
         @endif
 
         {{-- SIGNATURE SECTION --}}
+        @php
+            $prodi = $mahasiswa->prodi ?? null;
+            $kaprodi = $prodi ? $prodi->kaprodi : null;
+            
+            // Jika ada Kaprodi di prodi bersangkutan, gunakan data Kaprodi resmi
+            if ($kaprodi) {
+                $signTitle = 'Ketua Program Studi ' . ($prodi->name ?? '');
+                $signName = $kaprodi->nama_lengkap_gelar ?? $kaprodi->name;
+            } else {
+                $signTitle = $webs->signature_title ?? 'Ketua Program Studi';
+                $signName = ($webs && $webs->signature_name) ? str_replace(["\xE2\x80\x99", "\xE2\x80\x98", "’", "‘", "ʻ", "ʼ", "`", "´"], "'", $webs->signature_name) : '_________________________';
+            }
+        @endphp
         <div class="signature-section">
             <div class="signature-box">
-                <div class="signature-title">{{ $webs->signature_title ?? 'Wakil Mudir Bidang Akademik' }}</div>
+                <div class="signature-title">{{ $signTitle }}</div>
                 <div class="signature-name">
-                    @if($webs->signature_name)
-                        ({{ $webs->signature_name }})
-                    @else
-                        ( _________________________ )
-                    @endif
+                    ({{ $signName }})
                 </div>
             </div>
         </div>
 
-        {{-- FOOTER NOTES --}}
-        <div class="footer-notes">
-            <!--<strong>Lembar</strong>-->
-            <!--<ul>-->
-            <!--    <li>Wakil Mudir Bidang Akademik Bagian Kurikulum</li>-->
-            <!--    <li>Kepala Tata Usaha</li>-->
-            <!--    <li>Mahasantri</li>-->
-            <!--</ul>-->
-        </div>
-
         {{-- PRINT DATE --}}
         @if(isset($printDate))
-        <div style="font-size: 10px; text-align: right; margin-top: 20px; color: #666;">
+        <div style="font-size: 9px; text-align: right; margin-top: 15px; color: #666;">
             Dicetak pada: {{ $printDate }}
         </div>
         @endif
     </div>
 
     <script>
-        // Auto print when page loads (for PDF generation)
+        // Auto print when page loads (for PDF generation or web view)
         window.onload = function() {
-            // Only auto-print if this is a PDF export request
             if (window.location.href.includes('export-pdf')) {
                 window.print();
             }

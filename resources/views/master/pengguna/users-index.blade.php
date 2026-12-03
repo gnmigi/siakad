@@ -1,8 +1,7 @@
 @extends('core-themes.core-backpage')
 
 @section('custom-css')
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.7/css/dataTables.bootstrap5.min.css">
+    <link rel="stylesheet" href="{{ asset('dist/assets/extensions/datatables.net-bs5/css/dataTables.bootstrap5.min.css') }}">
     <style>
         /* Stats cards */
         .bg-light-primary {
@@ -207,7 +206,12 @@
                                     </div>
                                     <div class="col-md-6 mb-3">
                                         <label for="password" class="form-label">Password</label>
-                                        <input type="password" class="form-control" name="password" id="password" required>
+                                        <div class="input-group">
+                                            <input type="password" class="form-control" name="password" id="password" required>
+                                            <button class="btn btn-outline-secondary toggle-password-btn" type="button" tabindex="-1" title="Lihat/Sembunyikan Password">
+                                                <i class="fas fa-eye"></i>
+                                            </button>
+                                        </div>
                                         @error('password')
                                             <small class="text-danger">{{ $message }}</small>
                                         @enderror
@@ -263,7 +267,7 @@
                                         <td>
                                             <div class="btn-group" role="group">
                                                 <a href="{{ route($spref.'pengguna.users-views', $item->code) }}" class="btn btn-sm btn-secondary" data-bs-toggle="tooltip" title="Lihat Pengguna">
-                                                    <i class="fa-solid fa-eye"></i>
+                                                    <i class="fas fa-eye"></i>
                                                 </a>
                                                 <a href="#" data-bs-toggle="modal" data-bs-target="#editData{{ $item->code }}" class="btn btn-sm btn-primary" data-bs-toggle="tooltip" title="Edit Pengguna">
                                                     <i class="fas fa-edit"></i>
@@ -363,7 +367,12 @@
                                 </div>
                                 <div class="col-md-6 mb-3">
                                     <label for="edit_password{{ $item->code }}" class="form-label">Password Baru (Kosongkan jika tidak ingin mengubah)</label>
-                                    <input type="password" class="form-control" name="password" id="edit_password{{ $item->code }}">
+                                    <div class="input-group">
+                                        <input type="password" class="form-control" name="password" id="edit_password{{ $item->code }}">
+                                        <button class="btn btn-outline-secondary toggle-password-btn" type="button" tabindex="-1" title="Lihat/Sembunyikan Password">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                    </div>
                                     @error('password')
                                         <small class="text-danger">{{ $message }}</small>
                                     @enderror
@@ -402,11 +411,26 @@
 
 @section('custom-js')
     <script src="{{ asset('dist') }}/assets/extensions/jquery/jquery.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <script src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js"></script>
-    <script src="https://cdn.datatables.net/1.13.7/js/dataTables.bootstrap5.min.js"></script>
+    <script src="{{ asset('dist') }}/assets/extensions/sweetalert2/sweetalert2.all.min.js"></script>
+    <script src="{{ asset('dist/assets/extensions/datatables.net/js/jquery.dataTables.min.js') }}"></script>
+    <script src="{{ asset('dist/assets/extensions/datatables.net-bs5/js/dataTables.bootstrap5.min.js') }}"></script>
 
     <script>
+        // Toggle view password
+        $(document).on('click', '.toggle-password-btn', function() {
+            var $btn = $(this);
+            var $input = $btn.closest('.input-group').find('input');
+            var $icon = $btn.find('i');
+            
+            if ($input.attr('type') === 'password') {
+                $input.attr('type', 'text');
+                $icon.removeClass('fa-eye').addClass('fa-eye-slash');
+            } else {
+                $input.attr('type', 'password');
+                $icon.removeClass('fa-eye-slash').addClass('fa-eye');
+            }
+        });
+
         // Initialize DataTable
         $(document).ready(function() {
             $('.table').DataTable({

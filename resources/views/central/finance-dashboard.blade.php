@@ -191,6 +191,7 @@
 @endsection
 
 @section('custom-js')
+<script src="{{ asset('dashboard') }}/libs/apexcharts/dist/apexcharts.min.js?1747482948" defer></script>
 <style>
 .finance-quick-actions .btn { min-height: 88px; }
 /* Scrollbar tipis yang lebih elegan */
@@ -231,32 +232,80 @@ document.addEventListener("DOMContentLoaded", function () {
 
     setInterval(refreshFinanceDashboard, 20000);
 
-    if (document.getElementById('chart-payment-trends') && window.ApexCharts) {
-        new ApexCharts(document.getElementById('chart-payment-trends'), {
-            chart: { type: "area", height: 240, parentHeightOffset: 0, toolbar: { show: false }, animations: { enabled: false } },
-            dataLabels: { enabled: false },
-            fill: {
-                type: 'gradient',
-                gradient: { shadeIntensity: 1, opacityFrom: 0.4, opacityTo: 0.05, stops: [0, 90, 100] }
-            },
-            stroke: { width: 2, curve: "smooth" },
-            series: [{ name: "Pembayaran", data: @js($paymentTrends['values'] ?? [0,0,0,0,0,0]) }],
-            xaxis: { categories: @js($paymentTrends['labels'] ?? ['Jan','Feb','Mar','Apr','May','Jun']), tooltip: { enabled: false } },
-            colors: [tabler.getColor("primary")],
-            grid: { padding: { bottom: -10 } }
-        }).render();
+    function getBrandColor(name, fallback) {
+        if (window.tabler && typeof window.tabler.getColor === 'function') {
+            try { return window.tabler.getColor(name) || fallback; } catch(e) {}
+        }
+        return fallback;
     }
 
-    if (document.getElementById('chart-payment-methods') && window.ApexCharts) {
-        new ApexCharts(document.getElementById('chart-payment-methods'), {
-            chart: { type: "donut", height: 240, animations: { enabled: false } },
-            series: @js($paymentMethods['values'] ?? [0,0,0,0]),
-            labels: @js($paymentMethods['labels'] ?? ['Transfer Bank','Tunai','Midtrans','Lainnya']),
-            colors: [tabler.getColor("primary"), tabler.getColor("success"), tabler.getColor("warning"), tabler.getColor("info")],
-            dataLabels: { dropShadow: { enabled: false } },
-            legend: { position: 'bottom' }
-        }).render();
+    function initCharts() {
+        if (!window.ApexCharts) {
+            setTimeout(initCharts, 200);
+            return;
+        }
+
+        const elTrend = document.getElementById('chart-payment-trends');
+        if (elTrend && !elTrend.dataset.rendered) {
+            elTrend.dataset.rendered = "true";
+            new ApexCharts(elTrend, {
+                chart: { type: "area", height: 240, parentHeightOffset: 0, toolbar: { show: false }, animations: { enabled: true } },
+                dataLabels: { enabled: false },
+                fill: {
+                    type: 'gradient',
+                    gradient: { shadeIntensity: 1, opacityFrom: 0.4, opacityTo: 0.05, stops: [0, 90, 100] }
+                },
+                stroke: { width: 2.5, curve: "smooth" },
+                series: [{ name: "Total Pembayaran", data: @js($paymentTrends['values'] ?? [0,0,0,0,0,0]) }],
+                xaxis: { categories: @js($paymentTrends['labels'] ?? ['Jan','Feb','Mar','Apr','Mei','Jun']), tooltip: { enabled: false } },
+                yaxis: {
+                    labels: {
+                        formatter: function(val) {
+                            if (val >= 1000000) return 'Rp ' + (val/1000000).toLocaleString('id-ID') + ' jt';
+                            if (val >= 1000) return 'Rp ' + (val/1000).toLocaleString('id-ID') + ' rb';
+                            return 'Rp ' + val;
+                        }
+                    }
+                },
+                tooltip: {
+                    y: {
+                        formatter: function(val) {
+                            return 'Rp ' + new Intl.NumberFormat('id-ID').format(val);
+                        }
+                    }
+                },
+                colors: [getBrandColor("primary", "#206bc4")],
+                grid: { padding: { bottom: -10 } }
+            }).render();
+        }
+
+        const elMethod = document.getElementById('chart-payment-methods');
+        if (elMethod && !elMethod.dataset.rendered) {
+            elMethod.dataset.rendered = "true";
+            new ApexCharts(elMethod, {
+                chart: { type: "donut", height: 240, animations: { enabled: true } },
+                series: @js($paymentMethods['values'] ?? [0,0]),
+                labels: @js($paymentMethods['labels'] ?? ['Transfer Bank','Tunai']),
+                colors: [
+                    getBrandColor("primary", "#206bc4"),
+                    getBrandColor("success", "#2fb344"),
+                    getBrandColor("warning", "#f59f00"),
+                    getBrandColor("info", "#4299e1")
+                ],
+                dataLabels: { dropShadow: { enabled: false } },
+                legend: { position: 'bottom' },
+                tooltip: {
+                    y: {
+                        formatter: function(val) {
+                            return 'Rp ' + new Intl.NumberFormat('id-ID').format(val);
+                        }
+                    }
+                }
+            }).render();
+        }
     }
+
+    initCharts();
 });
 </script>
 @endsection

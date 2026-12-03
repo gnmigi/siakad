@@ -9,14 +9,18 @@
                 <div class="card-actions">
                     <div class="btn-group">
                         <button type="button" class="btn btn-primary dropdown-toggle" data-bs-toggle="dropdown">
-                            <i class="fas fa-download me-1"></i> Export
+                            <i class="fas fa-file-export me-1"></i> Ekspor Laporan
                         </button>
-                        <div class="dropdown-menu">
-                            <a class="dropdown-item" href="#" onclick="exportData('summary')">
-                                <i class="fas fa-file-excel me-1"></i> Export Summary (Excel)
+                        <div class="dropdown-menu dropdown-menu-end">
+                            <a class="dropdown-item fw-bold text-danger" href="javascript:void(0)" onclick="exportPdf()">
+                                <i class="fas fa-file-pdf me-2"></i> Cetak Laporan Eksekutif (PDF)
                             </a>
-                            <a class="dropdown-item" href="#" onclick="exportData('detail')">
-                                <i class="fas fa-file-excel me-1"></i> Export Detail (Excel)
+                            <div class="dropdown-divider"></div>
+                            <a class="dropdown-item" href="javascript:void(0)" onclick="exportData('summary')">
+                                <i class="fas fa-file-excel me-2 text-success"></i> Ekspor Ringkasan (Excel)
+                            </a>
+                            <a class="dropdown-item" href="javascript:void(0)" onclick="exportData('detail')">
+                                <i class="fas fa-table me-2 text-primary"></i> Ekspor Detail Transaksi (Excel)
                             </a>
                         </div>
                     </div>
@@ -110,13 +114,15 @@
                         <div class="card bg-warning text-white">
                             <div class="card-body">
                                 <div class="d-flex align-items-center">
-                                    <div class="subheader text-white-50">Tagihan Pending</div>
+                                    <div class="subheader text-white-50">Sisa Tunggakan (Piutang)</div>
                                     <div class="ms-auto">
-                                        <i class="fas fa-clock fa-2x opacity-50"></i>
+                                        <i class="fas fa-exclamation-circle fa-2x opacity-50"></i>
                                     </div>
                                 </div>
-                                <div class="h1 mb-0">Rp {{ number_format($totalPending, 0, ',', '.') }}</div>
-                                <div class="text-white-50 small">{{ $jumlahTagihanPending }} tagihan</div>
+                                <div class="h1 mb-0">Rp {{ number_format($totalTunggakan ?? $totalPending, 0, ',', '.') }}</div>
+                                <div class="text-white-50 small">
+                                    <i class="fas fa-users me-1"></i>{{ number_format($jumlahMahasantriTunggakan ?? 0) }} Mahasantri ({{ number_format($jumlahTagihanTunggakan ?? $jumlahTagihanPending) }} Tagihan)
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -224,7 +230,7 @@
 @endsection
 
 @section('custom-js')
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="{{ asset('dist/assets/extensions/chart.js/chart.umd.js') }}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     // Daily Payment Chart
@@ -340,6 +346,11 @@ function exportData(format) {
     params.set('export_format', format);
     
     window.open('{{ route($spref . "keuangan.laporan-export") }}?' + params.toString(), '_blank');
+}
+
+function exportPdf() {
+    const params = new URLSearchParams(window.location.search);
+    window.open('{{ route($spref . "keuangan.laporan-export-pdf") }}?' + params.toString(), '_blank');
 }
 </script>
 @endsection

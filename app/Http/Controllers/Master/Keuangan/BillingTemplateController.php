@@ -34,7 +34,7 @@ class BillingTemplateController extends Controller
     public function index()
     {
         $user = Auth::user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         
         // Ensure webs object has required properties
         if (!$data['webs']) {
@@ -95,7 +95,7 @@ class BillingTemplateController extends Controller
                 'name' => 'required|string|max:255',
                 'type' => 'required|in:semester,annual,one_time,monthly',
                 'base_amount' => 'required|numeric|min:0',
-                'due_date_formula' => 'required|string|in:semester_start + 30 days,semester_start + 45 days,now + 30 days,now + 60 days,no_due_date',
+                'due_date_formula' => 'required|string|max:100',
                 'grace_period_days' => 'required|integer|min:0|max:365',
                 'description' => 'nullable|string',
                 'applicable_semesters' => 'nullable|array',
@@ -196,7 +196,7 @@ class BillingTemplateController extends Controller
                 'name' => 'required|string|max:255',
                 'type' => 'required|in:semester,annual,one_time,monthly',
                 'base_amount' => 'required|numeric|min:0',
-                'due_date_formula' => 'nullable|string|in:semester_start + 30 days,semester_start + 45 days,now + 30 days,now + 60 days,no_due_date',
+                'due_date_formula' => 'nullable|string|max:100',
                 'grace_period_days' => 'required|integer|min:0|max:365',
                 'description' => 'nullable|string',
                 'applicable_semesters' => 'nullable|array',
@@ -399,6 +399,61 @@ class BillingTemplateController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal generate tagihan: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Preview sync for unbilled students
+     */
+    public function previewSyncUnbilled(Request $request, $id)
+    {
+        try {
+            $criteria = [];
+            if ($request->has('semester')) {
+                $criteria['semester'] = $request->semester;
+            }
+
+            $preview = $this->smartBillingService->previewSyncUnbilledStudents($id, $criteria);
+
+            return response()->json([
+                'success' => true,
+                'data' => $preview
+            ]);
+
+        } catch (\Exception $e) {
+            Log::error('Error previewing sync unbilled students: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal preview sinkronisasi: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Execute sync for unbilled students
+     */
+    public function syncUnbilled(Request $request, $id)
+    {
+        try {
+            $criteria = [];
+            if ($request->has('semester')) {
+                $criteria['semester'] = $request->semester;
+            }
+
+            $result = $this->smartBillingService->syncUnbilledStudents($id, $criteria);
+
+            return response()->json([
+                'success' => true,
+                'data' => $result,
+                'message' => "Berhasil menerbitkan {$result['created_count']} tagihan baru untuk mahasiswa yang belum bertagihan."
+            ]);
+
+        } catch (\Exception $e) {
+            Log::error('Error syncing unbilled students: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal sinkronisasi tagihan: ' . $e->getMessage()
             ], 500);
         }
     }

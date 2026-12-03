@@ -4,7 +4,7 @@
         border: none;
         border-radius: 1rem;
         box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
-        transition: all 0.3s ease;
+        transition: transform 0.3s ease, opacity 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease;
         height: 100%;
     }
 
@@ -101,7 +101,7 @@
         border: none;
         border-radius: 1rem;
         box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
-        transition: all 0.3s ease;
+        transition: transform 0.3s ease, opacity 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease;
     }
 
     .content-card:hover {

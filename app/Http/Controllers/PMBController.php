@@ -32,7 +32,7 @@ class PMBController extends Controller
             ->get();
             
         $prodis = ProgramStudi::where('status', 'aktif')->get();
-        $webs = WebSetting::first();
+        $webs = WebSetting::getSettings();
         
         // Add required variables for the template
         $pages = 'Pendaftaran Mahasiswa Baru';
@@ -129,7 +129,7 @@ class PMBController extends Controller
                 ->with('error', 'Email verification is not enabled.');
         }
 
-        $webs = WebSetting::first();
+        $webs = WebSetting::getSettings();
         $pages = 'Verifikasi Email';
         $academy = $webs->school_name ?? 'SIAKAD';
         
@@ -161,17 +161,23 @@ class PMBController extends Controller
                 ->with('error', 'Session expired. Please fill the registration form again.');
         }
 
-        // Verify the code
+        $registrationData = $request->session()->get('pmb_registration_data');
+        $sessionEmail = $registrationData['email'] ?? null;
+
+        if (!$sessionEmail || strtolower(trim($request->email)) !== strtolower(trim($sessionEmail))) {
+            return redirect()->back()
+                ->with('error', 'Email verifikasi tidak sesuai dengan data pendaftaran Anda.')
+                ->withInput();
+        }
+
+        // Verify the code against the registered session email
         $result = $this->emailVerificationService->verifyCode(
-            $request->email,
+            $sessionEmail,
             $request->verification_code,
             'registration'
         );
 
         if ($result['success']) {
-            // Get registration data from session
-            $registrationData = $request->session()->get('pmb_registration_data');
-            
             // Process registration
             $registrationResult = $this->processRegistration(new Request($registrationData));
             
@@ -204,8 +210,15 @@ class PMBController extends Controller
             return response()->json(['success' => false, 'message' => 'Session expired']);
         }
 
+        $registrationData = $request->session()->get('pmb_registration_data');
+        $sessionEmail = $registrationData['email'] ?? null;
+
+        if (!$sessionEmail || strtolower(trim($request->email)) !== strtolower(trim($sessionEmail))) {
+            return response()->json(['success' => false, 'message' => 'Email tidak sesuai dengan sesi pendaftaran'], 422);
+        }
+
         $result = $this->emailVerificationService->resendCode(
-            $request->email,
+            $sessionEmail,
             'registration',
             ['type' => 'pmb_registration']
         );
@@ -311,7 +324,7 @@ class PMBController extends Controller
     public function registrationSuccess($code)
     {
         $pendaftar = Pendaftar::where('code', $code)->firstOrFail();
-        $webs = WebSetting::first();
+        $webs = WebSetting::getSettings();
         
         // Add required variables for the template
         $pages = 'Pendaftaran Berhasil';

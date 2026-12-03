@@ -13,7 +13,10 @@
             </div>
         </td>
         <td>
-            <span class="badge bg-info">{{ $mhs->prodi->name ?? '-' }}</span>
+            <span class="badge bg-info-lt">{{ $mhs->prodi->name ?? '-' }}</span>
+        </td>
+        <td>
+            <span class="badge bg-azure-lt">Sem {{ $mhs->semester ?? '-' }}</span>
         </td>
         <td>{{ $mhs->kelas->name ?? '-' }}</td>
         <td>
@@ -49,7 +52,7 @@
     </tr>
 @empty
     <tr>
-        <td colspan="6" class="text-center py-4">
+        <td colspan="7" class="text-center py-4">
             <i class="fas fa-users fa-3x text-muted mb-3"></i>
             <p class="text-muted">Tidak ada data mahasiswa</p>
         </td>

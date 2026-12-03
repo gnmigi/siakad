@@ -185,7 +185,7 @@
                                 <h3 class="card-title">Data Pribadi</h3>
                                 <div class="row align-items-center mb-4">
                                     <div class="col-auto">
-                                        <img src="{{ $mahasiswa->photo }}" alt="Profile Photo" class="avatars" id="preview-image">
+                                        <img src="{{ $mahasiswa->photo }}" alt="Profile Photo" class="avatars" id="preview-image" onerror="this.onerror=null;this.src='{{ asset('storage/images/profile/default.jpg') }}';">
                                     </div>
                                     <div class="col-auto">
                                         <input type="file" class="form-control @error('photo') is-invalid @enderror" name="photo" id="photo-input" accept="image/*">

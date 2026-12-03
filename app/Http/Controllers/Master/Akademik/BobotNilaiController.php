@@ -16,7 +16,7 @@ class BobotNilaiController extends Controller
     public function index()
     {
         $user = Auth::guard('web')->user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Setting Bobot Nilai";
         $data['pages'] = "Setting Bobot Nilai";

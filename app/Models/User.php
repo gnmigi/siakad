@@ -39,10 +39,15 @@ class User extends Authenticatable
 
     public function getPhotoAttribute($value)
     {
-        if (!$value || $value === 'default.jpg') {
+        if (!$value || $value === 'default.jpg' || $value === 'placeholder.jpg') {
             return asset('storage/images/profile/default.jpg');
         }
-        return asset('storage/images/profile/' . $value);
+        if (str_starts_with($value, 'http://') || str_starts_with($value, 'https://')) {
+            return $value;
+        }
+        return is_file(storage_path('app/public/images/profile/' . $value))
+            ? asset('storage/images/profile/' . $value)
+            : asset('storage/images/profile/default.jpg');
     }
 
 

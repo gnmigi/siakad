@@ -165,7 +165,7 @@
                             @foreach($berita->formatted_dynamic_content as $block)
                                 @if($block['type'] === 'text')
                                     <div class="content-block text-block">
-                                        {!! nl2br($block['data']['content']) !!}
+                                        {!! nl2br(e($block['data']['content'])) !!}
                                     </div>
                                 @elseif($block['type'] === 'image')
                                     <figure class="content-block image-block text-{{ $block['data']['alignment'] ?? 'center' }}">
@@ -177,11 +177,14 @@
                                         @endif
                                     </figure>
                                 @elseif($block['type'] === 'link')
+                                    @php
+                                        $safeBlockUrl = preg_match('/^https?:\/\//i', (string) ($block['data']['url'] ?? '')) ? $block['data']['url'] : '#';
+                                    @endphp
                                     <div class="content-block link-block">
                                         <div class="card">
                                             <div class="card-body">
                                                 <h6 class="card-title">
-                                                    <a href="{{ $block['data']['url'] }}" target="_blank" rel="noopener">
+                                                    <a href="{{ $safeBlockUrl }}" target="_blank" rel="noopener noreferrer">
                                                         {{ $block['data']['title'] ?: $block['data']['url'] }}
                                                     </a>
                                                 </h6>
@@ -204,7 +207,7 @@
                     @else
                         {{-- Render Simple Content --}}
                         <div class="simple-content">
-                            {!! nl2br($berita->content) !!}
+                            {!! nl2br(e($berita->content)) !!}
                         </div>
                     @endif
                 </div>

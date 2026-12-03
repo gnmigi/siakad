@@ -4,947 +4,533 @@
     Dashboard Pembayaran - {{ config('app.name') }}
 @endsection
 
-@section('menu')
-    Dashboard Pembayaran
-@endsection
-
-@section('submenu')
-    Kelola Pembayaran Akademik
-@endsection
-
-@section('subdesc')
-    Halaman untuk mengelola pembayaran tagihan akademik
-@endsection
-
 @section('custom-css')
 <style>
-    /* Custom CSS for modern premium look */
+    /* Islamic Academic Palette & Tokens */
     :root {
-        --accent-indigo: #6366f1;
-        --accent-success: #10b981;
-        --accent-danger: #ef4444;
-        --accent-warning: #f59e0b;
-        --accent-info: #3b82f6;
+        --pay-primary: #0f766e;
+        --pay-primary-hover: #0d9488;
+        --pay-gold: #fde047;
+        --pay-gold-amber: #f59e0b;
+        --pay-surface: #182234;
+        --pay-surface-card: rgba(24, 34, 52, 0.85);
+        --pay-border: rgba(255, 255, 255, 0.08);
     }
 
-    /* Stats Cards */
-    .stats-card {
-        background: var(--tblr-card-bg, #fff);
-        border-radius: 16px;
-        border: 1px solid var(--tblr-border-color, #e2e8f0);
-        box-shadow: 0 4px 12px rgba(0,0,0,0.03);
-        margin-bottom: 1.5rem;
-        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    /* Hero Banner */
+    .payment-hero-banner {
+        background: linear-gradient(135deg, #064e3b 0%, #0f766e 45%, #1e3a8a 100%);
+        color: #ffffff;
+        border-radius: 18px;
+        box-shadow: 0 12px 30px -6px rgba(15, 118, 110, 0.35);
         position: relative;
         overflow: hidden;
+        border: 1px solid rgba(255, 255, 255, 0.15);
     }
-
-    .stats-card:hover {
-        transform: translateY(-4px);
-        box-shadow: 0 12px 24px rgba(0,0,0,0.06);
-        border-color: rgba(99, 102, 241, 0.2);
-    }
-
-    .stats-card::after {
-        content: '';
+    .payment-hero-banner::before {
+        content: "";
         position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: 4px;
-        background: transparent;
+        top: -60px;
+        right: -40px;
+        width: 220px;
+        height: 220px;
+        background: radial-gradient(circle, rgba(253, 224, 71, 0.18) 0%, rgba(255, 255, 255, 0) 70%);
+        border-radius: 50%;
+        pointer-events: none;
     }
-
-    .stats-card.card-purple::after { background: var(--accent-indigo); }
-    .stats-card.card-success::after { background: var(--accent-success); }
-    .stats-card.card-danger::after { background: var(--accent-danger); }
-    .stats-card.card-info::after { background: var(--accent-info); }
-
-    .stats-card-body {
-        padding: 1.5rem !important;
-    }
-
-    .stats-icon-wrapper {
-        width: 48px;
-        height: 48px;
-        border-radius: 12px;
-        display: flex;
+    .hero-tag-badge {
+        display: inline-flex;
         align-items: center;
-        justify-content: center;
-        font-size: 1.25rem;
-        flex-shrink: 0;
-        transition: all 0.3s ease;
+        gap: 6px;
+        padding: 4px 12px;
+        border-radius: 9999px;
+        font-size: 0.775rem;
+        font-weight: 600;
+        background: rgba(0, 0, 0, 0.28);
+        backdrop-filter: blur(8px);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        color: #fde047;
     }
 
-    .stats-card:hover .stats-icon-wrapper {
-        transform: scale(1.08) rotate(5deg);
-    }
-
-    .stats-icon-wrapper.purple-theme {
-        background: rgba(99, 102, 241, 0.1);
-        color: var(--accent-indigo);
-    }
-
-    .stats-icon-wrapper.success-theme {
-        background: rgba(16, 185, 129, 0.1);
-        color: var(--accent-success);
-    }
-
-    .stats-icon-wrapper.danger-theme {
-        background: rgba(239, 68, 68, 0.1);
-        color: var(--accent-danger);
-    }
-
-    .stats-icon-wrapper.info-theme {
-        background: rgba(59, 130, 246, 0.1);
-        color: var(--accent-info);
-    }
-
-    .stats-label {
-        font-size: 0.8rem;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        font-weight: 700;
-        color: var(--tblr-muted, #6b7280);
-        margin-bottom: 0.25rem;
-    }
-
-    .stats-number {
-        font-size: 1.5rem;
-        font-weight: 800;
-        color: var(--tblr-body-color, #1f2937);
-        line-height: 1.2;
-    }
-
-    /* Payment Card Container */
-    .payment-card {
-        background: var(--tblr-card-bg, #fff);
+    /* Modern Metric Cards */
+    .metric-card {
+        background: var(--tblr-card-bg, #ffffff);
         border-radius: 16px;
         border: 1px solid var(--tblr-border-color, #e2e8f0);
-        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.03);
-        margin-bottom: 2rem;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+        transition: all 0.25s ease;
+        position: relative;
         overflow: hidden;
     }
-
-    .payment-card .card-header {
-        background: transparent;
-        border-bottom: 1px solid var(--tblr-border-color, #e2e8f0);
-        padding: 1.25rem 1.5rem;
+    .metric-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 10px 22px rgba(0, 0, 0, 0.08);
     }
-
-    .payment-card .card-header .card-title {
-        font-size: 1.1rem;
-        font-weight: 700;
-        color: var(--tblr-body-color, #1f2937);
-        margin: 0;
-    }
-
-    /* Table Style Overrides */
-    .table-responsive {
+    .metric-icon-box {
+        width: 44px;
+        height: 44px;
         border-radius: 12px;
-    }
-
-    .table thead th {
-        font-size: 0.75rem;
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
-        font-weight: 700;
-        color: var(--tblr-muted, #6b7280);
-        border-bottom: 2px solid var(--tblr-border-color, #e2e8f0);
-        padding: 1rem 0.75rem;
-        background: rgba(0,0,0,0.01);
-    }
-
-    .table tbody tr {
-        transition: background-color 0.2s ease;
-    }
-
-    .table tbody tr:hover {
-        background-color: rgba(99, 102, 241, 0.02) !important;
-    }
-
-    .table tbody td {
-        padding: 1.25rem 0.75rem;
-        vertical-align: middle;
-        border-bottom: 1px solid var(--tblr-border-color, #e2e8f0);
-    }
-
-    /* Icon for Tagihan name */
-    .tagihan-icon-wrapper {
-        width: 40px;
-        height: 40px;
-        border-radius: 10px;
-        background: rgba(99, 102, 241, 0.06);
-        color: var(--accent-indigo);
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 1rem;
+        font-size: 1.15rem;
         flex-shrink: 0;
     }
-
-    /* Timeline Activity Feed */
-    .timeline-container {
-        position: relative;
-        padding-left: 1.5rem;
+    .metric-icon-box.emerald {
+        background: rgba(16, 185, 129, 0.12);
+        color: #10b981;
+    }
+    .metric-icon-box.amber {
+        background: rgba(245, 158, 11, 0.12);
+        color: #f59e0b;
+    }
+    .metric-icon-box.rose {
+        background: rgba(244, 63, 94, 0.12);
+        color: #f43f5e;
+    }
+    .metric-icon-box.teal {
+        background: rgba(15, 118, 110, 0.12);
+        color: #0f766e;
+    }
+    .metric-label {
+        font-size: 0.725rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--tblr-muted, #94a3b8);
+        margin-bottom: 2px;
+    }
+    .metric-value {
+        font-size: 1.25rem;
+        font-weight: 800;
+        line-height: 1.2;
+        color: var(--tblr-body-color, #1e293b);
+        font-variant-numeric: tabular-nums;
     }
 
-    .timeline-container::before {
-        content: '';
+    /* Surface Card */
+    .modern-surface-card {
+        background: var(--tblr-card-bg, #ffffff);
+        border-radius: 16px;
+        border: 1px solid var(--tblr-border-color, #e2e8f0);
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+        overflow: hidden;
+    }
+    .modern-surface-header {
+        background: transparent;
+        border-bottom: 1px solid var(--tblr-border-color, rgba(0, 0, 0, 0.06));
+        padding: 1.1rem 1.35rem;
+    }
+
+    /* Tagihan Item Card (Mobile & Compact) */
+    .tagihan-item-card {
+        background: rgba(255, 255, 255, 0.02);
+        border: 1px solid var(--tblr-border-color, rgba(0, 0, 0, 0.08));
+        border-radius: 14px;
+        padding: 1.15rem;
+        margin-bottom: 0.85rem;
+        transition: all 0.2s ease;
+    }
+    .tagihan-item-card:hover {
+        border-color: rgba(15, 118, 110, 0.35);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.06);
+    }
+    .btn-pay-now {
+        background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%);
+        color: #ffffff !important;
+        font-weight: 700;
+        border-radius: 10px;
+        padding: 0.6rem 1.25rem;
+        border: none;
+        box-shadow: 0 4px 14px rgba(15, 118, 110, 0.3);
+        transition: all 0.2s ease;
+    }
+    .btn-pay-now:hover {
+        background: linear-gradient(135deg, #115e59 0%, #0f766e 100%);
+        transform: translateY(-1px);
+        box-shadow: 0 6px 18px rgba(15, 118, 110, 0.45);
+    }
+
+    /* Timeline in Recent Payments */
+    .payment-timeline-item {
+        position: relative;
+        padding-left: 28px;
+        padding-bottom: 1.25rem;
+    }
+    .payment-timeline-item:last-child {
+        padding-bottom: 0;
+    }
+    .payment-timeline-item::before {
+        content: "";
         position: absolute;
         left: 7px;
-        top: 8px;
-        bottom: 8px;
+        top: 14px;
+        bottom: 0;
         width: 2px;
-        background: var(--tblr-border-color, #e2e8f0);
+        background: rgba(15, 118, 110, 0.25);
     }
-
-    .timeline-item {
-        position: relative;
-        margin-bottom: 1.5rem;
+    .payment-timeline-item:last-child::before {
+        display: none;
     }
-
-    .timeline-item:last-child {
-        margin-bottom: 0;
-    }
-
-    .timeline-badge {
+    .payment-timeline-dot {
         position: absolute;
-        left: -1.5rem;
+        left: 0;
         top: 4px;
         width: 16px;
         height: 16px;
         border-radius: 50%;
-        background: var(--tblr-card-bg, #fff);
-        border: 3px solid #6366f1;
-        box-shadow: 0 0 0 3px var(--tblr-card-bg, #fff);
-        z-index: 1;
-        transition: transform 0.2s ease;
+        border: 3px solid #10b981;
+        background: var(--tblr-card-bg, #ffffff);
+        box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
     }
 
-    .timeline-item:hover .timeline-badge {
-        transform: scale(1.2);
+    /* Dark Mode Polish */
+    [data-bs-theme="dark"] .modern-surface-card,
+    [data-bs-theme="dark"] .metric-card {
+        background: #182234 !important;
+        border-color: #283548 !important;
+    }
+    [data-bs-theme="dark"] .modern-surface-header {
+        border-bottom-color: #283548 !important;
+    }
+    [data-bs-theme="dark"] .tagihan-item-card {
+        background: rgba(255, 255, 255, 0.02) !important;
+        border-color: #283548 !important;
+    }
+    [data-bs-theme="dark"] .metric-value {
+        color: #f8fafc !important;
+    }
+    [data-bs-theme="dark"] .payment-timeline-dot {
+        background: #182234 !important;
     }
 
-    .timeline-item.verified .timeline-badge { border-color: var(--accent-success); }
-    .timeline-item.pending .timeline-badge { border-color: var(--accent-warning); }
-    .timeline-item.paid .timeline-badge { border-color: var(--accent-indigo); }
-    .timeline-item.failed .timeline-badge { border-color: var(--accent-danger); }
-
-    .timeline-content {
-        background: rgba(99, 102, 241, 0.02);
-        border: 1px solid var(--tblr-border-color, #e2e8f0);
-        border-radius: 12px;
-        padding: 1rem;
-        transition: all 0.2s ease;
-    }
-
-    .timeline-item:hover .timeline-content {
-        background: rgba(99, 102, 241, 0.05);
-        border-color: rgba(99, 102, 241, 0.2);
-        transform: translateX(4px);
-    }
-
-    /* Badges Style Override */
-    .badge {
-        padding: 0.35rem 0.75rem !important;
-        border-radius: 30px !important;
-        font-weight: 700 !important;
-        font-size: 0.7rem !important;
-        display: inline-flex !important;
-        align-items: center;
-        gap: 0.25rem;
-        border: 1px solid transparent !important;
-        text-transform: uppercase !important;
-        letter-spacing: 0.05em !important;
-        box-shadow: none !important;
-    }
-
-    .badge.bg-warning {
-        background-color: rgba(245, 158, 11, 0.1) !important;
-        color: var(--accent-warning) !important;
-        border-color: rgba(245, 158, 11, 0.25) !important;
-    }
-
-    .badge.bg-success {
-        background-color: rgba(16, 185, 129, 0.1) !important;
-        color: var(--accent-success) !important;
-        border-color: rgba(16, 185, 129, 0.25) !important;
-    }
-
-    .badge.bg-info {
-        background-color: rgba(59, 130, 246, 0.1) !important;
-        color: var(--accent-info) !important;
-        border-color: rgba(59, 130, 246, 0.25) !important;
-    }
-
-    .badge.bg-danger {
-        background-color: rgba(239, 68, 68, 0.1) !important;
-        color: var(--accent-danger) !important;
-        border-color: rgba(239, 68, 68, 0.25) !important;
-    }
-
-    .badge.bg-primary {
-        background-color: rgba(99, 102, 241, 0.1) !important;
-        color: var(--accent-indigo) !important;
-        border-color: rgba(99, 102, 241, 0.25) !important;
-    }
-
-    .badge.bg-dark {
-        background-color: rgba(107, 114, 128, 0.1) !important;
-        color: #6b7280 !important;
-        border-color: rgba(107, 114, 128, 0.25) !important;
-    }
-
-    .badge.bg-light {
-        background-color: rgba(243, 244, 246, 0.1) !important;
-        color: #f3f4f6 !important;
-        border-color: rgba(243, 244, 246, 0.25) !important;
-    }
-
-    /* Pay Button */
-    .btn-pay {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 0.35rem;
-        padding: 0.5rem 1rem;
-        font-size: 0.8rem;
-        font-weight: 700;
-        border-radius: 8px;
-        background: linear-gradient(135deg, #6366f1, #4f46e5);
-        color: white !important;
-        border: none;
-        box-shadow: 0 4px 12px rgba(99, 102, 241, 0.2);
-        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-    }
-
-    .btn-pay:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 6px 16px rgba(99, 102, 241, 0.35);
-        background: linear-gradient(135deg, #4f46e5, #4338ca);
-    }
-
-    .btn-pay:active {
-        transform: translateY(0);
-    }
-
-    /* Refresh Button */
-    .btn-refresh {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.35rem;
-        padding: 0.4rem 0.8rem;
-        font-size: 0.75rem;
-        font-weight: 600;
-        border-radius: 8px;
-        border: 1px solid var(--tblr-border-color, #e2e8f0);
-        background: var(--tblr-card-bg, #fff);
-        color: var(--tblr-body-color, #1f2937);
-        transition: all 0.2s ease;
-    }
-
-    .btn-refresh:hover {
-        background: rgba(99, 102, 241, 0.05);
-        border-color: var(--accent-indigo);
-        color: var(--accent-indigo);
-    }
-
-    /* Mobile View Optimized Card Styles */
-    .mobile-tagihan-card {
-        background: var(--tblr-card-bg, #fff);
-        border: 1px solid var(--tblr-border-color, #e2e8f0);
-        border-radius: 14px;
-        padding: 1.25rem;
-        margin-bottom: 1rem;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.02);
-        transition: all 0.2s ease;
-    }
-
-    .mobile-tagihan-card:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 4px 12px rgba(0,0,0,0.05);
-    }
-
-    .mobile-tagihan-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        margin-bottom: 0.75rem;
-        padding-bottom: 0.75rem;
-        border-bottom: 1px solid var(--tblr-border-color, #e2e8f0);
-    }
-
-    .mobile-tagihan-title {
-        flex: 1;
-        margin-right: 1rem;
-    }
-
-    .mobile-tagihan-title h6 {
-        margin: 0 0 0.25rem 0;
-        font-size: 0.95rem;
-        font-weight: 700;
-        color: var(--tblr-body-color, #1f2937);
-    }
-
-    .mobile-tagihan-title small {
-        color: var(--tblr-muted, #6b7280);
-        font-size: 0.8rem;
-    }
-
-    .mobile-tagihan-details {
-        margin-bottom: 1rem;
-    }
-
-    .mobile-detail-row {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 0.5rem;
-    }
-
-    .mobile-detail-row:last-child {
-        margin-bottom: 0;
-    }
-
-    .mobile-detail-label {
-        font-size: 0.8rem;
-        color: var(--tblr-muted, #6b7280);
-        font-weight: 600;
-    }
-
-    .mobile-detail-value {
-        font-size: 0.85rem;
-        color: var(--tblr-body-color, #1f2937);
-        font-weight: 700;
-    }
-
-    .mobile-detail-value.amount {
-        color: var(--accent-danger);
-        font-size: 0.95rem;
-    }
-
-    .mobile-tagihan-actions {
-        display: flex;
-        gap: 0.5rem;
-        justify-content: flex-end;
-        margin-top: 1rem;
-        padding-top: 0.75rem;
-        border-top: 1px solid var(--tblr-border-color, #e2e8f0);
-    }
-
-    .mobile-tagihan-actions .btn {
-        flex: 1;
-        width: 100%;
-    }
-
-    .mobile-cicilan-info {
-        background: rgba(59, 130, 246, 0.08);
-        border: 1px solid rgba(59, 130, 246, 0.15);
-        border-radius: 8px;
-        padding: 0.4rem 0.6rem;
-        margin-top: 0.5rem;
-    }
-
-    .mobile-cicilan-info small {
-        color: var(--accent-info) !important;
-        font-size: 0.75rem;
-        font-weight: 600;
-        display: flex;
-        align-items: center;
-        gap: 0.25rem;
-    }
-
-    /* Visibility Control */
-    .mobile-payment-card { display: none; }
-    .desktop-payment-table { display: block; }
-
-    @media (max-width: 768px) {
-        .desktop-payment-table { display: none; }
-        .mobile-payment-card { display: block; }
-    }
-
+    /* Responsive adjustments */
     @media (max-width: 575.98px) {
-        .stats-card-body {
-            padding: 1rem !important;
-        }
-        .stats-icon-wrapper {
-            width: 40px;
-            height: 40px;
+        .metric-value {
             font-size: 1rem;
-            margin-right: 0.75rem !important;
         }
-        .stats-label {
-            font-size: 0.7rem;
+        .metric-icon-box {
+            width: 38px;
+            height: 38px;
+            font-size: 1rem;
         }
-        .stats-number {
-            font-size: 1.15rem;
+        .payment-hero-banner {
+            border-radius: 14px;
         }
-        .payment-card .card-header {
-            flex-direction: column;
-            align-items: flex-start !important;
-            gap: 0.75rem;
-        }
-        .payment-card .card-header .d-flex {
-            width: 100%;
-            justify-content: space-between;
-        }
-        .payment-card .card-header .btn-refresh {
-            width: 100%;
-            justify-content: center;
-        }
-    }
-
-    /* Dark Mode Overrides */
-    [data-bs-theme="dark"] .stats-card:hover {
-        border-color: rgba(99, 102, 241, 0.4);
-    }
-    [data-bs-theme="dark"] .timeline-container::before {
-        background: var(--tblr-border-color-dark, #2b303c);
-    }
-    [data-bs-theme="dark"] .timeline-content {
-        background: rgba(99, 102, 241, 0.04);
-    }
-    [data-bs-theme="dark"] .timeline-item:hover .timeline-content {
-        background: rgba(99, 102, 241, 0.08);
-    }
-    [data-bs-theme="dark"] .table thead th {
-        background: rgba(255,255,255,0.01);
     }
 </style>
 @endsection
 
 @section('content')
-<div class="page-content">
-    <section class="row">
-        <!-- Statistics Cards -->
-        <div class="col-12 col-lg-12 mb-4">
-            <div class="row g-3">
-                <div class="col-12 col-sm-6 col-md-6 col-lg-3">
-                    <div class="card stats-card card-purple">
-                        <div class="card-body stats-card-body d-flex align-items-center">
-                            <div class="stats-icon-wrapper purple-theme me-3">
-                                <i class="fa-solid fa-file-invoice"></i>
-                            </div>
-                            <div>
-                                <div class="stats-label">Total Tagihan</div>
-                                <div class="stats-number">{{ $stats['total_tagihan'] }}</div>
-                            </div>
+<div class="page-body mt-2">
+    <!-- Welcome Hero Banner -->
+    <div class="row mb-3 mb-md-4">
+        <div class="col-12">
+            <div class="payment-hero-banner p-3 p-md-4">
+                <div class="row align-items-center g-3">
+                    <div class="col-12 col-md-8 text-center text-md-start">
+                        <div class="d-flex flex-wrap align-items-center justify-content-center justify-content-md-start gap-2 mb-2">
+                            <span class="hero-tag-badge">
+                                <i class="fas fa-landmark text-warning"></i> Layanan Keuangan Mahasantri
+                            </span>
+                        </div>
+                        <h2 class="mb-1 text-white fw-bold fs-3">
+                            Informasi & Pembayaran Tagihan
+                        </h2>
+                        <p class="mb-0 text-white text-opacity-85 small">
+                            Pantau tagihan perkuliahan, riwayat transaksi pembayaran, dan bukti verifikasi resmi secara transparan.
+                        </p>
+                    </div>
+                    <div class="col-12 col-md-4 text-center text-md-end">
+                        <a href="{{ route('mahasiswa.payment.history') }}" class="btn btn-sm btn-outline-light px-3 py-2 fw-semibold shadow-sm" style="border-radius: 10px; backdrop-filter: blur(4px);">
+                            <i class="fas fa-receipt me-1"></i> Riwayat Lengkap
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if(isset($mahasiswa) && $mahasiswa->hasActiveBeasiswa())
+        @php
+            $activeBeasiswa = $mahasiswa->getActiveBeasiswa();
+        @endphp
+        <div class="row mb-3">
+            <div class="col-12">
+                <div class="alert alert-success d-flex align-items-center shadow-sm p-3 border-0" style="background: rgba(16, 185, 129, 0.12); border-left: 5px solid #10b981 !important; border-radius: 12px;">
+                    <div class="me-3">
+                        <span class="avatar avatar-md bg-success text-white rounded-circle shadow-sm">
+                            <i class="fas fa-award fa-lg"></i>
+                        </span>
+                    </div>
+                    <div class="flex-fill">
+                        <h5 class="alert-title mb-1 fw-bold text-success">
+                            Penerima {{ $activeBeasiswa->label_publik ?: 'Beasiswa' }}
+                        </h5>
+                        <div class="text-secondary small">
+                            @if((float)$activeBeasiswa->nilai_potongan >= 100)
+                                Anda mendapatkan pembebasan biaya kuliah <strong>100% (Bebas Biaya / Gratis Penuh)</strong> untuk <strong>Semester {{ $activeBeasiswa->berlaku_mulai_semester }} s.d. {{ $activeBeasiswa->berlaku_sampai_semester }}</strong>.
+                            @else
+                                Anda mendapatkan potongan biaya kuliah sebesar <strong>{{ (int)$activeBeasiswa->nilai_potongan }}%</strong> untuk <strong>Semester {{ $activeBeasiswa->berlaku_mulai_semester }} s.d. {{ $activeBeasiswa->berlaku_sampai_semester }}</strong>.
+                            @endif
                         </div>
                     </div>
                 </div>
-                <div class="col-12 col-sm-6 col-md-6 col-lg-3">
-                    <div class="card stats-card card-success">
-                        <div class="card-body stats-card-body d-flex align-items-center">
-                            <div class="stats-icon-wrapper success-theme me-3">
-                                <i class="fa-solid fa-check-circle"></i>
-                            </div>
-                            <div>
-                                <div class="stats-label">Sudah Dibayar</div>
-                                <div class="stats-number">{{ $stats['paid_tagihan'] }}</div>
-                            </div>
-                        </div>
+            </div>
+        </div>
+    @endif
+
+    <!-- Statistics Grid (4 Cards) -->
+    <div class="row g-2 g-md-3 mb-3 mb-md-4">
+        <!-- 1. Total Tagihan -->
+        <div class="col-6 col-lg-3">
+            <div class="metric-card p-3 h-100">
+                <div class="d-flex align-items-center">
+                    <div class="metric-icon-box teal me-2 me-md-3">
+                        <i class="fas fa-file-invoice"></i>
+                    </div>
+                    <div class="overflow-hidden">
+                        <div class="metric-label text-truncate">Total Tagihan</div>
+                        <div class="metric-value">{{ $stats['total_tagihan'] }} <span class="small text-muted fw-normal fs-6">Tagihan</span></div>
                     </div>
                 </div>
-                <div class="col-12 col-sm-6 col-md-6 col-lg-3">
-                    <div class="card stats-card card-danger">
-                        <div class="card-body stats-card-body d-flex align-items-center">
-                            <div class="stats-icon-wrapper danger-theme me-3">
-                                <i class="fa-solid fa-exclamation-triangle"></i>
-                            </div>
-                            <div>
-                                <div class="stats-label">Belum Dibayar</div>
-                                <div class="stats-number text-danger">Rp {{ number_format($stats['pending_amount'], 0, ',', '.') }}</div>
-                            </div>
-                        </div>
+            </div>
+        </div>
+
+        <!-- 2. Sudah Dibayar -->
+        <div class="col-6 col-lg-3">
+            <div class="metric-card p-3 h-100">
+                <div class="d-flex align-items-center">
+                    <div class="metric-icon-box emerald me-2 me-md-3">
+                        <i class="fas fa-check-double"></i>
+                    </div>
+                    <div class="overflow-hidden">
+                        <div class="metric-label text-truncate">Sudah Lunas</div>
+                        <div class="metric-value text-success">{{ $stats['paid_tagihan'] }} <span class="small text-muted fw-normal fs-6">Lunas</span></div>
                     </div>
                 </div>
-                <div class="col-12 col-sm-6 col-md-6 col-lg-3">
-                    <div class="card stats-card card-info">
-                        <div class="card-body stats-card-body d-flex align-items-center">
-                            <div class="stats-icon-wrapper info-theme me-3">
-                                <i class="fa-solid fa-money-bill-wave"></i>
-                            </div>
-                            <div>
-                                <div class="stats-label">Total Dibayar</div>
-                                <div class="stats-number text-success">Rp {{ number_format($stats['total_paid'], 0, ',', '.') }}</div>
-                            </div>
+            </div>
+        </div>
+
+        <!-- 3. Belum Dibayar -->
+        <div class="col-6 col-lg-3">
+            <div class="metric-card p-3 h-100">
+                <div class="d-flex align-items-center">
+                    <div class="metric-icon-box rose me-2 me-md-3">
+                        <i class="fas fa-exclamation-circle"></i>
+                    </div>
+                    <div class="overflow-hidden">
+                        <div class="metric-label text-truncate">Belum Dibayar</div>
+                        <div class="metric-value text-danger text-truncate">
+                            Rp {{ number_format($stats['pending_amount'], 0, ',', '.') }}
                         </div>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- Unpaid Tagihan -->
-        <div class="col-12 col-lg-8 mb-4">
-            <div class="card payment-card">
-                <div class="card-header d-flex justify-content-between align-items-center bg-transparent">
-                    <div class="d-flex align-items-center gap-2">
-                        <h5 class="card-title mb-0">
-                            <i class="fa-solid fa-file-invoice-dollar text-primary me-1"></i> Tagihan Belum Dibayar
-                        </h5>
-                        <span class="badge bg-warning">{{ $unpaidTagihan->count() }} Tagihan</span>
+        <!-- 4. Total Dibayar -->
+        <div class="col-6 col-lg-3">
+            <div class="metric-card p-3 h-100">
+                <div class="d-flex align-items-center">
+                    <div class="metric-icon-box amber me-2 me-md-3">
+                        <i class="fas fa-wallet"></i>
                     </div>
-                    <button id="refreshPaymentStatus" class="btn btn-refresh">
-                        <i class="fa-solid fa-rotate"></i> Refresh Status
+                    <div class="overflow-hidden">
+                        <div class="metric-label text-truncate">Total Terbayar</div>
+                        <div class="metric-value text-teal text-truncate">
+                            Rp {{ number_format($stats['total_paid'], 0, ',', '.') }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content Row -->
+    <div class="row g-3">
+        <!-- Left: Tagihan Belum Dibayar -->
+        <div class="col-12 col-lg-8">
+            <div class="modern-surface-card">
+                <div class="modern-surface-header d-flex align-items-center justify-content-between">
+                    <div class="d-flex align-items-center gap-2">
+                        <h5 class="fw-bold m-0 d-flex align-items-center text-teal">
+                            <i class="fas fa-money-check-alt me-2"></i> Tagihan Belum Dibayar
+                        </h5>
+                        <span class="badge bg-teal-lt fw-semibold">{{ $unpaidTagihan->count() }} Menunggu</span>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="refreshStatusBtn" title="Perbarui Status Pembayaran">
+                        <i class="fas fa-sync-alt me-1" id="refreshStatusIcon"></i> Refresh
                     </button>
                 </div>
-                <div class="card-body p-0">
-                    @if($unpaidTagihan->count() > 0)
-                        <!-- Desktop Table View -->
-                        <div class="desktop-payment-table">
-                            <div class="table-responsive">
-                                <table class="table table-hover mb-0">
-                                    <thead>
-                                        <tr>
-                                            <th class="ps-4">Tagihan</th>
-                                            <th>Jumlah</th>
-                                            <th>Jatuh Tempo</th>
-                                            <th>Status</th>
-                                            <th class="pe-4">Aksi</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach($unpaidTagihan as $tagihan)
-                                        <tr>
-                                            <td class="ps-4">
-                                                @php
-                                                    $tagihanName = 'Tagihan Akademik';
-                                                    if (isset($tagihan->desc) && !empty($tagihan->desc)) {
-                                                        $tagihanName = $tagihan->desc;
-                                                    } elseif (isset($tagihan->group->name) && !empty($tagihan->group->name)) {
-                                                        $tagihanName = $tagihan->group->name;
-                                                    } elseif (isset($tagihan->name) && !empty($tagihan->name)) {
-                                                        $tagihanName = $tagihan->name;
-                                                    }
-                                                @endphp
-                                                <div class="d-flex align-items-center">
-                                                    <div class="tagihan-icon-wrapper me-3">
-                                                        @if(str_contains(strtolower($tagihanName), 'spp'))
-                                                            <i class="fa-solid fa-university"></i>
-                                                        @elseif(str_contains(strtolower($tagihanName), 'pendaftaran'))
-                                                            <i class="fa-solid fa-user-plus"></i>
-                                                        @else
-                                                            <i class="fa-solid fa-file-invoice-dollar"></i>
-                                                        @endif
-                                                    </div>
-                                                    <div>
-                                                        <h6 class="mb-0 font-weight-bold" style="font-size: 0.9rem;">{{ $tagihanName }}</h6>
-                                                        <small class="text-muted">{{ $tagihan->code }}</small>
-                                                        @if(in_array(strtolower($tagihan->status), ['cicilan', 'CICILAN']))
-                                                            <div class="text-info mt-1" style="font-size: 0.75rem; font-weight: 600;">
-                                                                <i class="fa-solid fa-coins me-1"></i>Pembayaran Cicilan
-                                                            </div>
-                                                        @endif
-                                                    </div>
-                                                </div>
-                                            </td>
-                                            <td>
-                                                @if(in_array(strtolower($tagihan->status), ['cicilan', 'CICILAN']))
-                                                    @php
-                                                        $remainingAmount = $tagihan->remaining_amount ?? ($tagihan->amount - ($tagihan->paid_amount ?? 0));
-                                                    @endphp
-                                                    <div>
-                                                        <span class="text-danger font-weight-bold" style="font-size: 0.95rem;">Rp {{ number_format($remainingAmount, 0, ',', '.') }}</span>
-                                                        <div class="text-muted mt-1" style="font-size: 0.75rem;">Sisa dari Rp {{ number_format($tagihan->amount, 0, ',', '.') }}</div>
-                                                        @if($tagihan->paid_amount > 0)
-                                                            <div class="text-success" style="font-size: 0.75rem;"><i class="fa-solid fa-circle-check me-1"></i>Terbayar: Rp {{ number_format($tagihan->paid_amount, 0, ',', '.') }}</div>
-                                                        @endif
-                                                    </div>
-                                                @else
-                                                    <span class="font-weight-bold" style="font-size: 0.95rem; color: var(--accent-danger);">Rp {{ number_format($tagihan->amount, 0, ',', '.') }}</span>
-                                                @endif
-                                            </td>
-                                            <td>
-                                                @if($tagihan->due_date)
-                                                    <span class="badge {{ $tagihan->due_date->isPast() ? 'bg-danger' : ($tagihan->due_date->diffInDays() <= 3 ? 'bg-warning' : 'bg-info') }}">
-                                                        <i class="fa-solid fa-calendar-day me-1"></i>{{ $tagihan->due_date->format('d M Y') }}
-                                                    </span>
-                                                @else
-                                                    <span class="badge bg-dark">Tidak ada tempo</span>
-                                                @endif
-                                            </td>
-                                            <td>
-                                                @if(in_array(strtolower($tagihan->status), ['cicilan', 'CICILAN']))
-                                                    <span class="badge bg-info payment-status" data-transaction-id="{{ $tagihan->id }}">Cicilan</span>
-                                                @else
-                                                    <span class="badge bg-warning payment-status" data-transaction-id="{{ $tagihan->id }}">Belum Dibayar</span>
-                                                @endif
-                                            </td>
-                                            <td class="pe-4">
-                                                <a href="{{ route('mahasiswa.payment.create', $tagihan->id) }}" class="btn-pay btn-sm">
-                                                    <i class="fa-solid fa-credit-card"></i> Bayar
-                                                </a>
-                                            </td>
-                                        </tr>
-                                        @endforeach
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
 
-                        <!-- Mobile Card View -->
-                        <div class="mobile-payment-card p-3">
-                            @foreach($unpaidTagihan as $tagihan)
-                                <div class="mobile-tagihan-card">
-                                    <div class="mobile-tagihan-header">
-                                        <div class="mobile-tagihan-title">
-                                            @php
-                                                $tagihanName = 'Tagihan Akademik';
-                                                if (isset($tagihan->desc) && !empty($tagihan->desc)) {
-                                                    $tagihanName = $tagihan->desc;
-                                                } elseif (isset($tagihan->group->name) && !empty($tagihan->group->name)) {
-                                                    $tagihanName = $tagihan->group->name;
-                                                } elseif (isset($tagihan->name) && !empty($tagihan->name)) {
-                                                    $tagihanName = $tagihan->name;
-                                                }
-                                            @endphp
-                                            <h6>{{ $tagihanName }}</h6>
-                                            <small>{{ $tagihan->code }}</small>
-                                            @if(in_array(strtolower($tagihan->status), ['cicilan', 'CICILAN']))
-                                                <div class="mobile-cicilan-info">
-                                                    <small><i class="fa-solid fa-coins"></i> Pembayaran Cicilan</small>
-                                                </div>
-                                            @endif
-                                        </div>
-                                        <div class="mobile-tagihan-status">
-                                            @if(in_array(strtolower($tagihan->status), ['cicilan', 'CICILAN']))
-                                                <span class="badge bg-info payment-status" data-transaction-id="{{ $tagihan->id }}">Cicilan</span>
-                                            @else
-                                                <span class="badge bg-warning payment-status" data-transaction-id="{{ $tagihan->id }}">Belum Dibayar</span>
-                                            @endif
-                                        </div>
-                                    </div>
+                <div class="card-body p-3 p-md-4">
+                    @forelse($unpaidTagihan as $tagihan)
+                        @php
+                            $tagihanName = 'Tagihan Akademik';
+                            if (isset($tagihan->desc) && !empty($tagihan->desc)) {
+                                $tagihanName = $tagihan->desc;
+                            } elseif (isset($tagihan->group->name) && !empty($tagihan->group->name)) {
+                                $tagihanName = $tagihan->group->name;
+                            } elseif (isset($tagihan->name) && !empty($tagihan->name)) {
+                                $tagihanName = $tagihan->name;
+                            }
 
-                                    <div class="mobile-tagihan-details">
-                                        @if(in_array(strtolower($tagihan->status), ['cicilan', 'CICILAN']))
+                            $isCicilan = in_array(strtolower($tagihan->status), ['cicilan', 'CICILAN']);
+                            $remaining = $isCicilan ? ($tagihan->remaining_amount ?? ($tagihan->amount - ($tagihan->paid_amount ?? 0))) : $tagihan->amount;
+                        @endphp
+
+                        <div class="tagihan-item-card">
+                            <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-2 pb-2 border-bottom border-secondary border-opacity-10">
+                                <div>
+                                    <h6 class="fw-bold mb-1 fs-5 text-reset">{{ $tagihanName }}</h6>
+                                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                                        <code class="px-2 py-0 rounded bg-dark bg-opacity-25">{{ $tagihan->code }}</code>
+                                        @if($tagihan->due_date)
                                             @php
-                                                $remainingAmount = $tagihan->remaining_amount ?? ($tagihan->amount - ($tagihan->paid_amount ?? 0));
+                                                $isUrgent = $tagihan->due_date->isPast();
+                                                $isWarning = $tagihan->due_date->diffInDays() <= 3;
                                             @endphp
-                                            <div class="mobile-detail-row">
-                                                <span class="mobile-detail-label">Sisa Tagihan:</span>
-                                                <span class="mobile-detail-value amount">Rp {{ number_format($remainingAmount, 0, ',', '.') }}</span>
-                                            </div>
-                                            <div class="mobile-detail-row">
-                                                <span class="mobile-detail-label">Total Tagihan:</span>
-                                                <span class="mobile-detail-value">Rp {{ number_format($tagihan->amount, 0, ',', '.') }}</span>
-                                            </div>
-                                            @if($tagihan->paid_amount > 0)
-                                                <div class="mobile-detail-row">
-                                                    <span class="mobile-detail-label">Sudah Dibayar:</span>
-                                                    <span class="mobile-detail-value text-success">Rp {{ number_format($tagihan->paid_amount, 0, ',', '.') }}</span>
-                                                </div>
-                                            @endif
-                                        @else
-                                            <div class="mobile-detail-row">
-                                                <span class="mobile-detail-label">Jumlah Tagihan:</span>
-                                                <span class="mobile-detail-value amount">Rp {{ number_format($tagihan->amount, 0, ',', '.') }}</span>
-                                            </div>
-                                        @endif
-                                        
-                                        <div class="mobile-detail-row">
-                                            <span class="mobile-detail-label">Jatuh Tempo:</span>
-                                            <span class="mobile-detail-value">
-                                                @if($tagihan->due_date)
-                                                    <span class="badge {{ $tagihan->due_date->isPast() ? 'bg-danger' : ($tagihan->due_date->diffInDays() <= 3 ? 'bg-warning' : 'bg-info') }}">
-                                                        {{ $tagihan->due_date->format('d M Y') }}
-                                                    </span>
-                                                @else
-                                                    <span class="badge bg-dark">Tidak ada tempo</span>
-                                                @endif
+                                            <span class="badge {{ $isUrgent ? 'bg-danger-lt' : ($isWarning ? 'bg-warning-lt' : 'bg-info-lt') }}">
+                                                <i class="fas fa-clock me-1"></i> Tempo: {{ $tagihan->due_date->format('d M Y') }}
                                             </span>
-                                        </div>
-                                    </div>
-
-                                    <div class="mobile-tagihan-actions">
-                                        <a href="{{ route('mahasiswa.payment.create', $tagihan->id) }}" class="btn btn-pay w-100">
-                                            <i class="fa-solid fa-credit-card"></i> Bayar Sekarang
-                                        </a>
+                                        @endif
                                     </div>
                                 </div>
-                            @endforeach
-                        </div>
-                    @else
-                        <div class="text-center py-5 empty-state">
-                            <i class="fa-solid fa-circle-check text-success" style="font-size: 3rem; opacity: 0.8;"></i>
-                            <h5 class="mt-3 font-weight-bold">Semua Tagihan Lunas</h5>
-                            <p class="text-muted mb-0">Tidak ada tagihan tertunda yang perlu dibayar.</p>
-                        </div>
-                    @endif
-                </div>
-            </div>
-        </div>
+                                <div>
+                                    @if($isCicilan)
+                                        <span class="badge bg-warning-lt py-1 px-2 fw-semibold">Cicilan Aktif</span>
+                                    @else
+                                        <span class="badge bg-danger-lt py-1 px-2 fw-semibold">Belum Dibayar</span>
+                                    @endif
+                                </div>
+                            </div>
 
-        <!-- Recent Payments -->
-        <div class="col-12 col-lg-4 mb-4">
-            <div class="card payment-card">
-                <div class="card-header d-flex justify-content-between align-items-center bg-transparent">
-                    <h5 class="card-title mb-0">
-                        <i class="fa-solid fa-history text-primary me-1"></i> Pembayaran Terbaru
-                    </h5>
-                    <a href="{{ route('mahasiswa.payment.history') }}" class="btn btn-refresh btn-sm">
-                        Lihat Semua
-                    </a>
-                </div>
-                <div class="card-body">
-                    @if($paymentHistory->count() > 0)
-                        <div class="timeline-container">
-                            @foreach($paymentHistory->take(5) as $payment)
-                            <div class="timeline-item {{ $payment->status === 'verified' ? 'verified' : ($payment->status === 'pending' ? 'pending' : ($payment->status === 'paid' ? 'paid' : 'failed')) }}">
-                                <div class="timeline-badge"></div>
-                                <div class="timeline-content">
-                                    @php
-                                        $paymentName = 'Tagihan';
-                                        if (isset($payment->tagihan)) {
-                                            if (isset($payment->tagihan->desc) && !empty($payment->tagihan->desc)) {
-                                                $paymentName = $payment->tagihan->desc;
-                                            } elseif (isset($payment->tagihan->group->name) && !empty($payment->tagihan->group->name)) {
-                                                $paymentName = $payment->tagihan->group->name;
-                                            } elseif (isset($payment->tagihan->name) && !empty($payment->tagihan->name)) {
-                                                $paymentName = $payment->tagihan->name;
-                                            }
-                                        }
-                                    @endphp
-                                    <div class="d-flex justify-content-between align-items-start mb-2">
-                                        <div>
-                                            <h6 class="font-weight-bold mb-1" style="font-size: 0.85rem;">{{ $paymentName }}</h6>
-                                            <span class="text-muted" style="font-size: 0.75rem;">
-                                                <i class="fa-solid fa-clock me-1"></i>{{ $payment->created_at->locale('id')->translatedFormat('d M Y H:i') }}
-                                            </span>
-                                        </div>
-                                        <div class="text-end">
-                                            <span class="font-weight-bold d-block" style="font-size: 0.85rem; color: var(--tblr-body-color);">
-                                                Rp {{ number_format($payment->total_amount, 0, ',', '.') }}
-                                            </span>
-                                            @if($payment->status === 'verified')
-                                                <small class="text-success font-weight-bold" style="font-size: 0.7rem;">LUNAS</small>
-                                            @endif
-                                        </div>
+                            <div class="row align-items-center g-3 mt-1">
+                                <div class="col-12 col-sm-7">
+                                    <div class="small text-muted mb-1 font-monospace">Nominal Yang Harus Dibayar:</div>
+                                    <div class="fs-2 fw-bold text-danger font-monospace">
+                                        Rp {{ number_format($remaining, 0, ',', '.') }}
                                     </div>
-                                    
-                                    @if($payment->status === 'verified' && $payment->verified_at)
-                                        <div class="text-success mb-2" style="font-size: 0.75rem; font-weight: 600;">
-                                            <i class="fa-solid fa-shield-check me-1"></i>Verifikasi: {{ $payment->verified_at->locale('id')->translatedFormat('d M Y H:i') }}
+                                    @if($isCicilan && $tagihan->paid_amount > 0)
+                                        <div class="small text-muted mt-1">
+                                            Total: Rp {{ number_format($tagihan->amount, 0, ',', '.') }} &bull; 
+                                            <span class="text-success"><i class="fas fa-check-circle me-1"></i>Terbayar: Rp {{ number_format($tagihan->paid_amount, 0, ',', '.') }}</span>
                                         </div>
                                     @endif
-                                    
-                                    <div>
-                                        <span class="payment-status" data-transaction-id="{{ $payment->id }}">
-                                            @if($payment->status === 'verified')
-                                                <span class="badge bg-success">✅ Terverifikasi</span>
-                                            @elseif($payment->status === 'paid')
-                                                <span class="badge bg-primary">Sudah Dibayar</span>
-                                            @elseif($payment->status === 'pending')
-                                                <span class="badge bg-warning">Menunggu</span>
-                                            @elseif($payment->status === 'sukses')
-                                                <span class="badge bg-success">✅ Sukses</span>
-                                            @else
-                                                <span class="badge bg-dark">{{ ucfirst($payment->status) }}</span>
-                                            @endif
-                                        </span>
-                                    </div>
+                                    @if($tagihan->hasBeasiswa() && $tagihan->original_amount > 0)
+                                        <div class="small text-success mt-1">
+                                            <i class="fas fa-tag me-1"></i> Potongan Beasiswa ({{ $tagihan->beasiswa_persen }}%): -Rp {{ number_format($tagihan->potongan_beasiswa, 0, ',', '.') }}
+                                        </div>
+                                    @endif
+                                </div>
+
+                                <div class="col-12 col-sm-5 text-sm-end">
+                                    <a href="{{ route('mahasiswa.payment.create', $tagihan->id) }}" class="btn btn-pay-now w-100 py-2 d-inline-flex align-items-center justify-content-center gap-2">
+                                        <i class="fas fa-credit-card"></i>
+                                        <span>Bayar Sekarang</span>
+                                    </a>
                                 </div>
                             </div>
-                            @endforeach
                         </div>
-                    @else
-                        <div class="text-center py-4 empty-state">
-                            <i class="fa-solid fa-clock-rotate-left text-muted" style="font-size: 2.5rem; opacity: 0.3;"></i>
-                            <p class="text-muted mt-2 mb-0">Belum ada riwayat pembayaran</p>
+                    @empty
+                        <div class="text-center py-5">
+                            <div class="avatar avatar-xl bg-success-lt rounded-circle mb-3 mx-auto shadow-sm">
+                                <i class="fas fa-check-circle fa-2x text-success"></i>
+                            </div>
+                            <h4 class="fw-bold mb-1">Alhamdulillah, Semua Tagihan Lunas</h4>
+                            <p class="text-muted small mb-0">Tidak ada tanggungan tagihan akademik yang menunggu pembayaran.</p>
                         </div>
-                    @endif
+                    @endforelse
                 </div>
             </div>
         </div>
-    </section>
-</div>@endsection
 
-@push('scripts')
+        <!-- Right: Pembayaran Terbaru -->
+        <div class="col-12 col-lg-4">
+            <div class="modern-surface-card h-100">
+                <div class="modern-surface-header d-flex align-items-center justify-content-between">
+                    <h5 class="fw-bold m-0 d-flex align-items-center text-teal">
+                        <i class="fas fa-history me-2"></i> Pembayaran Terbaru
+                    </h5>
+                    <a href="{{ route('mahasiswa.payment.history') }}" class="small text-decoration-none fw-semibold">
+                        Lihat Semua <i class="fas fa-chevron-right ms-1"></i>
+                    </a>
+                </div>
+
+                <div class="card-body p-3 p-md-4">
+                    @forelse($paymentHistory->take(5) as $payment)
+                        @php
+                            $paymentName = 'Tagihan';
+                            if (isset($payment->tagihan)) {
+                                if (isset($payment->tagihan->desc) && !empty($payment->tagihan->desc)) {
+                                    $paymentName = $payment->tagihan->desc;
+                                } elseif (isset($payment->tagihan->group->name) && !empty($payment->tagihan->group->name)) {
+                                    $paymentName = $payment->tagihan->group->name;
+                                } elseif (isset($payment->tagihan->name) && !empty($payment->tagihan->name)) {
+                                    $paymentName = $payment->tagihan->name;
+                                }
+                            }
+                            $paidAmt = (float)($payment->paid_amount ?: $payment->total_amount ?: 0);
+                            $isCicilan = $payment->paid_amount > 0 && $payment->paid_amount < $payment->total_amount;
+                        @endphp
+
+                        <div class="payment-timeline-item">
+                            <div class="payment-timeline-dot"></div>
+                            <div class="p-2 rounded" style="background: rgba(255, 255, 255, 0.02); border: 1px solid var(--tblr-border-color, rgba(0,0,0,0.06));">
+                                <div class="d-flex justify-content-between align-items-start mb-1">
+                                    <div class="fw-bold small text-truncate pe-2">{{ $paymentName }}</div>
+                                    <div class="fw-bold text-success small font-monospace">
+                                        Rp {{ number_format($paidAmt, 0, ',', '.') }}
+                                    </div>
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center text-muted" style="font-size: 0.75rem;">
+                                    <span>
+                                        <i class="far fa-clock me-1"></i>{{ $payment->created_at->format('d M Y H:i') }}
+                                    </span>
+                                    <div>
+                                        @if($isCicilan)
+                                            <span class="badge bg-info-lt py-0 px-2">Cicilan</span>
+                                        @elseif(in_array($payment->status, ['verified', 'paid', 'sukses']))
+                                            <span class="badge bg-success-lt py-0 px-2">Lunas</span>
+                                        @elseif($payment->status === 'pending')
+                                            <span class="badge bg-warning-lt py-0 px-2">Pending</span>
+                                        @else
+                                            <span class="badge bg-secondary-lt py-0 px-2">{{ ucfirst($payment->status) }}</span>
+                                        @endif
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    @empty
+                        <div class="text-center py-4 text-muted">
+                            <i class="fas fa-receipt fa-2x mb-2 opacity-50"></i>
+                            <div class="small">Belum ada riwayat pembayaran tercatat.</div>
+                        </div>
+                    @endforelse
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@endsection
+
+@section('custom-js')
 <script>
-$(document).ready(function() {
-    // Manual refresh button functionality
-    $('#refreshPaymentStatus').on('click', function() {
-        var $btn = $(this);
-        var originalText = $btn.html();
-        
-        // Show loading state
-        $btn.html('<i class="fa-solid fa-spinner fa-spin"></i> Memuat...');
-        $btn.prop('disabled', true);
-        
-        // Check all payment statuses
-        var promises = [];
-        $('.payment-status').each(function() {
-            var transactionId = $(this).data('transaction-id');
-            if (transactionId) {
-                promises.push(checkPaymentStatus(transactionId));
-            }
+document.addEventListener('DOMContentLoaded', function() {
+    const refreshBtn = document.getElementById('refreshStatusBtn');
+    const refreshIcon = document.getElementById('refreshStatusIcon');
+
+    if (refreshBtn) {
+        refreshBtn.addEventListener('click', function() {
+            if (refreshIcon) refreshIcon.classList.add('fa-spin');
+            refreshBtn.disabled = true;
+
+            setTimeout(function() {
+                window.location.reload();
+            }, 500);
         });
-        
-        // Wait for all status checks to complete
-        Promise.all(promises).then(function() {
-            // Show success notification
-            showNotification('Status pembayaran berhasil diperbarui', 'success');
-        }).catch(function() {
-            // Show error notification
-            showNotification('Gagal memperbarui status pembayaran', 'error');
-        }).finally(function() {
-            // Reset button
-            $btn.html(originalText);
-            $btn.prop('disabled', false);
-        });
-    });
-    
-    // Check status when user returns to page (no auto-refresh)
-    document.addEventListener('visibilitychange', function() {
-        if (!document.hidden) {
-            // User returned to page, check status once
-            refreshPaymentStatuses();
-        }
-    });
-    
-    // Check status when page loads
-    refreshPaymentStatuses();
+    }
 });
-
-function refreshPaymentStatuses() {
-    $('.payment-status').each(function() {
-        var transactionId = $(this).data('transaction-id');
-        if (transactionId) {
-            checkPaymentStatus(transactionId);
-        }
-    });
-}
-
-function checkPaymentStatus(transactionId) {
-    return $.get(`/mahasiswa/payment/${transactionId}/status`)
-        .done(function(response) {
-            if (response.success) {
-                $(`.payment-status[data-transaction-id="${transactionId}"]`).html(response.status_badge);
-                
-                // If payment is verified, show success notification
-                if (response.verified) {
-                    showNotification(`Pembayaran ${response.transaction_code || transactionId} telah terverifikasi!`, 'success');
-                }
-            }
-        })
-        .fail(function() {
-            console.log('Failed to check status for transaction:', transactionId);
-        });
-}
-
-function showNotification(message, type = 'info') {
-    // Create notification element
-    var notification = $('<div class="alert alert-' + (type === 'success' ? 'success' : type === 'error' ? 'danger' : 'info') + ' alert-dismissible fade show" style="position: fixed; top: 20px; right: 20px; z-index: 9999; min-width: 300px;">' +
-        message +
-        '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>' +
-        '</div>');
-    
-    $('body').append(notification);
-    
-    // Auto remove after 5 seconds
-    setTimeout(function() {
-        notification.remove();
-    }, 5000);
-}
 </script>
-@endpush
+@endsection

@@ -23,7 +23,7 @@ class NilaiController extends Controller
     public function renderInputNilai(Request $request)
     {
         $user = Auth::guard('dosen')->user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Input Nilai";
         $data['pages'] = "Input Nilai Mahasantri";
@@ -85,7 +85,7 @@ class NilaiController extends Controller
     public function renderRekapNilai(Request $request)
     {
         $user = Auth::guard('dosen')->user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Rekap Nilai";
         $data['pages'] = "Rekap Nilai Mahasantri";
@@ -331,7 +331,7 @@ class NilaiController extends Controller
     public function renderUploadNilai()
     {
         $user = Auth::guard('dosen')->user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Upload Nilai";
         $data['pages'] = "Upload Nilai Excel";

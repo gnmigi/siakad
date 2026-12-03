@@ -26,7 +26,7 @@ class ForgotPasswordController extends Controller
      */
     public function showDosenForgotForm()
     {
-        $data['web'] = WebSetting::first();
+        $data['web'] = WebSetting::getSettings();
         $data['pages'] = 'Lupa Password Dosen';
         $data['academy'] = $data['web']->school_apps . ' oleh ' . $data['web']->school_name;
         
@@ -38,7 +38,7 @@ class ForgotPasswordController extends Controller
      */
     public function showMahasiswaForgotForm()
     {
-        $data['web'] = WebSetting::first();
+        $data['web'] = WebSetting::getSettings();
         $data['pages'] = 'Lupa Password Mahasiswa';
         $data['academy'] = $data['web']->school_apps . ' oleh ' . $data['web']->school_name;
         
@@ -184,7 +184,7 @@ class ForgotPasswordController extends Controller
             return redirect()->route('dosen.auth-forgot-page');
         }
 
-        $data['web'] = WebSetting::first();
+        $data['web'] = WebSetting::getSettings();
         $data['pages'] = 'Verifikasi Reset Password Dosen';
         $data['academy'] = $data['web']->school_apps . ' oleh ' . $data['web']->school_name;
         $data['email'] = $email;
@@ -218,7 +218,7 @@ class ForgotPasswordController extends Controller
             return redirect()->route('mahasiswa.auth-forgot-page');
         }
 
-        $data['web'] = WebSetting::first();
+        $data['web'] = WebSetting::getSettings();
         $data['pages'] = 'Verifikasi Reset Password Mahasiswa';
         $data['academy'] = $data['web']->school_apps . ' oleh ' . $data['web']->school_name;
         $data['email'] = $email;

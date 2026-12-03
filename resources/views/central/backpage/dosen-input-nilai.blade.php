@@ -92,9 +92,9 @@
                 <div class="page-pretitle">
                     {{ $menus }}
                 </div>
-                <h2 class="page-title">
+                <h1 class="page-title">
                     <i class="fas fa-edit me-2"></i>{{ $pages }}
-                </h2>
+                </h1>
             </div>
             <div class="col-auto ms-auto d-print-none">
                 <div class="btn-list">
@@ -342,7 +342,7 @@
                     <div class="card-body">
                         <div class="row">
                             <div class="col-lg-6 mb-3">
-                                <h5>Komponen Penilaian:</h5>
+                                <h4 class="h5">Komponen Penilaian:</h4>
                                 <ul class="list-unstyled">
                                     @foreach($bobotNilaiSettings as $setting)
                                         <li class="mb-2">
@@ -360,7 +360,7 @@
                                 </ul>
                             </div>
                             <div class="col-lg-6">
-                                <h5>Konversi Nilai:</h5>
+                                <h4 class="h5">Konversi Nilai:</h4>
                                 <div class="table-responsive">
                                     <table class="table table-sm">
                                         <thead>
@@ -373,9 +373,7 @@
                                         </thead>
                                         <tbody>
                                             @php
-                                                $gradeScales = \App\Models\Akademik\GradeScaleSetting::where('is_active', true)
-                                                    ->orderBy('order')
-                                                    ->get();
+                                                $gradeScales = \App\Models\Akademik\GradeScaleSetting::getActiveGradeScales();
                                                 
                                                 $gradeDescriptions = [
                                                     'A' => 'Sangat Baik',
@@ -777,50 +775,59 @@ html[data-bs-theme="dark"] #mata_kuliah_id option {
     color: #f1f5f9 !important;
 }
 
-/* Enhanced badge colors with better contrast */
+/* Enhanced badge colors with WCAG AA >= 4.5:1 contrast */
 .badge {
     font-weight: 600 !important;
-    color: white !important;
+    color: #ffffff !important;
+    --tblr-badge-color: #ffffff;
 }
 
 .badge.bg-success {
-    background-color: #10b981 !important;
-    color: white !important;
+    background-color: #15803d !important;
+    color: #ffffff !important;
+    --tblr-badge-color: #ffffff;
 }
 
 .badge.bg-info {
-    background-color: #0ea5e9 !important;
-    color: white !important;
+    background-color: #0369a1 !important;
+    color: #ffffff !important;
+    --tblr-badge-color: #ffffff;
 }
 
 .badge.bg-warning {
-    background-color: #f59e0b !important;
-    color: white !important;
+    background-color: #b45309 !important;
+    color: #ffffff !important;
+    --tblr-badge-color: #ffffff;
 }
 
 .badge.bg-danger {
-    background-color: #ef4444 !important;
-    color: white !important;
+    background-color: #b91c1c !important;
+    color: #ffffff !important;
+    --tblr-badge-color: #ffffff;
 }
 
 .badge.bg-secondary {
-    background-color: #6b7280 !important;
-    color: white !important;
+    background-color: #4b5563 !important;
+    color: #ffffff !important;
+    --tblr-badge-color: #ffffff;
 }
 
 .badge.bg-orange {
-    background-color: #f97316 !important;
-    color: white !important;
+    background-color: #c2410c !important;
+    color: #ffffff !important;
+    --tblr-badge-color: #ffffff;
 }
 
 .badge.bg-primary {
-    background-color: #3b82f6 !important;
-    color: white !important;
+    background-color: #1d4ed8 !important;
+    color: #ffffff !important;
+    --tblr-badge-color: #ffffff;
 }
 
 .badge.bg-dark {
     background-color: #1f2937 !important;
-    color: white !important;
+    color: #ffffff !important;
+    --tblr-badge-color: #ffffff;
 }
 
 /* TAMBAHAN CSS UNTUK MEMASTIKAN DROPDOWN SOLID DI DARK MODE */
@@ -863,7 +870,7 @@ body[data-bs-theme="dark"] #mahasiswa_dropdown {
 @endsection
 
 @section('custom-js')
-<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="{{ asset('dist/assets/extensions/jquery/jquery.min.js') }}"></script>
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
@@ -1307,9 +1314,9 @@ document.addEventListener('DOMContentLoaded', function() {
         // Use configurable grade scales from server
         const gradeScales = [
             @php
-                $gradeScales = \App\Models\Akademik\GradeScaleSetting::where('is_active', true)
-                    ->orderBy('min_score', 'desc')
-                    ->get();
+                $gradeScales = \App\Models\Akademik\GradeScaleSetting::getActiveGradeScales()
+                    ->sortByDesc('min_score')
+                    ->values();
             @endphp
             @foreach($gradeScales as $scale)
                 {

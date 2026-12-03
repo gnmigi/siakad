@@ -120,6 +120,7 @@
                                     <div class="col-md-4">
                                         <label class="form-label">Gender</label>
                                         <select class="form-select" name="bio_gender">
+                                            <option value="">Pilih Jenis Kelamin</option>
                                             <option value="Laki-laki" {{ $users->bio_gender == 'Laki-laki' ? 'selected' : '' }}>Laki-laki</option>
                                             <option value="Perempuan" {{ $users->bio_gender == 'Perempuan' ? 'selected' : '' }}>Perempuan</option>
                                         </select>

@@ -36,4 +36,9 @@ class ProgramStudi extends Model
     {
         return $this->hasMany(TakhassusProgramStudi::class, 'program_studi_id')->where('status', 'Aktif');
     }
+
+    public function getNamaProgramStudiAttribute()
+    {
+        return $this->name;
+    }
 }

@@ -19,7 +19,7 @@ class PengadaanBarangController extends Controller
     public function renderPengadaanBarang()
     {
         $user = Auth::user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Master";
         $data['pages'] = "Pengadaan Barang";

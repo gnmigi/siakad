@@ -37,4 +37,9 @@ class Ruang extends Model
     {
         return $this->hasMany(MutasiBarang::class, 'lokasi_akhir');
     }
+
+    public function getNamaRuangAttribute()
+    {
+        return $this->name;
+    }
 }

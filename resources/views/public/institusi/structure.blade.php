@@ -35,7 +35,7 @@
         border: none;
         border-radius: 1.5rem;
         box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
-        transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+        transition: transform 0.4s cubic-bezier(0.165, 0.84, 0.44, 1), opacity 0.4s cubic-bezier(0.165, 0.84, 0.44, 1), box-shadow 0.4s cubic-bezier(0.165, 0.84, 0.44, 1), background-color 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
     }
 
     .content-card:hover {
@@ -51,7 +51,7 @@
         background: #ffffff !important;
         border: 1px solid rgba(0, 0, 0, 0.125) !important;
         border-radius: 1rem !important;
-        transition: all 0.3s ease !important;
+        transition: transform 0.3s ease !important, opacity 0.3s ease !important, box-shadow 0.3s ease !important, background-color 0.3s ease !important;
         height: 100% !important;
     }
 
@@ -131,7 +131,7 @@
         object-position: top center;
         margin: 0 auto 1rem;
         display: block;
-        transition: all 0.3s ease;
+        transition: transform 0.3s ease, opacity 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease;
         border: none;
     }
 
@@ -150,7 +150,7 @@
         margin: 0 auto 1rem;
         color: white;
         font-size: 3rem;
-        transition: all 0.3s ease;
+        transition: transform 0.3s ease, opacity 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease;
         border: none;
     }
 
@@ -253,7 +253,7 @@
                             
                             @if($page->image)
                                 <div class="text-center mb-4">
-                                    <img src="{{ asset($page->image) }}" 
+                                    <img loading="lazy" decoding="async" src="{{ asset($page->image) }}" 
                                          alt="{{ $page->title }}" 
                                          class="img-fluid rounded-4">
                                 </div>
@@ -287,7 +287,7 @@
                                             <div class="card leadership-card">
                                                 <div class="card-body text-center p-4">
                                                     @if(isset($jabatan['foto']) && $jabatan['foto'])
-                                                        <img src="{{ asset($jabatan['foto']) }}" 
+                                                        <img loading="lazy" decoding="async" src="{{ asset($jabatan['foto']) }}" 
                                                              alt="{{ $jabatan['nama'] ?? '' }}" 
                                                              class="leader-avatar">
                                                     @else
@@ -337,7 +337,7 @@
                                 </h3>
                             </div>
                             <div class="card-body p-4 text-center">
-                                <img src="{{ asset($page->additional_data['bagan_organisasi']) }}" 
+                                <img loading="lazy" decoding="async" src="{{ asset($page->additional_data['bagan_organisasi']) }}" 
                                      alt="Bagan Organisasi" 
                                      class="img-fluid rounded-4">
                             </div>

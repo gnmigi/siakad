@@ -11,7 +11,7 @@ class PublicInstitusiController extends Controller
 {
     public function profile()
     {
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['page'] = InstitutionPage::where('page_type', 'profile')
             ->where('is_active', true)
             ->first();
@@ -21,7 +21,7 @@ class PublicInstitusiController extends Controller
 
     public function visionMission()
     {
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['page'] = InstitutionPage::where('page_type', 'vision_mission')
             ->where('is_active', true)
             ->first();
@@ -31,7 +31,7 @@ class PublicInstitusiController extends Controller
 
     public function structure()
     {
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['page'] = InstitutionPage::where('page_type', 'structure')
             ->where('is_active', true)
             ->first();
@@ -41,7 +41,7 @@ class PublicInstitusiController extends Controller
 
     public function facilities()
     {
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['page'] = InstitutionPage::where('page_type', 'facilities')
             ->where('is_active', true)
             ->first();
@@ -51,7 +51,7 @@ class PublicInstitusiController extends Controller
 
     public function gallery()
     {
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['galleries'] = Galeri::where('status', 'Publish')
             ->with('kategori', 'fotos')
             ->latest()

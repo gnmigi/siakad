@@ -98,8 +98,8 @@
             <form method="GET" action="{{ route('mahasiswa.khs.index') }}">
               <div class="row align-items-end">
                 <div class="col-md-4">
-                  <label class="form-label">Pilih Semester</label>
-                    <select name="semester" class="form-select" onchange="this.form.submit()">
+                  <label for="khsSemesterSelect" class="form-label">Pilih Semester</label>
+                    <select id="khsSemesterSelect" name="semester" class="form-select" aria-label="Pilih Semester" onchange="this.form.submit()">
                         <option value="">Semua Semester</option>
                         @forelse($availableSemesters ?? [] as $semester)
                             <option value="{{ $semester['semester'] }}" {{ $selectedSemester == $semester['semester'] ? 'selected' : '' }}>
@@ -178,30 +178,42 @@
                                   </td>
                               @endforeach
                               <td class="text-center">
-                                  <strong>{{ number_format($grade->nilai_akhir, 1) }}</strong>
+                                  @if($grade->nilai_akhir !== null)
+                                      <strong>{{ number_format($grade->nilai_akhir, 1) }}</strong>
+                                  @else
+                                      <span class="text-muted">-</span>
+                                  @endif
                               </td>
                               <td class="text-center">
-                                  @php
-                                      try {
-                                          $letterGrade = \App\Models\Akademik\GradeScaleSetting::convertToLetterGrade($grade->nilai_akhir);
-                                      } catch (\Exception $e) {
-                                          $letterGrade = \App\Models\NilaiMahasiswa::convertToLetterGrade($grade->nilai_akhir);
-                                      }
-                                      $badgeColor = $letterGrade == 'A' || $letterGrade == 'A-' ? 'success' : 
-                                                  ($letterGrade == 'B+' || $letterGrade == 'B' || $letterGrade == 'B-' ? 'warning' : 
-                                                  ($letterGrade == 'C+' || $letterGrade == 'C' || $letterGrade == 'C-' ? 'info' : 'danger'));
-                                  @endphp
-                                  <span class="badge bg-{{ $badgeColor }} text-white">{{ $letterGrade }}</span>
+                                  @if($grade->nilai_akhir !== null && $grade->huruf_nilai !== null)
+                                      @php
+                                          try {
+                                              $letterGrade = \App\Models\Akademik\GradeScaleSetting::convertToLetterGrade($grade->nilai_akhir);
+                                          } catch (\Exception $e) {
+                                              $letterGrade = \App\Models\NilaiMahasiswa::convertToLetterGrade($grade->nilai_akhir);
+                                          }
+                                          $badgeColor = $letterGrade == 'A' || $letterGrade == 'A-' ? 'success' : 
+                                                      ($letterGrade == 'B+' || $letterGrade == 'B' || $letterGrade == 'B-' ? 'warning' : 
+                                                      ($letterGrade == 'C+' || $letterGrade == 'C' || $letterGrade == 'C-' ? 'info' : 'danger'));
+                                      @endphp
+                                      <span class="badge bg-{{ $badgeColor }} text-white">{{ $letterGrade }}</span>
+                                  @else
+                                      <span class="badge bg-secondary-lt text-muted" title="Menunggu input nilai lengkap (UTS/UAS/Tugas)">Belum Lengkap</span>
+                                  @endif
                               </td>
                               <td class="text-center">
-                                  @php
-                                      try {
-                                          $gradePoint = \App\Models\Akademik\GradeScaleSetting::convertToGradePoint($grade->nilai_akhir);
-                                      } catch (\Exception $e) {
-                                          $gradePoint = \App\Models\NilaiMahasiswa::convertToGradePoint($grade->nilai_akhir);
-                                      }
-                                  @endphp
-                                  {{ number_format($gradePoint, 2) }}
+                                  @if($grade->nilai_akhir !== null && $grade->huruf_nilai !== null)
+                                      @php
+                                          try {
+                                              $gradePoint = \App\Models\Akademik\GradeScaleSetting::convertToGradePoint($grade->nilai_akhir);
+                                          } catch (\Exception $e) {
+                                              $gradePoint = \App\Models\NilaiMahasiswa::convertToGradePoint($grade->nilai_akhir);
+                                          }
+                                      @endphp
+                                      {{ number_format($gradePoint, 2) }}
+                                  @else
+                                      <span class="text-muted">-</span>
+                                  @endif
                               </td>
                           </tr>
                       @endforeach

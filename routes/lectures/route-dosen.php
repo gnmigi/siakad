@@ -3,9 +3,19 @@
 use Illuminate\Support\Facades\Route;
 
 // HAK AKSES DOSEN
-Route::group(['prefix' => 'dosen', 'middleware' => ['dsn-access:1'], 'as' => 'dosen.'],function(){
+Route::group(['prefix' => 'dosen', 'middleware' => ['dsn-access:1,2'], 'as' => 'dosen.'],function(){
+     Route::get('/', function() {
+         if (Auth::guard('dosen')->check()) {
+             $u = Auth::guard('dosen')->user();
+             if ($u && (int)($u->raw_type ?? 0) === 2) {
+                 return redirect()->route('asdos.dashboard-render');
+             }
+         }
+         return redirect()->route('dosen.dashboard-render');
+     });
+
      // GLOBAL MENU AUTHENTIKASI
-     Route::post('/logout', [App\Http\Controllers\AuthController::class, 'handleLogout'])->name('handle-logout');
+     Route::match(['get', 'post'], '/logout', [App\Http\Controllers\AuthController::class, 'handleLogout'])->name('handle-logout');
  
      Route::get('/profile',[App\Http\Controllers\Private\Dosen\RootController::class, 'renderProfile'])->name('profile-render');
     Route::patch('/profile',[App\Http\Controllers\Private\Dosen\RootController::class, 'handleProfile'])->name('profile-handle');
@@ -68,8 +78,25 @@ Route::group(['prefix' => 'dosen', 'middleware' => ['dsn-access:1'], 'as' => 'do
 
     // PRIVATE FUNCTION => GRAPHIC AJAX FUNCTION
     // Route::get('/services/ajax/graphic/{code}/kepuasan-mengajar',[App\Http\Controllers\Services\Ajax\GraphicController::class, 'getKepuasanMengajar'])->name('services.ajax.graphic.kepuasan-mengajar');
-    // Route::get('/services/ajax/graphic/kepuasan-mengajar/dosen',[App\Http\Controllers\Services\Ajax\GraphicController::class, 'getKepuasanMengajarDosen'])->name('services.ajax.graphic.kepuasan-mengajar-dosen');
+    // RISALAH ILMIAH & SIDANG MUNAQASYAH DOSEN
+    Route::prefix('risalah')->name('risalah.')->group(function () {
+        // 1. DPA: Rekomendasi Judul Santri Perwalian
+        Route::get('/perwalian', [App\Http\Controllers\Private\Dosen\RisalahDosenController::class, 'indexPerwalian'])->name('perwalian');
+        Route::post('/perwalian/{id}/acc', [App\Http\Controllers\Private\Dosen\RisalahDosenController::class, 'accDpa'])->name('perwalian.acc');
 
+        // 2. DOSPEM: Bimbingan Risalah
+        Route::get('/bimbingan', [App\Http\Controllers\Private\Dosen\RisalahDosenController::class, 'indexBimbingan'])->name('bimbingan');
+        Route::post('/bimbingan/{id}/respon', [App\Http\Controllers\Private\Dosen\RisalahDosenController::class, 'responLogbook'])->name('bimbingan.respon');
+        Route::post('/bimbingan/{id}/acc-sidang', [App\Http\Controllers\Private\Dosen\RisalahDosenController::class, 'accMajuSidang'])->name('bimbingan.acc-sidang');
+
+        // 3. KAPRODI: Verifikasi & Plotting Dospem Prodi
+        Route::get('/kaprodi', [App\Http\Controllers\Private\Dosen\RisalahDosenController::class, 'indexKaprodi'])->name('kaprodi');
+        Route::post('/kaprodi/{id}/acc-plot', [App\Http\Controllers\Private\Dosen\RisalahDosenController::class, 'accDanPlotKaprodi'])->name('kaprodi.acc-plot');
+
+        // 4. DEWAN PENGUJI: Ujian Sempro & Munaqasyah
+        Route::get('/penguji', [App\Http\Controllers\Private\Dosen\RisalahDosenController::class, 'indexPenguji'])->name('penguji');
+        Route::post('/penguji/{sidang_id}/simpan-nilai', [App\Http\Controllers\Private\Dosen\RisalahDosenController::class, 'simpanNilaiPenguji'])->name('penguji.simpan-nilai');
+    });
 
 });
 

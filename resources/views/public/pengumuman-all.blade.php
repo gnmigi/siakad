@@ -18,7 +18,7 @@
             border-radius: 1rem;
             overflow: hidden;
             box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-            transition: all 0.3s ease;
+            transition: transform 0.3s ease, opacity 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease;
             opacity: 0;
             transform: translateY(20px);
             background: var(--tblr-card-bg);
@@ -146,9 +146,9 @@
                         <div class="col-12 col-md-6 col-lg-4">
                             <div class="card news-card h-100">
                                 @if($announcement->photo)
-                                    <img src="{{ asset('storage/images/pengumuman/' . $announcement->photo) }}" class="card-img-top" alt="{{ $announcement->name }}">
+                                    <img loading="lazy" decoding="async" src="{{ asset('storage/images/pengumuman/' . $announcement->photo) }}" class="card-img-top" alt="{{ $announcement->name }}">
                                 @else
-                                    <img src="https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&q=80&w=1200&h=500" class="card-img-top" alt="{{ $announcement->name }}">
+                                    <img loading="lazy" decoding="async" src="https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&q=80&w=1200&h=500" class="card-img-top" alt="{{ $announcement->name }}">
                                 @endif
                                 <div class="card-body">
                                     <div class="d-flex align-items-center mb-3 flex-wrap">

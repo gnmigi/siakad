@@ -172,7 +172,7 @@
         letter-spacing: 0.5px;
         box-shadow: 0 2px 10px rgba(79, 70, 229, 0.3);
         border: 2px solid transparent;
-        transition: all 0.3s ease;
+        transition: transform 0.3s ease, opacity 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease;
     }
     
     /* Dark mode category styling */
@@ -298,7 +298,7 @@
         text-decoration: none;
         color: #374151;
         font-weight: 500;
-        transition: all 0.2s ease;
+        transition: transform 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
         font-size: 0.9rem;
     }
     
@@ -368,7 +368,7 @@
         border-radius: 0.75rem;
         text-decoration: none;
         color: #374151;
-        transition: all 0.3s ease;
+        transition: transform 0.3s ease, opacity 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease;
         border: 1px solid #e5e7eb;
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
     }
@@ -454,7 +454,7 @@
         display: inline-flex;
         align-items: center;
         gap: 0.5rem;
-        transition: all 0.3s ease;
+        transition: transform 0.3s ease, opacity 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease;
         border: none;
         box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
     }
@@ -475,7 +475,7 @@
         display: inline-flex;
         align-items: center;
         gap: 0.5rem;
-        transition: all 0.3s ease;
+        transition: transform 0.3s ease, opacity 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease;
         border: none;
     }
     
@@ -566,7 +566,7 @@
                             </span>
                         </div>
                         @if($berita->photo)
-                            <img src="{{ asset('storage/images/berita/' . $berita->photo) }}" alt="{{ $berita->name }}" class="article-image" />
+                            <img loading="lazy" decoding="async" src="{{ asset('storage/images/berita/' . $berita->photo) }}" alt="{{ $berita->name }}" class="article-image" />
                         @endif
                     </header>
                     
@@ -579,11 +579,11 @@
                                     @foreach($berita->formatted_dynamic_content as $block)
                                         @if($block['type'] === 'text')
                                             <div class="content-block text-block mb-4">
-                                                {!! nl2br($block['data']['content']) !!}
+                                                {!! nl2br(e($block['data']['content'])) !!}
                                             </div>
                                         @elseif($block['type'] === 'image')
                                             <figure class="content-block image-block text-{{ $block['data']['alignment'] ?? 'center' }} mb-4">
-                                                <img src="{{ $block['data']['image_url'] }}" 
+                                                <img loading="lazy" decoding="async" src="{{ $block['data']['image_url'] }}" 
                                                      class="img-fluid rounded shadow" 
                                                      alt="{{ $block['data']['alt_text'] ?? '' }}"
                                                      style="max-width: 100%; height: auto;">
@@ -594,11 +594,14 @@
                                                 @endif
                                             </figure>
                                         @elseif($block['type'] === 'link')
+                                            @php
+                                                $safeBlockUrl = preg_match('/^https?:\/\//i', (string) ($block['data']['url'] ?? '')) ? $block['data']['url'] : '#';
+                                            @endphp
                                             <div class="content-block link-block mb-4">
                                                 <div class="card border-primary">
                                                     <div class="card-body">
                                                         <h6 class="card-title">
-                                                            <a href="{{ $block['data']['url'] }}" 
+                                                            <a href="{{ $safeBlockUrl }}" 
                                                                target="_blank" 
                                                                rel="noopener noreferrer"
                                                                class="text-decoration-none">
@@ -628,7 +631,7 @@
                             @else
                                 {{-- Render Simple Content --}}
                                 <div class="simple-content">
-                                    {!! nl2br($berita->content) !!}
+                                    {!! nl2br(e($berita->content)) !!}
                                 </div>
                             @endif
                         </div>

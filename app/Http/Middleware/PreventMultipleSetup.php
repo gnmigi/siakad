@@ -26,8 +26,16 @@ class PreventMultipleSetup
             
             // If both WebSetting and super admin exist, prevent access to setup
             if ($webSetting && $superAdmin) {
-                return redirect()->route('auth.render-signin')
-                    ->with('error', 'Sistem sudah dikonfigurasi. Silakan login untuk mengakses sistem.');
+                // If user is already logged in, redirect to their respective dashboard
+                if (\Illuminate\Support\Facades\Auth::check() || \Illuminate\Support\Facades\Auth::guard('dosen')->check() || \Illuminate\Support\Facades\Auth::guard('mahasiswa')->check()) {
+                    $user = \Illuminate\Support\Facades\Auth::user() ?: \Illuminate\Support\Facades\Auth::guard('dosen')->user() ?: \Illuminate\Support\Facades\Auth::guard('mahasiswa')->user();
+                    $target = (isset($user->prefix) && \Illuminate\Support\Facades\Route::has($user->prefix . 'dashboard-render')) 
+                        ? route($user->prefix . 'dashboard-render') 
+                        : url('/');
+                    return redirect($target);
+                }
+
+                return redirect()->route('auth.render-signin');
             }
         } catch (QueryException $e) {
             // If database error occurs, allow access to setup

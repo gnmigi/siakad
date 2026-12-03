@@ -1,4 +1,5 @@
-<html lang="en">
+<!doctype html>
+<html lang="id">
 
 <head>
     <meta charset="utf-8" />
@@ -7,6 +8,9 @@
     @PwaHead
     
     @php
+        if (!isset($webs) || !$webs) {
+            $webs = \App\Models\Pengaturan\WebSetting::getSettings();
+        }
         // Set up SEO data
         $seoTitle = isset($seo_title) ? $seo_title : (isset($menus) ? $menus : (isset($pages) ? $pages : 'Beranda'));
         $seoDescription = isset($seo_description) ? $seo_description : null;
@@ -86,15 +90,25 @@
         <link rel="shortcut icon" type="image/png" href="{{ asset('favicon.ico') }}">
     @endif
     <!-- BEGIN GLOBAL MANDATORY STYLES -->
-    <link href="{{ asset('dashboard') }}/dist/css/tabler.css" rel="stylesheet" />
+    <link href="{{ asset('dashboard') }}/dist/css/tabler.min.css" rel="stylesheet" />
     <!-- END GLOBAL MANDATORY STYLES -->
     @yield('custom-css')
+    @yield('hero-preload')
     <!-- BEGIN PLUGINS STYLES -->
-    <link href="{{ asset('dashboard') }}/dist/css/tabler-themes.css" rel="stylesheet" />
+    <link href="{{ asset('dashboard') }}/dist/css/tabler-themes.min.css" rel="stylesheet" />
     <!-- END PLUGINS STYLES -->
-    <!-- BEGIN DEMO STYLES -->
-    <link href="{{ asset('dashboard') }}/preview/css/demo.css" rel="stylesheet" />
+
     <style>
+        /* Fix Tabler root scrollbar offset gap */
+        @media (min-width: 992px) {
+            :root,
+            :host,
+            html {
+                margin-left: 0 !important;
+                margin-right: 0 !important;
+            }
+        }
+
         /* Enhanced Teal Theme Integration */
         :root {
             /* Teal color palette */
@@ -111,10 +125,10 @@
             --teal-950: #042f2e;
         }
 
-        /* Override default Tabler primary colors with teal */
+        /* Override default Tabler primary colors with accessible high-contrast teal (>= 4.5:1) */
         :root {
-            --tblr-primary: #0d9488;
-            --tblr-primary-rgb: 13, 148, 136;
+            --tblr-primary: #0f766e;
+            --tblr-primary-rgb: 15, 118, 110;
             --tblr-primary-fg: #ffffff;
         }
 
@@ -138,7 +152,7 @@
             justify-content: center;
             cursor: pointer;
             box-shadow: 0 4px 12px rgba(var(--tblr-primary-rgb), 0.3);
-            transition: all 0.3s ease;
+            transition: transform 0.25s ease, box-shadow 0.25s ease;
             z-index: 1000;
         }
 
@@ -171,7 +185,7 @@
             backdrop-filter: blur(10px);
             border: 1px solid var(--tblr-border-color);
             overflow: hidden;
-            transition: all 0.3s ease;
+            transition: transform 0.3s ease, opacity 0.3s ease, box-shadow 0.3s ease;
         }
 
         [data-bs-theme="dark"] .chat-popup {
@@ -212,64 +226,108 @@
 
         /* Enhanced Navbar Styles */
         .navbar {
-            width: 100vw !important;
-            margin-left: calc((100vw - 100%) / -2);
-            margin-right: calc((100vw - 100%) / -2);
-            left: 0;
-            right: 0;
             border-radius: 0 !important;
-            transition: all 0.3s ease;
         }
 
         /* Enhanced Theme Toggle Buttons */
         .nav-link[title*="dark"], .nav-link[title*="light"] {
-            transition: all 0.3s ease;
+            transition: background-color 0.2s ease, transform 0.2s ease;
             border-radius: 8px;
         }
 
         .nav-link[title*="dark"]:hover, .nav-link[title*="light"]:hover {
             background: rgba(var(--tblr-primary-rgb), 0.1);
-            transform: scale(1.1);
+            transform: scale(1.08);
         }
 
         /* Enhanced Dropdown Styles */
         .dropdown-menu {
             border: 1px solid var(--tblr-border-color);
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-            transition: all 0.3s ease;
         }
 
         [data-bs-theme="dark"] .dropdown-menu {
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
         }
 
-        /* Enhanced Footer Styles */
-        .footer {
-            transition: all 0.3s ease;
+        /* Targeted smooth transitions for interactive elements (drastically improves INP) */
+        a, button, .btn, .nav-link, .card {
+            transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
         }
 
-        /* Smooth transitions for all elements */
-        * {
-            transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
+        /* Sticky Top Bar for Mainpage */
+        header.navbar {
+            position: sticky !important;
+            top: 0 !important;
+            z-index: 1030 !important;
+            background-color: var(--tblr-navbar-bg, var(--tblr-bg-surface)) !important;
+            box-shadow: 0 1px 4px 0 rgba(0, 0, 0, 0.15);
         }
-
-        /* Enhanced Settings Panel */
-        .settings .btn-floating {
-            background: linear-gradient(135deg, var(--tblr-primary), #14b8a6);
-            box-shadow: 0 4px 12px rgba(var(--tblr-primary-rgb), 0.3);
+        @media (max-width: 767.98px) {
+            header.navbar .container-xl {
+                position: relative !important;
+                display: flex !important;
+                align-items: center !important;
+                justify-content: space-between !important;
+            }
+            header.navbar .navbar-brand {
+                position: absolute !important;
+                left: 50% !important;
+                top: 50% !important;
+                transform: translate(-50%, -50%) !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                z-index: 1 !important;
+                display: flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                text-align: center !important;
+            }
+            header.navbar .navbar-brand a {
+                display: flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+            }
+            header.navbar .navbar-brand img {
+                max-height: 34px !important;
+                max-width: 140px !important;
+                height: 34px !important;
+                width: auto !important;
+                object-fit: contain !important;
+            }
+            header.navbar .navbar-toggler {
+                position: relative !important;
+                z-index: 2 !important;
+            }
+            header.navbar .navbar-nav.flex-row {
+                position: relative !important;
+                z-index: 2 !important;
+            }
+            header.navbar .navbar-collapse {
+                max-height: calc(100vh - 65px);
+                overflow-y: auto;
+            }
+            .chat-button {
+                bottom: 20px;
+                right: 20px;
+                width: 50px;
+                height: 50px;
+            }
+            .chat-button svg {
+                width: 24px;
+                height: 24px;
+            }
         }
-
-        .settings .btn-floating:hover {
-            transform: scale(1.1);
-            box-shadow: 0 6px 16px rgba(var(--tblr-primary-rgb), 0.4);
+        .settings,
+        #offcanvasSettings {
+            display: none !important;
         }
     </style>
 
-    <!-- END DEMO STYLES -->
-    <!-- BEGIN CUSTOM FONT -->
-    <style>
-        @import url("https://rsms.me/inter/inter.css");
-    </style>
+    <!-- BEGIN CUSTOM FONT (Non render-blocking) -->
+    <link rel="preconnect" href="https://rsms.me" crossorigin>
+    <link rel="stylesheet" href="https://rsms.me/inter/inter.css" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="https://rsms.me/inter/inter.css"></noscript>
     <!-- END CUSTOM FONT -->
 </head>
 
@@ -288,134 +346,31 @@
                 <!-- END NAVBAR TOGGLER -->
                 <!-- BEGIN NAVBAR LOGO -->
                 <div class="navbar-brand navbar-brand-autodark d-none-navbar-horizontal pe-0 pe-md-3">
-                    <a href="{{ route('root.home-index') }}" aria-label="Tabler">
-                        <img src="{{ $webs->school_logo_hori }}" style="max-height: 32px; max-width: 200px; height: auto; width: auto; object-fit: contain;" alt="Maal Amin">
+                    <a href="{{ route('root.home-index') }}" aria-label="{{ $webs->school_name ?? 'Beranda' }}">
+                        <img src="{{ $webs->school_logo_hori }}" style="max-height: 32px; max-width: 200px; height: auto; width: auto; object-fit: contain;" width="200" height="32" alt="{{ $webs->school_name ?? 'Logo Kampus' }}">
                     </a>
                 </div>
                 <!-- END NAVBAR LOGO -->
-                <div class="navbar-nav flex-row order-md-last">
-                    <div class="d-none d-md-flex">
-                        <div class="nav-item">
-                            <a href="?theme=dark" class="nav-link px-0 hide-theme-dark" title="Enable dark mode" data-bs-toggle="tooltip" data-bs-placement="bottom">
-                                <!-- Download SVG icon from http://tabler.io/icons/icon/moon -->
-                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-1">
-                                    <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
-                                </svg>
-                            </a>
-                            <a href="?theme=light" class="nav-link px-0 hide-theme-light" title="Enable light mode" data-bs-toggle="tooltip" data-bs-placement="bottom">
-                                <!-- Download SVG icon from http://tabler.io/icons/icon/sun -->
-                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-1">
-                                    <path d="M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0" />
-                                    <path d="M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7" />
-                                </svg>
-                            </a>
-                        </div>
-                        <div class="nav-item dropdown d-none d-md-flex">
-                            <a href="#" class="nav-link px-0" data-bs-toggle="dropdown" tabindex="-1" aria-label="Show notifications" data-bs-auto-close="outside" aria-expanded="false">
-                                <!-- Download SVG icon from http://tabler.io/icons/icon/bell -->
-                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-1">
-                                    <path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6" />
-                                    <path d="M9 17v1a3 3 0 0 0 6 0v-1" />
-                                </svg>
-                                <span class="badge bg-red"></span>
-                            </a>
-                            <div class="dropdown-menu dropdown-menu-arrow dropdown-menu-end dropdown-menu-card">
-                                <div class="card">
-                                    <div class="card-header d-flex">
-                                        <h3 class="card-title">Notifications</h3>
-                                        <div class="btn-close ms-auto" data-bs-dismiss="dropdown"></div>
-                                    </div>
-                                    <div class="list-group list-group-flush list-group-hoverable">
-                                        @php
-                                            // Get latest pengumuman and berita for notifications
-                                            $notifications = collect();
-                                            
-                                            try {
-                                                $pengumuman = \App\Models\Publikasi\Pengumuman::where('status', 'Publish')
-                                                    ->with('kategori')
-                                                    ->latest()
-                                                    ->take(3)
-                                                    ->get();
-                                                
-                                                foreach($pengumuman as $item) {
-                                                    $notifications->push([
-                                                        'type' => 'pengumuman',
-                                                        'title' => 'Pengumuman: ' . $item->name,
-                                                        'description' => strip_tags($item->content),
-                                                        'url' => '#',
-                                                        'date' => $item->created_at,
-                                                        'status' => 'red'
-                                                    ]);
-                                                }
-                                                
-                                                $berita = \App\Models\Publikasi\Berita::where('status', 'Publish')
-                                                    ->with('kategori')
-                                                    ->latest()
-                                                    ->take(2)
-                                                    ->get();
-                                                
-                                                foreach($berita as $item) {
-                                                    $notifications->push([
-                                                        'type' => 'berita',
-                                                        'title' => 'Berita: ' . $item->name,
-                                                        'description' => strip_tags($item->content),
-                                                        'url' => '#',
-                                                        'date' => $item->created_at,
-                                                        'status' => 'green'
-                                                    ]);
-                                                }
-                                                
-                                                $notifications = $notifications->sortByDesc('date')->take(4);
-                                            } catch (\Exception $e) {
-                                                // Fallback to empty collection if tables don't exist
-                                                $notifications = collect();
-                                            }
-                                        @endphp
-                                        
-                                        @forelse($notifications as $notification)
-                                            <div class="list-group-item">
-                                                <div class="row align-items-center">
-                                                    <div class="col-auto">
-                                                        <span class="status-dot @if($notification['status'] == 'red') status-dot-animated bg-red @elseif($notification['status'] == 'green') status-dot-animated bg-green @else @endif d-block"></span>
-                                                    </div>
-                                                    <div class="col text-truncate">
-                                                        <a href="{{ $notification['url'] }}" class="text-body d-block">{{ $notification['title'] }}</a>
-                                                        <div class="d-block text-secondary text-truncate mt-n1">{{ Str::limit($notification['description'], 60) }}</div>
-                                                    </div>
-                                                    <div class="col-auto">
-                                                        <a href="{{ $notification['url'] }}" class="list-group-item-actions">
-                                                            <!-- Download SVG icon from http://tabler.io/icons/icon/star -->
-                                                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon text-muted icon-2">
-                                                                <path d="M12 17.75l-6.172 3.245l1.179 -6.873l-5 -4.867l6.9 -1l3.086 -6.253l3.086 6.253l6.9 1l-5 4.867l1.179 6.873z" />
-                                                            </svg>
-                                                        </a>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        @empty
-                                            <div class="list-group-item">
-                                                <div class="row align-items-center">
-                                                    <div class="col text-center">
-                                                        <div class="text-muted">Tidak ada notifikasi terbaru</div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        @endforelse
-                                    </div>
-                                    <div class="card-body">
-                                        <div class="row">
-                                            <div class="col">
-                                                <a href="#" class="btn btn-2 w-100"> Archive all </a>
-                                            </div>
-                                            <div class="col">
-                                                <a href="#" class="btn btn-2 w-100"> Mark all as read </a>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="nav-item dropdown d-none d-md-flex me-3">
+                <div class="navbar-nav flex-row order-md-last align-items-center">
+                    <div class="nav-item me-1">
+                        <a href="?theme=dark" class="nav-link px-1 hide-theme-dark" title="Enable dark mode" aria-label="Enable dark mode" data-bs-toggle="tooltip" data-bs-placement="bottom">
+                            <!-- Download SVG icon from http://tabler.io/icons/icon/moon -->
+                            <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-1">
+                                <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+                            </svg>
+                        </a>
+                        <a href="?theme=light" class="nav-link px-1 hide-theme-light" title="Enable light mode" aria-label="Enable light mode" data-bs-toggle="tooltip" data-bs-placement="bottom">
+                            <!-- Download SVG icon from http://tabler.io/icons/icon/sun -->
+                            <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-1">
+                                <path d="M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0" />
+                                <path d="M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7" />
+                            </svg>
+                        </a>
+                    </div>
+                    @if(isset($user) && $user)
+                        @include('core-themes.components.notification-dropdown')
+                    @endif
+                    <div class="nav-item dropdown d-none d-md-flex me-3">
                             <a href="#" class="nav-link px-0" data-bs-toggle="dropdown" tabindex="-1" aria-label="Show app menu" data-bs-auto-close="outside" aria-expanded="false">
                                 <!-- Download SVG icon from http://tabler.io/icons/icon/apps -->
                                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-1">
@@ -431,7 +386,7 @@
                                     <div class="card-header">
                                         <div class="card-title">Aplikasi Kampus</div>
                                         <div class="card-actions btn-actions">
-                                            <a href="#" class="btn-action">
+                                            <a href="#" class="btn-action" aria-label="Pengaturan aplikasi kampus">
                                                 <!-- Download SVG icon from http://tabler.io/icons/icon/settings -->
                                                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-1">
                                                     <path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z" />
@@ -511,7 +466,6 @@
                                 </div>
                             </div>
                         </div>
-                    </div>
                     @if(isset($user) && $user)
 
                     <div class="nav-item dropdown">
@@ -717,332 +671,253 @@
             </div>
         </header>
         <!-- END NAVBAR  -->
+
+        <!-- Floating Announcement Overlay Popup -->
+        @php
+            $floatingAnnouncement = \Illuminate\Support\Facades\Cache::remember('floating_announcement_active', 300, function () {
+                try {
+                    $today = \Carbon\Carbon::today()->toDateString();
+                    return \App\Models\Publikasi\Pengumuman::where('status', 'Publish')
+                        ->where(function($q) use ($today) {
+                            $q->where(function($sub) use ($today) {
+                                $sub->whereNotNull('popup_until')
+                                    ->where('popup_until', '>=', $today);
+                            })->orWhere(function($sub) {
+                                $sub->whereNull('popup_until')
+                                    ->where('created_at', '>=', \Carbon\Carbon::now()->subDays(7));
+                            });
+                        })
+                        ->latest()
+                        ->first();
+                } catch (\Throwable $e) {
+                    try {
+                        return \App\Models\Publikasi\Pengumuman::where('status', 'Publish')
+                            ->where('created_at', '>=', \Carbon\Carbon::now()->subDays(7))
+                            ->latest()
+                            ->first();
+                    } catch (\Throwable $ex) {
+                        return null;
+                    }
+                }
+            });
+        @endphp
+
+        @if($floatingAnnouncement)
+        <style>
+        .floating-lowerthird-banner {
+            position: fixed;
+            top: 118px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-140%);
+            z-index: 1025;
+            width: calc(100% - 32px);
+            max-width: 1060px;
+            background: rgba(15, 23, 42, 0.95);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(59, 130, 246, 0.35);
+            border-radius: 12px;
+            box-shadow: 0 16px 36px -4px rgba(0, 0, 0, 0.65), 0 0 20px rgba(59, 130, 246, 0.15);
+            overflow: hidden;
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease;
+            color: #ffffff;
+        }
+        .floating-lowerthird-banner.banner-visible {
+            transform: translateX(-50%) translateY(0);
+        }
+        .floating-lowerthird-banner.banner-hidden {
+            transform: translateX(-50%) translateY(-140%);
+            opacity: 0;
+        }
+        .lowerthird-ticker-track {
+            display: flex;
+            align-items: center;
+            overflow: hidden;
+            white-space: nowrap;
+            mask-image: linear-gradient(to right, transparent, black 15px, black calc(100% - 15px), transparent);
+            -webkit-mask-image: linear-gradient(to right, transparent, black 15px, black calc(100% - 15px), transparent);
+        }
+        .lowerthird-ticker-text {
+            display: inline-block;
+            white-space: nowrap;
+            will-change: transform;
+            animation: lowerthird-marquee 18s linear infinite;
+        }
+        .lowerthird-ticker-track:hover .lowerthird-ticker-text,
+        .lowerthird-ticker-track:active .lowerthird-ticker-text {
+            animation-play-state: paused;
+        }
+        @keyframes lowerthird-marquee {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
+        }
+        @media (max-width: 991.98px) {
+            .floating-lowerthird-banner {
+                top: 60px;
+                width: calc(100% - 16px);
+            }
+            .lowerthird-badge-label {
+                display: none;
+            }
+        }
+        </style>
+
+        <div id="floating-announcement-banner" class="floating-lowerthird-banner" style="display: none;">
+            <div class="d-flex align-items-center justify-content-between p-2 px-3 gap-3">
+                <!-- Badge Label -->
+                <div class="col-auto d-flex align-items-center gap-2">
+                    <span class="badge bg-red text-white fw-bold px-2 py-1 text-uppercase d-flex align-items-center gap-1 shadow-sm" style="font-size: 11px; letter-spacing: 0.5px; border-radius: 6px; white-space: nowrap;">
+                        <span class="status-dot status-dot-animated bg-white" style="width: 6px; height: 6px;"></span>
+                        <span class="lowerthird-badge-label">PENGUMUMAN PENTING</span>
+                        <span class="d-md-none">INFO</span>
+                    </span>
+                </div>
+
+                <!-- Running Ticker Content -->
+                <div class="col lowerthird-ticker-track" style="min-width: 0;">
+                    @php
+                        $cleanText = Str::limit(strip_tags($floatingAnnouncement->content), 200);
+                    @endphp
+                    <div class="lowerthird-ticker-text text-light small" style="font-size: 13px;">
+                        <span class="fw-bold text-white me-2">📢 {{ $floatingAnnouncement->name }}</span>
+                        <span class="text-white-50 me-4">{{ $cleanText }}</span>
+                        <span class="mx-3 text-primary">•</span>
+                        <span class="fw-bold text-white me-2">📢 {{ $floatingAnnouncement->name }}</span>
+                        <span class="text-white-50 me-4">{{ $cleanText }}</span>
+                        <span class="mx-3 text-primary">•</span>
+                    </div>
+                </div>
+
+                <!-- Action Button & Close -->
+                <div class="col-auto d-flex align-items-center gap-2" style="white-space: nowrap;">
+                    <a href="{{ route('root.viewPengumuman', $floatingAnnouncement->slug) }}" class="btn btn-sm btn-primary py-1 px-3 fw-medium d-flex align-items-center gap-1" style="font-size: 12px; border-radius: 6px; box-shadow: 0 2px 6px rgba(32, 107, 196, 0.4);">
+                        <span>Baca</span>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-inline"><path d="M5 12l14 0"></path><path d="M13 18l6 -6"></path><path d="M13 6l6 6"></path></svg>
+                    </a>
+                    <button type="button" class="btn btn-icon btn-sm btn-ghost-light text-white rounded-circle ms-1" id="btn-close-floating-announcement" aria-label="Close" title="Tutup Pop-up" style="width: 26px; height: 26px; padding: 0; display: flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, 0.1); border: none;">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            <!-- Progress Countdown Line -->
+            <div class="progress" style="height: 2.5px; background: rgba(255, 255, 255, 0.08);">
+                <div id="floating-announcement-progress" class="progress-bar bg-primary" style="width: 100%; transition: width 38s linear;"></div>
+            </div>
+        </div>
+
+        <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const annId = "{{ $floatingAnnouncement->id }}";
+            const dismissedKey = 'dismissed_announcement_' + annId;
+            const banner = document.getElementById('floating-announcement-banner');
+            const closeBtn = document.getElementById('btn-close-floating-announcement');
+            const progressBar = document.getElementById('floating-announcement-progress');
+
+            if (sessionStorage.getItem(dismissedKey)) {
+                return;
+            }
+
+            setTimeout(function() {
+                if (!banner) return;
+                banner.style.display = 'block';
+                requestAnimationFrame(function() {
+                    banner.classList.add('banner-visible');
+                });
+                
+                setTimeout(function() {
+                    if (progressBar) progressBar.style.width = '0%';
+                }, 100);
+
+                var autoCloseTimer = setTimeout(function() {
+                    closeBanner();
+                }, 38000); // 38 seconds: allows 2 full loop cycles + 2s grace buffer
+
+                if (closeBtn) {
+                    closeBtn.addEventListener('click', function(e) {
+                        e.preventDefault();
+                        clearTimeout(autoCloseTimer);
+                        sessionStorage.setItem(dismissedKey, '1');
+                        closeBanner();
+                    });
+                }
+
+                banner.addEventListener('mouseenter', function() {
+                    clearTimeout(autoCloseTimer);
+                    if (progressBar) progressBar.style.transition = 'none';
+                });
+
+                banner.addEventListener('touchstart', function() {
+                    clearTimeout(autoCloseTimer);
+                    if (progressBar) progressBar.style.transition = 'none';
+                }, { passive: true });
+            }, 600);
+
+            function closeBanner() {
+                if (!banner) return;
+                banner.classList.remove('banner-visible');
+                banner.classList.add('banner-hidden');
+                setTimeout(function() { banner.remove(); }, 400);
+            }
+        });
+        </script>
+        @endif
+
         <div class="page-wrapper">
             <!-- BEGIN PAGE HEADER -->
             <!-- END PAGE HEADER -->
             <!-- BEGIN PAGE BODY -->
-            <div class="page-body">
+            <main class="page-body">
                 <div class="container-xl my-auto">
                     @include('core-themes.components.alerts')
                     @yield('content')
                     @include('sweetalert::alert')
                 </div>
-            </div>
+            </main>
 
         </div>
     </div>
-    <!-- Theme Builder - Commented Out -->
-    <!--
-    <div class="settings">
-        <a href="#" class="btn btn-floating btn-icon btn-primary" data-bs-toggle="offcanvas" data-bs-target="#offcanvasSettings" aria-controls="offcanvasSettings" aria-label="Theme Builder">
-            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-1">
-                <path d="M3 21v-4a4 4 0 1 1 4 4h-4" />
-                <path d="M21 3a16 16 0 0 0 -12.8 10.2" />
-                <path d="M21 3a16 16 0 0 1 -10.2 12.8" />
-                <path d="M10.6 9a9 9 0 0 1 4.4 4.4" />
-            </svg>
-        </a>
-        <form class="offcanvas offcanvas-start offcanvas-narrow" tabindex="-1" id="offcanvasSettings">
-            <div class="offcanvas-header">
-                <h2 class="offcanvas-title">Theme Builder</h2>
-                <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
-            </div>
-            <div class="offcanvas-body d-flex flex-column">
-                <div>
-                    <div class="mb-4">
-                        <label class="form-label">Color mode</label>
-                        <p class="form-hint">Choose the color mode for your app.</p>
-                        <label class="form-check">
-                            <div class="form-selectgroup-item">
-                                <input type="radio" name="theme" value="light" class="form-check-input" checked />
-                                <div class="form-check-label">Light</div>
-                            </div>
-                        </label>
-                        <label class="form-check">
-                            <div class="form-selectgroup-item">
-                                <input type="radio" name="theme" value="dark" class="form-check-input" />
-                                <div class="form-check-label">Dark</div>
-                            </div>
-                        </label>
-                    </div>
-                    <div class="mb-4">
-                        <label class="form-label">Color scheme</label>
-                        <p class="form-hint">The perfect color mode for your app.</p>
-                        <div class="row g-2">
-                            <div class="col-auto">
-                                <label class="form-colorinput">
-                                    <input name="theme-primary" type="radio" value="teal" class="form-colorinput-input" checked />
-                                    <span class="form-colorinput-color bg-teal"></span>
-                                </label>
-                            </div>
-                            <div class="col-auto">
-                                <label class="form-colorinput">
-                                    <input name="theme-primary" type="radio" value="blue" class="form-colorinput-input" />
-                                    <span class="form-colorinput-color bg-blue"></span>
-                                </label>
-                            </div>
-                            <div class="col-auto">
-                                <label class="form-colorinput">
-                                    <input name="theme-primary" type="radio" value="azure" class="form-colorinput-input" />
-                                    <span class="form-colorinput-color bg-azure"></span>
-                                </label>
-                            </div>
-                            <div class="col-auto">
-                                <label class="form-colorinput">
-                                    <input name="theme-primary" type="radio" value="indigo" class="form-colorinput-input" />
-                                    <span class="form-colorinput-color bg-indigo"></span>
-                                </label>
-                            </div>
-                            <div class="col-auto">
-                                <label class="form-colorinput">
-                                    <input name="theme-primary" type="radio" value="purple" class="form-colorinput-input" />
-                                    <span class="form-colorinput-color bg-purple"></span>
-                                </label>
-                            </div>
-                            <div class="col-auto">
-                                <label class="form-colorinput">
-                                    <input name="theme-primary" type="radio" value="pink" class="form-colorinput-input" />
-                                    <span class="form-colorinput-color bg-pink"></span>
-                                </label>
-                            </div>
-                            <div class="col-auto">
-                                <label class="form-colorinput">
-                                    <input name="theme-primary" type="radio" value="red" class="form-colorinput-input" />
-                                    <span class="form-colorinput-color bg-red"></span>
-                                </label>
-                            </div>
-                            <div class="col-auto">
-                                <label class="form-colorinput">
-                                    <input name="theme-primary" type="radio" value="orange" class="form-colorinput-input" />
-                                    <span class="form-colorinput-color bg-orange"></span>
-                                </label>
-                            </div>
-                            <div class="col-auto">
-                                <label class="form-colorinput">
-                                    <input name="theme-primary" type="radio" value="yellow" class="form-colorinput-input" />
-                                    <span class="form-colorinput-color bg-yellow"></span>
-                                </label>
-                            </div>
-                            <div class="col-auto">
-                                <label class="form-colorinput">
-                                    <input name="theme-primary" type="radio" value="lime" class="form-colorinput-input" />
-                                    <span class="form-colorinput-color bg-lime"></span>
-                                </label>
-                            </div>
-                            <div class="col-auto">
-                                <label class="form-colorinput">
-                                    <input name="theme-primary" type="radio" value="green" class="form-colorinput-input" />
-                                    <span class="form-colorinput-color bg-green"></span>
-                                </label>
-                            </div>
-                            <div class="col-auto">
-                                <label class="form-colorinput">
-                                    <input name="theme-primary" type="radio" value="cyan" class="form-colorinput-input" />
-                                    <span class="form-colorinput-color bg-cyan"></span>
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="mb-4">
-                        <label class="form-label">Font family</label>
-                        <p class="form-hint">Choose the font family that fits your app.</p>
-                        <div>
-                            <label class="form-check">
-                                <div class="form-selectgroup-item">
-                                    <input type="radio" name="theme-font" value="sans-serif" class="form-check-input" checked />
-                                    <div class="form-check-label">Sans-serif</div>
-                                </div>
-                            </label>
-                            <label class="form-check">
-                                <div class="form-selectgroup-item">
-                                    <input type="radio" name="theme-font" value="serif" class="form-check-input" />
-                                    <div class="form-check-label">Serif</div>
-                                </div>
-                            </label>
-                            <label class="form-check">
-                                <div class="form-selectgroup-item">
-                                    <input type="radio" name="theme-font" value="monospace" class="form-check-input" />
-                                    <div class="form-check-label">Monospace</div>
-                                </div>
-                            </label>
-                            <label class="form-check">
-                                <div class="form-selectgroup-item">
-                                    <input type="radio" name="theme-font" value="comic" class="form-check-input" />
-                                    <div class="form-check-label">Comic</div>
-                                </div>
-                            </label>
-                        </div>
-                    </div>
-                    <div class="mb-4">
-                        <label class="form-label">Theme base</label>
-                        <p class="form-hint">Choose the gray shade for your app.</p>
-                        <div>
-                            <label class="form-check">
-                                <div class="form-selectgroup-item">
-                                    <input type="radio" name="theme-base" value="slate" class="form-check-input" />
-                                    <div class="form-check-label">Slate</div>
-                                </div>
-                            </label>
-                            <label class="form-check">
-                                <div class="form-selectgroup-item">
-                                    <input type="radio" name="theme-base" value="gray" class="form-check-input" checked />
-                                    <div class="form-check-label">Gray</div>
-                                </div>
-                            </label>
-                            <label class="form-check">
-                                <div class="form-selectgroup-item">
-                                    <input type="radio" name="theme-base" value="zinc" class="form-check-input" />
-                                    <div class="form-check-label">Zinc</div>
-                                </div>
-                            </label>
-                            <label class="form-check">
-                                <div class="form-selectgroup-item">
-                                    <input type="radio" name="theme-base" value="neutral" class="form-check-input" />
-                                    <div class="form-check-label">Neutral</div>
-                                </div>
-                            </label>
-                            <label class="form-check">
-                                <div class="form-selectgroup-item">
-                                    <input type="radio" name="theme-base" value="stone" class="form-check-input" />
-                                    <div class="form-check-label">Stone</div>
-                                </div>
-                            </label>
-                        </div>
-                    </div>
-                    <div class="mb-4">
-                        <label class="form-label">Corner Radius</label>
-                        <p class="form-hint">Choose the border radius factor for your app.</p>
-                        <div>
-                            <label class="form-check">
-                                <div class="form-selectgroup-item">
-                                    <input type="radio" name="theme-radius" value="0" class="form-check-input" />
-                                    <div class="form-check-label">0</div>
-                                </div>
-                            </label>
-                            <label class="form-check">
-                                <div class="form-selectgroup-item">
-                                    <input type="radio" name="theme-radius" value="0.5" class="form-check-input" />
-                                    <div class="form-check-label">0.5</div>
-                                </div>
-                            </label>
-                            <label class="form-check">
-                                <div class="form-selectgroup-item">
-                                    <input type="radio" name="theme-radius" value="1" class="form-check-input" checked />
-                                    <div class="form-check-label">1</div>
-                                </div>
-                            </label>
-                            <label class="form-check">
-                                <div class="form-selectgroup-item">
-                                    <input type="radio" name="theme-radius" value="1.5" class="form-check-input" />
-                                    <div class="form-check-label">1.5</div>
-                                </div>
-                            </label>
-                            <label class="form-check">
-                                <div class="form-selectgroup-item">
-                                    <input type="radio" name="theme-radius" value="2" class="form-check-input" />
-                                    <div class="form-check-label">2</div>
-                                </div>
-                            </label>
-                        </div>
-                    </div>
-                </div>
-                <div class="mt-auto space-y">
-                    <button type="button" class="btn w-100" id="reset-changes">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-1">
-                            <path d="M19.95 11a8 8 0 1 0 -.5 4m.5 5v-5h-5" />
-                        </svg>
-                        Reset changes
-                    </button>
-                    <a href="#" class="btn btn-primary w-100" data-bs-dismiss="offcanvas">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-1">
-                            <path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z" />
-                            <path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" />
-                        </svg>
-                        Save settings
-                    </a>
-                </div>
-            </div>
-        </form>
-    </div>
-    -->
     <!-- BEGIN GLOBAL MANDATORY SCRIPTS -->
     <script src="{{ asset('dashboard') }}/dist/js/tabler.min.js?1747482943" defer></script>
     <!-- END GLOBAL MANDATORY SCRIPTS -->
-    <!-- BEGIN DEMO SCRIPTS -->
-    <script src="./preview/js/demo.min.js?1747482943" defer></script>
-    <!-- END DEMO SCRIPTS -->
     @yield('custom-js')
-    <!-- BEGIN PAGE SCRIPTS -->
     <script>
-        document.addEventListener("DOMContentLoaded", function() {
-            var themeConfig = {
-                theme: "light",
-                "theme-base": "gray",
-                "theme-font": "sans-serif",
-                "theme-primary": "teal",
-                "theme-radius": "1",
-            };
-            var url = new URL(window.location);
-            var form = document.getElementById("offcanvasSettings");
-            var resetButton = document.getElementById("reset-changes");
-            var checkItems = function() {
-                for (var key in themeConfig) {
-                    var value = window.localStorage["tabler-" + key] || themeConfig[key];
-                    if (!!value) {
-                        var radios = form.querySelectorAll(`[name="${key}"]`);
-                        if (!!radios) {
-                            radios.forEach((radio) => {
-                                radio.checked = radio.value === value;
-                            });
-                        }
-                    }
-                }
-            };
-            form.addEventListener("change", function(event) {
-                var target = event.target,
-                    name = target.name,
-                    value = target.value;
-                for (var key in themeConfig) {
-                    if (name === key) {
-                        document.documentElement.setAttribute("data-bs-" + key, value);
-                        window.localStorage.setItem("tabler-" + key, value);
-                        url.searchParams.set(key, value);
-                    }
-                }
-                window.history.pushState({}, "", url);
+        document.documentElement.setAttribute("data-bs-theme-primary", "teal");
+        window.localStorage.setItem("tabler-theme-primary", "teal");
+
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('.hide-theme-dark').forEach(function(el) {
+                el.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    document.documentElement.setAttribute('data-bs-theme', 'dark');
+                    localStorage.setItem('tabler-theme', 'dark');
+                });
             });
-            resetButton.addEventListener("click", function() {
-                for (var key in themeConfig) {
-                    var value = themeConfig[key];
-                    document.documentElement.removeAttribute("data-bs-" + key);
-                    window.localStorage.removeItem("tabler-" + key);
-                    url.searchParams.delete(key);
-                }
-                checkItems();
-                window.history.pushState({}, "", url);
+            document.querySelectorAll('.hide-theme-light').forEach(function(el) {
+                el.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    document.documentElement.setAttribute('data-bs-theme', 'light');
+                    localStorage.setItem('tabler-theme', 'light');
+                });
             });
-            checkItems();
-            
-            // Auto-apply teal theme on page load
-            document.documentElement.setAttribute("data-bs-theme-primary", "teal");
-            window.localStorage.setItem("tabler-theme-primary", "teal");
         });
     </script>
-    <!-- END PAGE SCRIPTS -->
 
     <!-- BEGIN FLOATING CHAT BUTTON -->
-    <div class="chat-button" onclick="toggleChatPopup()">
-        <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-message" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <button type="button" class="chat-button border-0" onclick="toggleChatPopup()" aria-label="Hubungi kami via WhatsApp">
+        <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-message" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path stroke="none" d="M0 0h24v24H0z" fill="none"></path>
             <path d="M8 9h8"></path>
             <path d="M8 13h6"></path>
             <path d="M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-5l-5 3v-3h-2a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3h12z"></path>
         </svg>
-    </div>
+    </button>
     <div class="chat-popup" id="chatPopup">
         <div class="chat-popup-header">
             <h4 class="m-0">Hubungi Kami</h4>
-            <button type="button" class="btn-close" onclick="toggleChatPopup()"></button>
+            <button type="button" class="btn-close" onclick="toggleChatPopup()" aria-label="Tutup popup chat"></button>
         </div>
         <div class="chat-popup-body">
             <form id="whatsappForm" onsubmit="sendWhatsApp(event)">
@@ -1078,26 +953,26 @@
                     <h3 class="h4 mb-4">{{ $webs->school_name }}</h3>
                     <p class="text-muted">{{ $webs->school_desc }}</p>
                     <div class="social-links mt-4 d-flex gap-2">
-                        <a href="#" class="btn btn-icon btn-sm btn-ghost-secondary rounded-circle">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-brand-facebook" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none">
+                        <a href="#" class="btn btn-icon btn-sm btn-ghost-secondary rounded-circle" aria-label="Facebook">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-brand-facebook" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" aria-hidden="true">
                                 <path d="M7 10v4h3v7h4v-7h3l1 -4h-4v-2a1 1 0 0 1 1 -1h3v-4h-3a5 5 0 0 0 -5 5v2h-3" />
                             </svg>
                         </a>
-                        <a href="#" class="btn btn-icon btn-sm btn-ghost-secondary rounded-circle">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-brand-instagram" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none">
+                        <a href="#" class="btn btn-icon btn-sm btn-ghost-secondary rounded-circle" aria-label="Instagram">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-brand-instagram" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" aria-hidden="true">
                                 <path d="M4 4m0 4a4 4 0 0 1 4 -4h8a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-8a4 4 0 0 1 -4 -4z" />
                                 <path d="M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" />
                                 <path d="M16.5 7.5l0 .01" />
                             </svg>
                         </a>
-                        <a href="#" class="btn btn-icon btn-sm btn-ghost-secondary rounded-circle">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-brand-youtube" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none">
+                        <a href="#" class="btn btn-icon btn-sm btn-ghost-secondary rounded-circle" aria-label="YouTube">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-brand-youtube" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" aria-hidden="true">
                                 <path d="M3 5m0 4a4 4 0 0 1 4 -4h10a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-10a4 4 0 0 1 -4 -4z" />
                                 <path d="M10 9l5 3l-5 3z" />
                             </svg>
                         </a>
-                        <a href="#" class="btn btn-icon btn-sm btn-ghost-secondary rounded-circle">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-brand-x" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none">
+                        <a href="#" class="btn btn-icon btn-sm btn-ghost-secondary rounded-circle" aria-label="X">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-brand-x" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" aria-hidden="true">
                                 <path d="M4 4l11.733 16h4.267l-11.733 -16z" />
                                 <path d="M4 20l6.768 -6.768m2.46 -2.46l6.772 -6.772" />
                             </svg>
@@ -1165,7 +1040,7 @@
                         </ul>
                     </div>
                     <div class="col-lg-4 mt-3 mt-lg-0 text-lg-end text-center">
-                        <img src="{{ $webs->school_logo_hori }}" style="max-width: 200px; max-height: 128px" alt="Logo" class="h-8">
+                        <img src="{{ $webs->school_logo_hori }}" style="max-width: 200px; height: 32px; width: auto; object-fit: contain;" loading="lazy" decoding="async" alt="{{ $webs->school_name ?? 'Logo' }}" class="h-8">
                     </div>
                 </div>
             </div>

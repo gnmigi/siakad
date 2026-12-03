@@ -8,11 +8,11 @@
 <style>
     /* Custom CSS for modern premium look */
     :root {
-        --accent-indigo: #6366f1;
+        --accent-indigo: #0f766e;
         --accent-success: #10b981;
         --accent-danger: #ef4444;
         --accent-warning: #f59e0b;
-        --accent-info: #3b82f6;
+        --accent-info: #0d9488;
     }
 
     .payment-history-card {
@@ -39,17 +39,17 @@
     
     /* Header Form Controls */
     .payment-history-card .card-header .btn-primary {
-        background: linear-gradient(135deg, #6366f1, #4f46e5);
+        background: linear-gradient(135deg, #0f766e, #0d9488);
         border: none;
         color: white !important;
-        box-shadow: 0 4px 12px rgba(99, 102, 241, 0.2);
+        box-shadow: 0 4px 12px rgba(15, 118, 110, 0.25);
         font-weight: 600;
         border-radius: 8px;
         transition: all 0.2s ease;
     }
     .payment-history-card .card-header .btn-primary:hover {
         transform: translateY(-1px);
-        box-shadow: 0 6px 16px rgba(99, 102, 241, 0.35);
+        box-shadow: 0 6px 16px rgba(15, 118, 110, 0.4);
     }
     
     .payment-history-card .card-header .form-select {
@@ -67,11 +67,13 @@
     .font-monospace {
         font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
         font-weight: 600;
-        background: rgba(99, 102, 241, 0.05);
+        background: rgba(15, 118, 110, 0.08);
         padding: 0.25rem 0.5rem;
         border-radius: 6px;
-        font-size: 0.8rem;
+        font-size: 0.78rem;
         color: var(--accent-indigo) !important;
+        white-space: nowrap;
+        display: inline-block;
     }
 
     /* Table Styling */
@@ -86,13 +88,14 @@
         font-weight: 700;
         color: var(--tblr-muted, #6b7280);
         border-bottom: 2px solid var(--tblr-border-color, #e2e8f0);
-        padding: 1rem 0.75rem;
+        padding: 0.9rem 0.75rem;
         background: rgba(0,0,0,0.01);
         vertical-align: middle;
+        white-space: nowrap;
     }
     .table td {
         vertical-align: middle;
-        padding: 1.25rem 0.75rem;
+        padding: 1rem 0.75rem;
         border-bottom: 1px solid var(--tblr-border-color, #e2e8f0);
         color: var(--tblr-body-color, #1f2937);
     }
@@ -100,19 +103,19 @@
         transition: background-color 0.2s ease;
     }
     .table-hover tbody tr:hover {
-        background-color: rgba(99, 102, 241, 0.02) !important;
+        background-color: rgba(15, 118, 110, 0.03) !important;
     }
     
-    /* Column Widths */
-    @media (min-width: 769px) {
-        .table { table-layout: fixed; }
-        .table th:nth-child(1), .table td:nth-child(1) { width: 13%; }
-        .table th:nth-child(2), .table td:nth-child(2) { width: 17%; }
-        .table th:nth-child(3), .table td:nth-child(3) { width: 23%; }
-        .table th:nth-child(4), .table td:nth-child(4) { width: 13%; }
-        .table th:nth-child(5), .table td:nth-child(5) { width: 12%; }
-        .table th:nth-child(6), .table td:nth-child(6) { width: 10%; text-align: center; }
-        .table th:nth-child(7), .table td:nth-child(7) { width: 12%; text-align: center; }
+    /* Column widths for wide desktop viewports (>=1024px) preventing badge/button collisions */
+    @media (min-width: 1024px) {
+        .table { table-layout: auto; }
+        .table th:nth-child(1), .table td:nth-child(1) { white-space: nowrap; }
+        .table th:nth-child(2), .table td:nth-child(2) { white-space: nowrap; }
+        .table th:nth-child(3), .table td:nth-child(3) { min-width: 170px; }
+        .table th:nth-child(4), .table td:nth-child(4) { min-width: 120px; }
+        .table th:nth-child(5), .table td:nth-child(5) { white-space: nowrap; }
+        .table th:nth-child(6), .table td:nth-child(6) { min-width: 130px; text-align: center; white-space: nowrap; }
+        .table th:nth-child(7), .table td:nth-child(7) { min-width: 190px; text-align: center; }
     }
 
     /* Badges Override */
@@ -250,6 +253,36 @@
         color: white !important;
     }
 
+    [data-bs-theme="dark"] .font-monospace,
+    body.theme-dark .font-monospace {
+        background: rgba(99, 102, 241, 0.16);
+        color: #a5b4fc !important;
+    }
+    [data-bs-theme="dark"] .btn-view-data,
+    body.theme-dark .btn-view-data {
+        background-color: rgba(99, 102, 241, 0.18) !important;
+        color: #a5b4fc !important;
+        border-color: rgba(165, 180, 252, 0.35) !important;
+    }
+    [data-bs-theme="dark"] .btn-receipt-data,
+    body.theme-dark .btn-receipt-data {
+        background-color: rgba(16, 185, 129, 0.18) !important;
+        color: #34d399 !important;
+        border-color: rgba(52, 211, 153, 0.35) !important;
+    }
+    [data-bs-theme="dark"] .btn-pdf-data,
+    body.theme-dark .btn-pdf-data {
+        background-color: rgba(59, 130, 246, 0.18) !important;
+        color: #93c5fd !important;
+        border-color: rgba(147, 197, 253, 0.35) !important;
+    }
+    [data-bs-theme="dark"] .btn-acc-data,
+    body.theme-dark .btn-acc-data {
+        background-color: rgba(148, 163, 184, 0.18) !important;
+        color: #cbd5e1 !important;
+        border-color: rgba(203, 213, 225, 0.35) !important;
+    }
+
     /* Mobile Design System */
     .mobile-history-card { display: none; }
     .desktop-history-table { display: block; }
@@ -308,26 +341,55 @@
         font-size: 0.95rem;
         font-weight: 800;
     }
+    [data-bs-theme="dark"] .mobile-detail-value.amount,
+    body.theme-dark .mobile-detail-value.amount {
+        color: #34d399;
+    }
     
     .mobile-payment-actions {
         display: flex;
         flex-wrap: wrap;
         gap: 6px;
-        margin-top: 1rem;
-        padding-top: 1rem;
+        margin-top: auto;
+        padding-top: 0.85rem;
         border-top: 1px solid var(--tblr-border-color, #e2e8f0);
     }
     .mobile-payment-actions .action-btn-solid {
         flex: 1 1 calc(50% - 6px);
         min-width: 80px;
-        padding: 0.5rem 0.25rem;
-        font-size: 0.75rem;
+        padding: 0.5rem 0.5rem;
+        font-size: 0.78rem;
         text-align: center;
+        gap: 0.35rem;
     }
-    
-    @media (max-width: 768px) {
+
+    .mobile-payment-card {
+        display: flex;
+        flex-direction: column;
+        margin-bottom: 0;
+    }
+
+    /* Use smart responsive cards on tablet 3:4 & smaller screens (<1024px) */
+    @media (max-width: 1023.98px) {
         .desktop-history-table { display: none; }
-        .mobile-history-card { display: block; padding: 1rem; }
+        .mobile-history-card {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 1rem;
+            padding: 1.25rem;
+        }
+        .payment-history-card .card-header { padding: 1rem 1.25rem; }
+        .payment-history-card .card-header > .d-flex {
+            flex-wrap: wrap;
+            gap: 0.75rem;
+        }
+    }
+
+    @media (max-width: 767.98px) {
+        .mobile-history-card {
+            grid-template-columns: 1fr;
+            padding: 1rem;
+        }
         .payment-history-card .card-header { padding: 1rem; }
         .payment-history-card .card-header .d-flex {
             flex-direction: column;
@@ -375,7 +437,7 @@
                     <div class="d-flex justify-content-between align-items-center gap-3">
                         <h5 class="card-title mb-0">Riwayat Pembayaran</h5>
                         <div class="d-flex gap-2">
-                            <select class="form-select form-select-sm" id="statusFilter" style="min-width: 150px;">
+                            <select class="form-select form-select-sm" id="statusFilter" aria-label="Filter Status Pembayaran" style="min-width: 150px;">
                                 <option value="">Semua Status</option>
                                 <option value="pending">Menunggu</option>
                                 <option value="processing">Diproses</option>
@@ -439,9 +501,18 @@
                                                 </div>
                                             </td>
                                             <td>
-                                                <div class="fw-bold">Rp {{ number_format($payment->total_amount, 0, ',', '.') }}</div>
+                                                @php
+                                                    $histPaid = (float)($payment->paid_amount > 0 ? $payment->paid_amount : $payment->total_amount);
+                                                    $isHistCicilan = $payment->paid_amount > 0 && $payment->paid_amount < $payment->total_amount;
+                                                @endphp
+                                                <div class="fw-bold">Rp {{ number_format($histPaid, 0, ',', '.') }}</div>
+                                                @if($isHistCicilan)
+                                                    <small class="badge bg-info text-white" style="font-size: 0.65rem;">
+                                                        Cicilan (Sisa Rp {{ number_format(max(0, $payment->total_amount - $payment->paid_amount), 0, ',', '.') }})
+                                                    </small>
+                                                @endif
                                                 @if($payment->fee_amount > 0)
-                                                    <small class="text-muted" style="font-size: 0.75rem;">
+                                                    <small class="text-muted d-block" style="font-size: 0.75rem;">
                                                         +Rp {{ number_format($payment->fee_amount, 0, ',', '.') }} admin
                                                     </small>
                                                 @endif
@@ -473,7 +544,7 @@
                                                     <a href="{{ route('mahasiswa.payment.show', $payment->id) }}" class="action-btn-solid btn-view-data">
                                                         Lihat
                                                     </a>
-                                                    @if(in_array($payment->status, ['verified', 'sukses']))
+                                                    @if(in_array($payment->status, ['verified', 'sukses', 'paid']))
                                                         <a href="{{ route('mahasiswa.payment.view-receipt', $payment->id) }}" class="action-btn-solid btn-receipt-data">
                                                             Kwitansi
                                                         </a>
@@ -482,8 +553,13 @@
                                                                 PDF
                                                             </a>
                                                         @endif
-                                                        @if($payment->tagihan_id)
-                                                            <a href="{{ route('mahasiswa.payment.view-accumulated-receipt', $payment->tagihan_id) }}" class="action-btn-solid btn-acc-data">
+                                                        @php
+                                                            $hasMultipleInstallments = $payment->tagihan && $payment->tagihan->paymentTransactions
+                                                                ->whereIn('status', ['verified', 'paid', 'sukses'])
+                                                                ->count() > 1;
+                                                        @endphp
+                                                        @if($payment->tagihan_id && $hasMultipleInstallments)
+                                                            <a href="{{ route('mahasiswa.payment.view-accumulated-receipt', $payment->tagihan_id) }}" class="action-btn-solid btn-acc-data" title="Kwitansi Akumulasi Gabungan Cicilan">
                                                                 Akumulasi
                                                             </a>
                                                         @endif
@@ -529,23 +605,45 @@
                                                 <span class="mobile-detail-value">Rp {{ number_format($payment->fee_amount, 0, ',', '.') }}</span>
                                             </div>
                                         @endif
+                                        @php
+                                            $mHistPaid = (float)($payment->paid_amount > 0 ? $payment->paid_amount : $payment->total_amount);
+                                            $mIsHistCicilan = $payment->paid_amount > 0 && $payment->paid_amount < $payment->total_amount;
+                                        @endphp
                                         <div class="mobile-detail-row mt-2 pt-2 border-top">
-                                            <span class="mobile-detail-label fw-bold text-dark">Total</span>
-                                            <span class="mobile-detail-value amount">Rp {{ number_format($payment->total_amount, 0, ',', '.') }}</span>
+                                            <span class="mobile-detail-label fw-bold" style="color: var(--tblr-body-color);">
+                                                {{ $mIsHistCicilan ? 'Dibayar (Cicilan)' : 'Total Dibayar' }}
+                                            </span>
+                                            <span class="mobile-detail-value amount">Rp {{ number_format($mHistPaid, 0, ',', '.') }}</span>
                                         </div>
+                                        @if($mIsHistCicilan)
+                                            <div class="mobile-detail-row">
+                                                <span class="mobile-detail-label">Total Tagihan</span>
+                                                <span class="mobile-detail-value">Rp {{ number_format($payment->total_amount, 0, ',', '.') }}</span>
+                                            </div>
+                                        @endif
                                     </div>
 
                                     <div class="mobile-payment-actions">
                                         <a href="{{ route('mahasiswa.payment.show', $payment->id) }}" class="action-btn-solid btn-view-data">
                                             Lihat Detail
                                         </a>
-                                        @if(in_array($payment->status, ['verified', 'sukses']))
+                                        @if(in_array($payment->status, ['verified', 'sukses', 'paid']))
                                             <a href="{{ route('mahasiswa.payment.view-receipt', $payment->id) }}" class="action-btn-solid btn-receipt-data">
                                                 Kwitansi
                                             </a>
                                             @if($payment->receipts->count() > 0)
                                                 <a href="{{ route('mahasiswa.payment.receipt', $payment->id) }}" class="action-btn-solid btn-pdf-data">
                                                     PDF
+                                                </a>
+                                            @endif
+                                            @php
+                                                $hasMultipleInstallments = $payment->tagihan && $payment->tagihan->paymentTransactions
+                                                    ->whereIn('status', ['verified', 'paid', 'sukses'])
+                                                    ->count() > 1;
+                                            @endphp
+                                            @if($payment->tagihan_id && $hasMultipleInstallments)
+                                                <a href="{{ route('mahasiswa.payment.view-accumulated-receipt', $payment->tagihan_id) }}" class="action-btn-solid btn-acc-data" title="Kwitansi Akumulasi Gabungan Cicilan">
+                                                    Akumulasi
                                                 </a>
                                             @endif
                                         @endif

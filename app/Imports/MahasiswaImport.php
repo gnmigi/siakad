@@ -5,7 +5,10 @@ namespace App\Imports;
 use App\Models\Mahasantri;
 use App\Models\Akademik\ProgramStudi;
 use App\Models\Akademik\Kelas;
+use App\Models\Akademik\TahunAkademik;
+use App\Models\Akademik\JenisKelas;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use Illuminate\Support\Facades\DB;
@@ -48,20 +51,20 @@ class MahasiswaImport implements ToCollection, WithHeadingRow
                     'all_keys' => array_keys($row->toArray())
                 ]);
 
+                $nama = trim((string)$this->getRowValue($row, ['nama', 'name', 'nama lengkap', 'nama santri', 'nama mahasiswa'], ''));
+                $nim = trim((string)$this->getRowValue($row, ['nim', 'numb_nim', 'nis', 'nomor induk'], ''));
+                $emailInput = trim((string)$this->getRowValue($row, ['email', 'surel', 'e-mail'], ''));
+
                 // Skip completely empty rows
-                if (empty($row['nama']) && empty($row['email']) && empty($row['nim'])) {
+                if (empty($nama) && empty($emailInput) && empty($nim)) {
                     Log::warning('Skipping empty row ' . $index);
                     continue;
                 }
 
-                // Validate required fields first before processing
-                $requiredFields = ['nama', 'email', 'nim'];
+                // Validate required fields (only nama and nim are strictly required)
                 $missingFields = [];
-                foreach ($requiredFields as $field) {
-                    if (empty(trim($row[$field] ?? ''))) {
-                        $missingFields[] = $field;
-                    }
-                }
+                if (empty($nama)) $missingFields[] = 'nama';
+                if (empty($nim)) $missingFields[] = 'nim';
                 if (count($missingFields) > 0) {
                     $this->importStats['failed']++;
                     $this->importStats['errors'][] = "Baris " . ($index + 2) . ": Field wajib kosong (" . implode(', ', $missingFields) . ")";
@@ -73,35 +76,20 @@ class MahasiswaImport implements ToCollection, WithHeadingRow
                 // 1) NIM (primary identity)
                 // 2) Email (fallback)
                 // NOTE: Do NOT match by name because duplicate names are common and can cause wrong updates.
-                $nim = trim($row['nim'] ?? '');
-                $emailInput = trim($row['email'] ?? '');
                 $existing = null;
-
                 if (!empty($nim)) {
                     $existing = Mahasantri::where('numb_nim', $nim)->first();
                 }
-
                 if (!$existing && !empty($emailInput)) {
                     $existing = Mahasantri::where('email', $emailInput)->first();
                 }
 
                 // Map Program Studi by name (case-insensitive and flexible matching)
                 $prodi = null;
-                $prodiName = null;
-                
-                // Try different possible column names for Program Studi
-                $possibleProdiColumns = [
+                $prodiName = trim((string)$this->getRowValue($row, [
                     'program studi', 'program_studi', 'programstudi', 'prodi', 
                     'jurusan', 'fakultas', 'study program', 'major'
-                ];
-                
-                foreach ($possibleProdiColumns as $column) {
-                    if (!empty($row[$column])) {
-                        $prodiName = trim($row[$column]);
-                        Log::info("Found Program Studi in column '{$column}': {$prodiName}");
-                        break;
-                    }
-                }
+                ], ''));
                 
                 if (!empty($prodiName)) {
                     // Try exact match first (case-insensitive)
@@ -129,134 +117,139 @@ class MahasiswaImport implements ToCollection, WithHeadingRow
                     }
                 } else {
                     Log::warning('No Program Studi column found in row ' . ($index + 2));
-                    $this->importStats['warnings'][] = "Baris " . ($index + 2) . ": Kolom Program Studi tidak ditemukan";
+                    $this->importStats['warnings'][] = "Baris " . ($index + 2) . ": Kolom Program Studi tidak ditemukan / kosong";
                 }
 
-                // Map Kelas by name with improved matching logic
+                // Map Kelas by name with smart resolution & auto-create
                 $kelas = null;
-                if (!empty($row['kelas'])) {
-                    $kelasName = trim($row['kelas']);
-                    Log::info('Processing kelas: ' . $kelasName);
+                $rawKelas = trim((string)$this->getRowValue($row, ['kelas', 'class', 'rombel'], ''));
+                if (!empty($rawKelas)) {
+                    Log::info('Processing kelas: ' . $rawKelas);
                     
-                    // Strategy 1: Try exact match with full name (including jenis kelas)
-                    $kelas = $this->findKelasByFullName($kelasName);
+                    // Strategy 1: Try exact match with full name (e.g. "BAS 1 - Reguler")
+                    $kelas = $this->findKelasByFullName($rawKelas);
                     
                     // Strategy 2: If not found, try parsing class name and jenis kelas separately
                     if (!$kelas) {
-                        $kelas = $this->findKelasByParsedName($kelasName);
+                        $kelas = $this->findKelasByParsedName($rawKelas);
+                    }
+
+                    // Strategy 3: Try simple exact name match (with same prodi if known)
+                    if (!$kelas) {
+                        $kelasQuery = Kelas::whereRaw('LOWER(name) = ?', [strtolower($rawKelas)]);
+                        if ($prodi) {
+                            $kelasQuery->where('prodi_id', $prodi->id);
+                        }
+                        $kelas = $kelasQuery->first();
                     }
                     
-                    // IMPORTANT:
-                    // Do NOT use partial-match fallback because it can map
-                    // "BAS 1 ... 2025" into "BAS 1 ... 2024" (wrong target class).
-                    
+                    // Strategy 4: If still not found, AUTO-CREATE the Kelas in database!
                     if (!$kelas) {
-                        Log::warning('Kelas not found with strict strategies: ' . $kelasName);
-                        $this->importStats['failed']++;
-                        $this->importStats['errors'][] = [
-                            'row' => $index + 2,
-                            'columns' => 'Kelas',
-                            'errors' => "Kelas tidak ditemukan secara spesifik ({$kelasName}). Gunakan nama kelas yang sama persis dengan data master.",
-                            'type' => 'invalid_reference'
-                        ];
-
-                        // Log available kelas for debugging
-                        $availableKelas = Kelas::with('jenisKelas')->get()->map(function($k) {
-                            $jenisKelas = $k->jenisKelas ? $k->jenisKelas->name : 'Reguler';
-                            return $k->name . ' - ' . $jenisKelas;
-                        })->toArray();
-                        Log::info('Available Kelas: ' . implode(', ', $availableKelas));
-
-                        // Skip this row to avoid wrong class assignment
-                        continue;
-                    } else {
-                        $jenisKelas = $kelas->jenisKelas ? $kelas->jenisKelas->name : 'Reguler';
-                        Log::info('Successfully matched kelas: ' . $kelas->name . ' - ' . $jenisKelas . ' for: ' . $kelasName);
+                        $kelas = $this->autoCreateKelas($rawKelas, $prodi);
                     }
                 }
 
-                // Handle password from Excel
-                $password = $this->handlePassword($row['password'] ?? null);
+                // Handle password from Excel (default to NIM if password is empty)
+                $rawPassword = $this->getRowValue($row, ['password', 'kata sandi']);
+                $password = $this->handlePassword($rawPassword, $nim);
 
-                // Handle phone number - generate unique phone if empty or duplicate
-                $phone = trim($row['no telepon'] ?? '');
+                // Handle phone number - generate temporary unique phone if empty
+                $rawPhone = trim((string)$this->getRowValue($row, [
+                    'no telepon', 'no_telepon', 'phone', 'telepon', 'no hp', 'hp', 
+                    'no telepon orang tua', 'no telepon ayah'
+                ], ''));
+                $phone = $rawPhone;
                 if (empty($phone)) {
-                    // Generate unique phone number for empty values
                     $phone = '08' . time() . rand(100, 999);
                 } else {
-                    // If we're not replacing existing data and phone already exists (excluding current record)
                     if (!$this->replaceExisting) {
                         $phoneQuery = Mahasantri::where('phone', $phone);
                         if ($existing) {
                             $phoneQuery->where('id', '!=', $existing->id);
                         }
                         if ($phoneQuery->exists()) {
-                            // Generate unique phone by appending timestamp
                             $phone = $phone . '_' . time() . rand(100, 999);
                             Log::info('Phone already exists, generated unique phone: ' . $phone);
                         }
                     }
                 }
 
-                // Handle email - generate unique email if duplicate
-                $email = trim($row['email'] ?? '');
+                // Handle email - generate unique email if empty or duplicate
+                $rawEmail = $emailInput;
+                $email = $rawEmail;
                 if (empty($email)) {
-                    // Generate unique email if empty
-                    $email = 'mahasiswa' . time() . rand(100, 999) . '@example.com';
-                } else {
-                    // If we're not replacing existing data and email already exists (excluding current record)
-                    if (!$this->replaceExisting) {
-                        $emailQuery = Mahasantri::where('email', $email);
-                        if ($existing) {
-                            $emailQuery->where('id', '!=', $existing->id);
-                        }
-                        if ($emailQuery->exists()) {
-                            // Generate unique email by appending timestamp
-                            $emailParts = explode('@', $email);
-                            $email = $emailParts[0] . '_' . time() . rand(100, 999) . '@' . $emailParts[1];
-                            Log::info('Email already exists, generated unique email: ' . $email);
-                        }
+                    // Generate email based on NIM
+                    $cleanNim = !empty($nim) ? preg_replace('/[^a-zA-Z0-9]/', '', $nim) : time();
+                    $email = strtolower($cleanNim) . '@student.maalamin.ac.id';
+                }
+
+                if (!$this->replaceExisting) {
+                    $emailQuery = Mahasantri::where('email', $email);
+                    if ($existing) {
+                        $emailQuery->where('id', '!=', $existing->id);
+                    }
+                    if ($emailQuery->exists()) {
+                        $emailParts = explode('@', $email);
+                        $email = $emailParts[0] . '_' . time() . rand(10, 99) . '@' . ($emailParts[1] ?? 'student.maalamin.ac.id');
+                        Log::info('Email already exists, generated unique email: ' . $email);
                     }
                 }
+
+                // Personal / Bio fields
+                $rawGender = $this->getRowValue($row, ['jenis kelamin', 'gender', 'jk', 'sex']);
+                $gender = null;
+                if (!empty($rawGender)) {
+                    $g = strtolower(trim((string)$rawGender));
+                    if (in_array($g, ['l', 'laki-laki', 'laki laki', 'laki', 'pria', 'male', 'm'])) {
+                        $gender = 'Laki-laki';
+                    } elseif (in_array($g, ['p', 'perempuan', 'wanita', 'female', 'f'])) {
+                        $gender = 'Perempuan';
+                    } else {
+                        $gender = trim((string)$rawGender);
+                    }
+                }
+
+                $rawStatus = $this->getRowValue($row, ['status', 'type mahasiswa', 'type mahasantri', 'type']);
+                $type = $this->mapMahasiswaType($rawStatus) ?? 1;
 
                 $data = [
                     'code' => 'MHS-' . uniqid(),
                     'password' => $password,
-                    'name' => trim($row['nama'] ?? ''),
+                    'name' => $nama,
                     'email' => $email,
                     'phone' => $phone,
-                    'numb_nim' => trim($row['nim'] ?? ''),
+                    'numb_nim' => $nim,
                     'prodi_id' => $prodi ? $prodi->id : null,
                     'kelas_id' => $kelas ? $kelas->id : null,
-                    'semester' => $row['semester'] ?? null,
-                    'takhasus' => $row['takhasus'] ?? null,
-                    'type' => $this->mapMahasiswaType($row['type mahasiswa'] ?? null) ?? 1, // Default to Mahasantri Aktif
-                    'bio_gender' => $row['jenis kelamin'] ?? null,
-                    'bio_placebirth' => $row['tempat lahir'] ?? null,
-                    'bio_datebirth' => $row['tanggal lahir'] ?? null,
-                    'bio_religion' => $row['agama'] ?? null,
-                    'bio_nationality' => $row['kewarganegaraan'] ?? null,
-                    'numb_ktp' => $row['no ktp nik'] ?? null,
-                    'numb_kk' => $row['no kartu keluarga'] ?? null,
-                    'numb_nisn' => $row['nisn'] ?? null,
-                    'ktp_addres' => $row['alamat ktp'] ?? null,
-                    'ktp_rt' => $row['rt'] ?? null,
-                    'ktp_rw' => $row['rw'] ?? null,
-                    'ktp_village' => $row['kelurahan desa'] ?? null,
-                    'ktp_subdistrict' => $row['kecamatan'] ?? null,
-                    'ktp_city' => $row['kota kabupaten'] ?? null,
-                    'ktp_province' => $row['provinsi'] ?? null,
-                    'ktp_poscode' => $row['kode pos'] ?? null,
-                    'father_name' => $row['nama ayah'] ?? null,
-                    'father_phone' => $row['no telepon ayah'] ?? null,
-                    'father_occupation' => $row['pekerjaan ayah'] ?? null,
-                    'mother_name' => $row['nama ibu'] ?? null,
-                    'mother_phone' => $row['no telepon ibu'] ?? null,
-                    'mother_occupation' => $row['pekerjaan ibu'] ?? null,
-                    'edu1_type' => $this->mapEdu1Type($row['jenjang pendidikan terakhir'] ?? null) ?? 'SMA/SMK',
-                    'edu1_place' => $row['nama sekolah universitas'] ?? null,
-                    'edu1_major' => $row['jurusan pendidikan terakhir'] ?? null,
-                    'edu1_graduate_year' => $row['tahun lulus pendidikan terakhir'] ?? null,
+                    'semester' => $this->getRowValue($row, ['semester', 'smt']) ?? 1,
+                    'takhasus' => $this->getRowValue($row, ['takhasus', 'takhassus']),
+                    'type' => $type, // Default to Mahasantri Aktif (1)
+                    'bio_gender' => $gender,
+                    'bio_placebirth' => $this->getRowValue($row, ['tempat lahir', 'kota lahir', 'birth place']),
+                    'bio_datebirth' => $this->formatDateValue($this->getRowValue($row, ['tanggal lahir', 'tgl lahir', 'birth date'])),
+                    'bio_religion' => $this->getRowValue($row, ['agama', 'religion']),
+                    'bio_nationality' => $this->getRowValue($row, ['kewarganegaraan', 'nationality']) ?? 'WNI',
+                    'numb_ktp' => $this->getRowValue($row, ['no ktp nik', 'no ktp/nik', 'no ktp', 'nik', 'ktp']),
+                    'numb_kk' => $this->getRowValue($row, ['no kk', 'no kartu keluarga', 'kartu keluarga']),
+                    'numb_nisn' => $this->getRowValue($row, ['nisn', 'nomor nisn']),
+                    'ktp_addres' => $this->getRowValue($row, ['alamat ktp', 'alamat', 'alamat rumah']),
+                    'ktp_rt' => $this->getRowValue($row, ['rt']),
+                    'ktp_rw' => $this->getRowValue($row, ['rw']),
+                    'ktp_village' => $this->getRowValue($row, ['kelurahan desa', 'kelurahan/desa', 'kelurahan', 'desa']),
+                    'ktp_subdistrict' => $this->getRowValue($row, ['kecamatan']),
+                    'ktp_city' => $this->getRowValue($row, ['kota/kabupaten', 'kota kabupaten', 'kota', 'kabupaten']),
+                    'ktp_province' => $this->getRowValue($row, ['provinsi', 'propinsi']),
+                    'ktp_poscode' => $this->getRowValue($row, ['kode pos', 'kodepos']),
+                    'father_name' => $this->getRowValue($row, ['nama ayah', 'ayah']),
+                    'father_phone' => $this->getRowValue($row, ['no telepon ayah', 'telepon ayah', 'hp ayah', 'no telepon orang tua', 'telepon orang tua']),
+                    'father_occupation' => $this->getRowValue($row, ['pekerjaan ayah']),
+                    'mother_name' => $this->getRowValue($row, ['nama ibu', 'ibu']),
+                    'mother_phone' => $this->getRowValue($row, ['no telepon ibu', 'telepon ibu', 'hp ibu']),
+                    'mother_occupation' => $this->getRowValue($row, ['pekerjaan ibu']),
+                    'edu1_type' => $this->mapEdu1Type($this->getRowValue($row, ['jenjang pendidikan terakhir', 'pendidikan terakhir'])) ?? 'SMA/SMK',
+                    'edu1_place' => $this->getRowValue($row, ['nama sekolah universitas', 'nama sekolah/universitas', 'sekolah']),
+                    'edu1_major' => $this->getRowValue($row, ['jurusan pendidikan terakhir', 'jurusan']),
+                    'edu1_graduate_year' => $this->getRowValue($row, ['tahun lulus pendidikan terakhir', 'tahun lulus']),
                     'updated_by' => auth()->id() ?? null,
                     'created_by' => auth()->id() ?? null,
                 ];
@@ -468,23 +461,32 @@ class MahasiswaImport implements ToCollection, WithHeadingRow
         }
 
         // Convert to lowercase and trim for case-insensitive matching
-        $mahasiswaType = strtolower(trim($mahasiswaType));
+        $mahasiswaType = strtolower(trim((string)$mahasiswaType));
 
         // Define mapping patterns based on Mahasantri model
         $mappings = [
             0 => [ // Calon Mahasantri Baru
-                'calon mahasiswa baru', 'camaba', 'calon mahasiswa', 'pendaftar', 'new student'
+                'calon mahasiswa baru', 'camaba', 'calon mahasiswa', 'pendaftar', 'new student',
+                'calon mahasantri', 'calon'
             ],
             1 => [ // Mahasantri Aktif
-                'mahasiswa aktif', 'aktif', 'active', 'active student', 'mahasiswa'
+                'mahasiswa aktif', 'aktif', 'active', 'active student', 'mahasiswa',
+                'mahasantri aktif', 'mahasantri'
             ],
             2 => [ // Mahasantri Non-Aktif
-                'mahasiswa non-aktif', 'non-aktif', 'nonaktif', 'inactive', 'inactive student', 'cuti'
+                'mahasiswa non-aktif', 'non-aktif', 'nonaktif', 'inactive', 'inactive student', 'cuti',
+                'non-aktif / cuti'
             ],
             3 => [ // Mahasantri Alumni
-                'mahasiswa alumni', 'alumni', 'graduate', 'graduated', 'lulus'
+                'mahasiswa alumni', 'alumni', 'graduate', 'graduated', 'lulus',
+                'alumni / lulus'
             ]
         ];
+
+        // If numeric value supplied (0, 1, 2, 3)
+        if (is_numeric($mahasiswaType) && in_array((int)$mahasiswaType, [0, 1, 2, 3])) {
+            return (int)$mahasiswaType;
+        }
 
         // Check each mapping
         foreach ($mappings as $typeValue => $patterns) {
@@ -500,16 +502,95 @@ class MahasiswaImport implements ToCollection, WithHeadingRow
     }
 
     /**
-     * Handle password from Excel - detect if encrypted or plain text
+     * Get value from row by checking multiple candidate column keys (case/underscore/space-insensitive)
+     *
+     * @param mixed $row
+     * @param array $keys
+     * @param mixed $default
+     * @return mixed
+     */
+    private function getRowValue($row, array $keys, $default = null)
+    {
+        $rowArray = is_array($row) ? $row : (method_exists($row, 'toArray') ? $row->toArray() : (array)$row);
+
+        // 1. Fast direct check with common variants
+        foreach ($keys as $candidate) {
+            $lower = strtolower(trim((string)$candidate));
+            $variants = [
+                $lower,
+                str_replace([' ', '-', '/'], '_', $lower),
+                str_replace([' ', '-', '_', '/'], '', $lower),
+            ];
+
+            foreach ($variants as $var) {
+                if (array_key_exists($var, $rowArray) && $rowArray[$var] !== null && trim((string)$rowArray[$var]) !== '') {
+                    return is_string($rowArray[$var]) ? trim($rowArray[$var]) : $rowArray[$var];
+                }
+            }
+        }
+
+        // 2. Normalized fallback check across all available keys in row
+        foreach ($rowArray as $k => $v) {
+            if ($v === null || (is_string($v) && trim($v) === '')) {
+                continue;
+            }
+            $normKey = strtolower(preg_replace('/[^a-z0-9]/', '', (string)$k));
+            foreach ($keys as $candidate) {
+                $normCand = strtolower(preg_replace('/[^a-z0-9]/', '', (string)$candidate));
+                if ($normKey === $normCand) {
+                    return is_string($v) ? trim($v) : $v;
+                }
+            }
+        }
+
+        return $default;
+    }
+
+    /**
+     * Format Excel date value into standard Y-m-d format
+     *
+     * @param mixed $value
+     * @return string|null
+     */
+    private function formatDateValue($value)
+    {
+        if (empty($value)) {
+            return null;
+        }
+
+        if (is_numeric($value) && (float)$value > 1000) {
+            try {
+                return \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject((float)$value)->format('Y-m-d');
+            } catch (\Throwable $t) {
+                // Ignore and fall through to string parsing
+            }
+        }
+
+        try {
+            $timestamp = strtotime((string)$value);
+            if ($timestamp !== false && $timestamp > 0) {
+                return date('Y-m-d', $timestamp);
+            }
+        } catch (\Throwable $t) {
+            // Ignore
+        }
+
+        return (string)$value;
+    }
+
+    /**
+     * Handle password from Excel - detect if encrypted or plain text, or default to NIM
      * 
      * @param string|null $password
+     * @param string|null $nim
      * @return string
      */
-    private function handlePassword($password)
+    private function handlePassword($password, $nim = null)
     {
-        // If password is empty, use default
+        // If password is empty, default to NIM (or '12345678' if NIM is empty)
         if (empty($password)) {
-            return bcrypt('12345678'); // Default password
+            $defaultPassword = !empty($nim) ? trim($nim) : '12345678';
+            return bcrypt($defaultPassword);
         }
 
         $password = trim($password);
@@ -607,4 +688,75 @@ class MahasiswaImport implements ToCollection, WithHeadingRow
         return null;
     }
 
+    /**
+     * Auto-create a new Kelas if not found in master data
+     *
+     * @param string $kelasName
+     * @param \App\Models\Akademik\ProgramStudi|null $prodi
+     * @return \App\Models\Akademik\Kelas|null
+     */
+    private function autoCreateKelas($kelasName, $prodi)
+    {
+        try {
+            $baseName = trim($kelasName);
+            $jenisKelasName = 'Reguler';
+
+            if (strpos($kelasName, ' - ') !== false) {
+                $parts = explode(' - ', $kelasName, 2);
+                $baseName = trim($parts[0]);
+                $jenisKelasName = trim($parts[1]);
+            }
+
+            // Find or fallback Jenis Kelas
+            $jenisKelas = JenisKelas::whereRaw('LOWER(name) = ?', [strtolower($jenisKelasName)])->first();
+            if (!$jenisKelas) {
+                $jenisKelas = JenisKelas::where('name', 'LIKE', '%' . $jenisKelasName . '%')->first();
+            }
+            if (!$jenisKelas) {
+                $jenisKelas = JenisKelas::where('name', 'LIKE', '%Reguler%')->first() ?? JenisKelas::first();
+            }
+
+            // Find Active Tahun Akademik
+            $activeTaka = TahunAkademik::getActive() ?? TahunAkademik::latest()->first();
+            $takaId = $activeTaka ? $activeTaka->id : 1;
+
+            // Determine Prodi
+            $prodiId = $prodi ? $prodi->id : (ProgramStudi::first()?->id ?? 1);
+
+            // Double check if a class with same name and prodi already exists
+            $existing = Kelas::whereRaw('LOWER(name) = ?', [strtolower($baseName)])
+                ->where('prodi_id', $prodiId)
+                ->first();
+            if ($existing) {
+                return $existing;
+            }
+
+            // Generate clean code
+            $codeSlug = strtoupper(Str::slug($baseName, '-'));
+            $code = 'KLS-' . date('Y') . '-' . ($codeSlug ?: 'NEW') . '-' . rand(100, 999);
+            
+            // Ensure unique code
+            while (Kelas::where('code', $code)->exists()) {
+                $code = 'KLS-' . date('Y') . '-' . ($codeSlug ?: 'NEW') . '-' . rand(1000, 9999);
+            }
+
+            $newKelas = Kelas::create([
+                'taka_id' => $takaId,
+                'prodi_id' => $prodiId,
+                'jenis_kelas_id' => $jenisKelas ? $jenisKelas->id : 1,
+                'capacity' => 40,
+                'name' => $baseName,
+                'code' => $code,
+            ]);
+
+            Log::info("Auto-created new Kelas during import: ID {$newKelas->id}, Name: {$newKelas->name}, Code: {$newKelas->code}");
+            $this->importStats['warnings'][] = "Kelas baru dibuat otomatis: {$baseName} (Tahun: " . ($activeTaka->name ?? 'Aktif') . ")";
+
+            return $newKelas;
+        } catch (\Exception $e) {
+            Log::error('Failed to auto-create kelas during import: ' . $e->getMessage());
+            $this->importStats['warnings'][] = "Gagal membuat kelas otomatis '{$kelasName}': " . $e->getMessage();
+            return null;
+        }
+    }
 }

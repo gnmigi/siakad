@@ -20,7 +20,7 @@ class PengumumanController extends Controller
     public function renderPengumuman()
     {
         $user = Auth::user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Master";
         $data['pages'] = "Pengumuman";
@@ -34,7 +34,7 @@ class PengumumanController extends Controller
     public function viewPengumuman($slug)
     {
         $user = Auth::user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Master";
         $data['pages'] = "Pengumuman";
@@ -55,6 +55,7 @@ class PengumumanController extends Controller
                 'content' => 'required|string',
                 'photo' => 'required|image|mimes:jpeg,png,jpg|max:2048',
                 'status' => 'required|in:Draft,Publish,Archive',
+                'popup_until' => 'nullable|date',
                 'attachment_files.*' => 'nullable|file|mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,zip,rar|max:10240',
                 'attachment_links.*' => 'nullable|url',
                 'attachment_titles.*' => 'nullable|string|max:255'
@@ -88,6 +89,7 @@ class PengumumanController extends Controller
                 'content' => $request->content,
                 'photo' => $photoName,
                 'status' => $request->status,
+                'popup_until' => $request->popup_until,
                 'attachments' => $attachments,
                 'created_by' => Auth::id()
             ]);
@@ -114,6 +116,7 @@ class PengumumanController extends Controller
                 'content' => 'required|string',
                 'photo' => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
                 'status' => 'required|in:Draft,Publish,Archive',
+                'popup_until' => 'nullable|date',
                 'attachment_files.*' => 'nullable|file|mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,zip,rar|max:10240',
                 'attachment_links.*' => 'nullable|url',
                 'attachment_titles.*' => 'nullable|string|max:255'
@@ -139,6 +142,7 @@ class PengumumanController extends Controller
                 'slug' => $slug,
                 'content' => $request->content,
                 'status' => $request->status,
+                'popup_until' => $request->popup_until,
                 'attachments' => $attachments,
                 'updated_by' => Auth::id()
             ];
@@ -214,7 +218,7 @@ class PengumumanController extends Controller
             foreach ($request->file('attachment_files') as $index => $file) {
                 if ($file && $file->isValid()) {
                     $originalName = $file->getClientOriginalName();
-                    $extension = $file->getClientOriginalExtension();
+                    $extension = $file->extension() ?: 'bin';
                     $fileName = time() . '-' . $code . '-' . $index . '-' . uniqid() . '.' . $extension;
                     
                     // Store file

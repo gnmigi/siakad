@@ -62,6 +62,9 @@ class NotificationService
     {
         try {
             $mahasiswa = $transaction->mahasiswa;
+            if (!$mahasiswa) {
+                return false;
+            }
             
             // Email notification
             if ($mahasiswa->email) {
@@ -73,11 +76,22 @@ class NotificationService
                 $this->sendPaymentVerifiedWhatsApp($transaction);
             }
 
-            // In-app notification
-            $this->createInAppNotification($mahasiswa->user_id ?? null, [
+            $tagihanName = $transaction->tagihan->name ?? ($transaction->tagihan->desc ?? 'Tagihan Kuliah');
+            $receiptUrl = \Illuminate\Support\Facades\Route::has('mahasiswa.payment.view-receipt')
+                ? route('mahasiswa.payment.view-receipt', $transaction->id)
+                : (\Illuminate\Support\Facades\Route::has('mahasiswa.payment.history') ? route('mahasiswa.payment.history') : url('/mahasiswa/payment'));
+
+            // In-app notification directed to print/view receipt
+            \App\Models\InAppNotification::create([
+                'user_id' => $mahasiswa->id,
+                'user_type' => get_class($mahasiswa),
+                'target_role' => 'mahasiswa',
                 'type' => 'payment_verified',
-                'title' => 'Pembayaran Terverifikasi',
-                'message' => "Pembayaran {$transaction->tagihan->name} telah berhasil diverifikasi. Kwitansi dapat diunduh melalui dashboard Anda.",
+                'title' => 'Pembayaran Berhasil Diverifikasi',
+                'message' => "Pembayaran {$tagihanName} telah berhasil diverifikasi. Silakan klik di sini untuk cetak kwitansi pembayaran.",
+                'url' => $receiptUrl,
+                'icon' => 'fas fa-receipt',
+                'color' => 'green',
                 'data' => [
                     'transaction_id' => $transaction->id,
                     'transaction_code' => $transaction->transaction_code,
@@ -167,33 +181,7 @@ class NotificationService
             }
 
             // Send WA notification to admin if enabled
-            $webSetting = WebSetting::first();
-            if ($webSetting && $webSetting->wa_admin_payment_notification_enabled && !empty($webSetting->wa_finance_numbers)) {
-                $mhsName = $transaction->mahasiswa->name ?? 'Mahasantri';
-                $mhsNim = $transaction->mahasiswa->numb_nim ?? '-';
-                $tagihanName = $transaction->tagihan->group->name ?? $transaction->tagihan->name ?? 'Tagihan Kuliah';
-                $totalAmt = number_format($transaction->total_amount, 0, ',', '.');
-                $paidAmt = number_format($verification->verified_amount ?? $transaction->paid_amount ?? 0, 0, ',', '.');
-
-                $waMessage = "📢 *NOTIFIKASI PEMBAYARAN BARU* (Untuk Admin Keuangan)\n\n" .
-                             "Halo Admin Keuangan,\n\n" .
-                             "Ada pengajuan verifikasi pembayaran baru yang memerlukan persetujuan Anda:\n" .
-                             "👤 *Nama:* {$mhsName}\n" .
-                             "🆔 *NIM:* {$mhsNim}\n" .
-                             "📋 *Tagihan:* {$tagihanName}\n" .
-                             "💰 *Nominal Tagihan:* Rp {$totalAmt}\n" .
-                             "💵 *Jumlah Dibayar:* Rp {$paidAmt}\n\n" .
-                             "Silakan cek dashboard SIAKAD Anda untuk memverifikasi transaksi ini.\n\n" .
-                             "_Pesan otomatis dari SIAKAD._";
-
-                $adminNumbers = explode(',', $webSetting->wa_finance_numbers);
-                foreach ($adminNumbers as $number) {
-                    $cleanNumber = trim($number);
-                    if (!empty($cleanNumber)) {
-                        $this->sendWhatsApp($cleanNumber, $waMessage);
-                    }
-                }
-            }
+            $this->notifyAdminWaNewVerification($verification, false);
 
             return true;
 
@@ -204,6 +192,129 @@ class NotificationService
             ]);
             return false;
         }
+    }
+
+    /**
+     * Queue WhatsApp notification (with receipt media_path if available) to registered Finance Admins.
+     */
+    public function notifyAdminWaNewVerification(PaymentVerification $verification, bool $bypassDedup = false): array
+    {
+        $verification->loadMissing([
+            'paymentTransaction.mahasiswa',
+            'paymentTransaction.tagihan.group.billingTemplate',
+            'paymentTransaction.bankAccount',
+        ]);
+
+        $transaction = $verification->paymentTransaction;
+        if (!$transaction) {
+            return [
+                'success' => false,
+                'sent_count' => 0,
+                'has_media' => false,
+                'message' => 'Data transaksi untuk verifikasi ini tidak ditemukan.',
+            ];
+        }
+
+        $webSetting = WebSetting::first();
+        if (!$webSetting || empty($webSetting->wa_finance_numbers)) {
+            return [
+                'success' => false,
+                'sent_count' => 0,
+                'has_media' => false,
+                'message' => 'Daftar nomor WhatsApp Admin Keuangan (wa_finance_numbers) belum diisi di Pengaturan Web.',
+            ];
+        }
+
+        if (!$bypassDedup && !$webSetting->wa_admin_payment_notification_enabled) {
+            return [
+                'success' => false,
+                'sent_count' => 0,
+                'has_media' => false,
+                'message' => 'Notifikasi WA admin pembayaran sedang dinonaktifkan di Pengaturan Web.',
+            ];
+        }
+
+        $mhsName = $transaction->mahasiswa->name ?? 'Mahasantri';
+        $mhsNim = $transaction->mahasiswa->numb_nim ?? '-';
+        $tagihanName = !empty(trim($transaction->tagihan->desc ?? ''))
+            ? trim($transaction->tagihan->desc)
+            : ($transaction->tagihan->group->billingTemplate->name ?? $transaction->tagihan->group->name ?? 'Tagihan Kuliah');
+        $totalAmt = number_format($transaction->total_amount, 0, ',', '.');
+        $paidAmt = number_format($verification->verified_amount ?? $transaction->paid_amount ?? 0, 0, ',', '.');
+        $verCode = $verification->verification_code ?? '-';
+        $trxCode = $transaction->transaction_code ?? '-';
+        $senderName = trim((string)($verification->sender_name ?? ''));
+        $senderAcc = trim((string)($verification->sender_account ?? ''));
+        $bankRef = trim((string)($verification->bank_reference ?? ''));
+        $payDate = $verification->payment_date
+            ? \Carbon\Carbon::parse($verification->payment_date)->format('d/m/Y H:i')
+            : ($verification->created_at ? \Carbon\Carbon::parse($verification->created_at)->format('d/m/Y H:i') : now()->format('d/m/Y H:i'));
+        $notes = trim((string)($verification->notes ?? ''));
+        $queueUrl = \Illuminate\Support\Facades\Route::has('root.keuangan.pembayaran-manual-verification-queue')
+            ? route('root.keuangan.pembayaran-manual-verification-queue')
+            : url('/web-admin/keuangan/pembayaran-manual/verifikasi');
+
+        $detailLines = "";
+        if ($transaction->bankAccount) {
+            $bankName = $transaction->bankAccount->bank_name ?? 'Bank';
+            $accNumber = $transaction->bankAccount->account_number ?? '-';
+            $accName = $transaction->bankAccount->account_name ?? '';
+            $detailLines .= "🏧 *Rekening Tujuan:* {$bankName} ({$accNumber})" . ($accName !== '' ? " a.n. {$accName}" : "") . "\n";
+        }
+        if ($senderName !== '') {
+            $detailLines .= "🏦 *Pengirim:* {$senderName}" . ($senderAcc !== '' ? " ({$senderAcc})" : "") . "\n";
+        }
+        if ($bankRef !== '') {
+            $detailLines .= "🔖 *Ref Struk/Bank:* {$bankRef}\n";
+        }
+        $detailLines .= "📅 *Tanggal:* {$payDate}\n";
+        if ($notes !== '') {
+            $detailLines .= "📝 *Catatan:* {$notes}\n";
+        }
+
+        $waMessage = "📢 *NOTIFIKASI PEMBAYARAN BARU* (Admin Keuangan)\n\n" .
+                     "Ada pengajuan verifikasi transfer yang memerlukan persetujuan Anda:\n" .
+                     "🔐 *Kode Verifikasi:* {$verCode}\n" .
+                     "🧾 *Kode Transaksi:* {$trxCode}\n" .
+                     "👤 *Nama:* {$mhsName}\n" .
+                     "🆔 *NIM:* {$mhsNim}\n" .
+                     "📋 *Tagihan:* {$tagihanName}\n" .
+                     "💰 *Nominal Tagihan:* Rp {$totalAmt}\n" .
+                     "💵 *Jumlah Dibayar:* Rp {$paidAmt}\n" .
+                     $detailLines . "\n" .
+                     "⚠️ *PENTING:* Sebelum ACC/Verifikasi, cek mutasi rekening tujuan dan *pastikan Anda benar-benar telah menerima uangnya*.\n\n" .
+                     "✅ *Konfirmasi langsung via WA:*\n" .
+                     "• Balas (reply) pesan ini dengan *ACC* atau *TOLAK <alasan>*\n" .
+                     "• Atau ketik: *ACC {$verCode}* / *TOLAK {$verCode} <alasan>*\n\n" .
+                     "🔗 *Verifikasi di SIAKAD:*\n{$queueUrl}\n\n" .
+                     "_Pesan otomatis dari SIAKAD._";
+
+        $sentCount = 0;
+        $adminNumbers = explode(',', $webSetting->wa_finance_numbers);
+        foreach ($adminNumbers as $number) {
+            $cleanNumber = trim($number);
+            if (empty($cleanNumber)) continue;
+
+            $cleanDigits = preg_replace('/[^0-9]/', '', $cleanNumber);
+            $dedupKey = "wa_admin_fin_verif_{$verification->id}_{$cleanDigits}";
+
+            if (!$bypassDedup && \Illuminate\Support\Facades\Cache::has($dedupKey)) {
+                continue;
+            }
+
+            $this->sendWhatsApp($cleanNumber, $waMessage, $verification->proof_file ?: null);
+            \Illuminate\Support\Facades\Cache::put($dedupKey, true, 60);
+            $sentCount++;
+        }
+
+        return [
+            'success' => $sentCount > 0,
+            'sent_count' => $sentCount,
+            'has_media' => !empty($verification->proof_file),
+            'message' => $sentCount > 0
+                ? "Notifikasi WA ({$verCode}) dimasukkan ke antrean pengiriman untuk {$sentCount} nomor admin keuangan."
+                : 'Tidak ada nomor admin keuangan valid yang menerima antrean.',
+        ];
     }
 
     /**
@@ -233,17 +344,141 @@ class NotificationService
                 $adminNumbers = explode(',', $webSetting->wa_admin_numbers);
                 foreach ($adminNumbers as $number) {
                     $cleanNumber = trim($number);
-                    if (!empty($cleanNumber)) {
-                        $this->sendWhatsApp($cleanNumber, $message);
+                    if (empty($cleanNumber)) continue;
+
+                    $cleanDigits = preg_replace('/[^0-9]/', '', $cleanNumber);
+                    $cooldownKey = "wa_admin_krs_cooldown_" . $cleanDigits;
+                    $countKey = "wa_admin_krs_count_" . $cleanDigits;
+
+                    // Jika masih dalam masa cooldown 3 menit, akumulasikan counter tanpa spam WA admin
+                    if (\Illuminate\Support\Facades\Cache::has($cooldownKey)) {
+                        \Illuminate\Support\Facades\Cache::increment($countKey);
+                        Log::info("⏳ KRS admin WA notification throttled for {$cleanNumber}. Incrementing batch count.");
+                        continue;
                     }
+
+                    $accumulatedCount = (int) \Illuminate\Support\Facades\Cache::pull($countKey, 0);
+                    $extraInfo = $accumulatedCount > 0 
+                        ? "\n\n📌 *Catatan:* Terdapat {$accumulatedCount} pengajuan KRS lain yang masuk dalam beberapa menit terakhir." 
+                        : "";
+
+                    $this->sendWhatsApp($cleanNumber, $message . $extraInfo);
+
+                    // Pasang cooldown 3 menit (180 detik)
+                    \Illuminate\Support\Facades\Cache::put($cooldownKey, true, 180);
                 }
             }
+
+            // Create In-App Notification for Admin
+            try {
+                $mahasiswa = $krs->mahasiswa;
+                $mhsName = $mahasiswa->name ?? 'Mahasantri';
+                $mhsNim = $mahasiswa->numb_nim ?? '-';
+                $semester = $krs->semester;
+                $totalSks = $krs->total_sks ?? 0;
+                $krsUrl = \Illuminate\Support\Facades\Route::has('root.akademik.krs-render') 
+                    ? route('root.akademik.krs-render', ['search' => $mhsNim]) 
+                    : url('/web-admin/akademik/krs');
+
+                \App\Models\InAppNotification::create([
+                    'target_role' => 'admin',
+                    'type' => 'krs_submitted',
+                    'title' => 'Pengajuan KRS Baru',
+                    'message' => "{$mhsName} ({$mhsNim}) mengajukan KRS Semester {$semester} ({$totalSks} SKS)",
+                    'url' => $krsUrl,
+                    'icon' => 'fas fa-file-signature',
+                    'color' => 'red',
+                    'data' => [
+                        'krs_id' => $krs->id,
+                        'name' => $mhsName,
+                        'nim' => $mhsNim,
+                        'semester' => $semester,
+                        'total_sks' => $totalSks,
+                    ]
+                ]);
+            } catch (\Exception $e) {
+                Log::error('InApp KRS Notification Error: ' . $e->getMessage());
+            }
+
             return true;
         } catch (Exception $e) {
             Log::error('KRS Submission Admin Notification Error: ' . $e->getMessage(), [
                 'krs_id' => $krs->id,
                 'error' => $e->getTraceAsString()
             ]);
+            return false;
+        }
+    }
+
+    /**
+     * Notify student about KRS approved
+     */
+    public function notifyStudentKrsApproved(\App\Models\Mahasantri\KrsMahasiswa $krs)
+    {
+        try {
+            $mahasiswa = $krs->mahasiswa;
+            if (!$mahasiswa) return false;
+
+            $krsUrl = \Illuminate\Support\Facades\Route::has('mahasiswa.krs.index')
+                ? route('mahasiswa.krs.index', ['semester' => $krs->semester])
+                : url('/mahasiswa/krs');
+
+            \App\Models\InAppNotification::create([
+                'user_id' => $mahasiswa->id,
+                'user_type' => get_class($mahasiswa),
+                'target_role' => 'mahasiswa',
+                'type' => 'krs_approved',
+                'title' => 'KRS Disetujui',
+                'message' => "KRS Anda untuk Semester {$krs->semester} ({$krs->total_sks} SKS) telah disetujui oleh Admin.",
+                'url' => $krsUrl,
+                'icon' => 'fas fa-check-circle',
+                'color' => 'green',
+                'data' => [
+                    'krs_id' => $krs->id,
+                    'semester' => $krs->semester,
+                ]
+            ]);
+
+            return true;
+        } catch (\Exception $e) {
+            Log::error('KRS Approved Notification Error: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Notify student about KRS rejected
+     */
+    public function notifyStudentKrsRejected(\App\Models\Mahasantri\KrsMahasiswa $krs, $reason)
+    {
+        try {
+            $mahasiswa = $krs->mahasiswa;
+            if (!$mahasiswa) return false;
+
+            $krsUrl = \Illuminate\Support\Facades\Route::has('mahasiswa.krs.index')
+                ? route('mahasiswa.krs.index', ['semester' => $krs->semester])
+                : url('/mahasiswa/krs');
+
+            \App\Models\InAppNotification::create([
+                'user_id' => $mahasiswa->id,
+                'user_type' => get_class($mahasiswa),
+                'target_role' => 'mahasiswa',
+                'type' => 'krs_rejected',
+                'title' => 'KRS Perlu Revisi',
+                'message' => "KRS Anda untuk Semester {$krs->semester} ditolak/perlu revisi. Alasan: {$reason}",
+                'url' => $krsUrl,
+                'icon' => 'fas fa-exclamation-circle',
+                'color' => 'red',
+                'data' => [
+                    'krs_id' => $krs->id,
+                    'semester' => $krs->semester,
+                    'reason' => $reason,
+                ]
+            ]);
+
+            return true;
+        } catch (\Exception $e) {
+            Log::error('KRS Rejected Notification Error: ' . $e->getMessage());
             return false;
         }
     }
@@ -777,18 +1012,49 @@ class NotificationService
     /**
      * Send WhatsApp message via configured gateway
      */
-    private function sendWhatsApp($recipient, $message)
+    private function sendWhatsApp($recipient, $message, $mediaPath = null)
     {
+        if (empty($recipient) || empty($message)) {
+            return false;
+        }
+
+        // 1. Antrekan ke tabel wa_outbox untuk diambil oleh worker bot (Polling pattern)
+        // PENTING: Pertahankan JID @lid jika penerima menggunakan format LID
+        $targetNumber = trim($recipient);
+        if (!str_contains($targetNumber, '@')) {
+            $cleanNumber = preg_replace('/[^0-9]/', '', $targetNumber);
+            if (str_starts_with($cleanNumber, '0')) {
+                $cleanNumber = '62' . substr($cleanNumber, 1);
+            }
+            $targetNumber = $cleanNumber ?: $recipient;
+        }
+
+        try {
+            $outboxPayload = [
+                'number' => $targetNumber,
+                'text' => $message,
+                'status' => 'pending',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ];
+            if (!empty($mediaPath) && \Illuminate\Support\Facades\Schema::hasColumn('wa_outbox', 'media_path')) {
+                $outboxPayload['media_path'] = $mediaPath;
+            }
+            \Illuminate\Support\Facades\DB::table('wa_outbox')->insert($outboxPayload);
+            \Illuminate\Support\Facades\Log::info('📥 WhatsApp message queued into wa_outbox', [
+                'recipient' => $targetNumber,
+                'has_media' => !empty($mediaPath),
+            ]);
+        } catch (\Exception $dbEx) {
+            \Illuminate\Support\Facades\Log::warning('⚠️ Failed to queue message into wa_outbox: ' . $dbEx->getMessage());
+        }
+
         $gatewayUrl = config('services.whatsapp.url');
         $apiKey = config('services.whatsapp.api_key');
         $instance = config('services.whatsapp.instance', 'siakad_instance');
 
-        if (empty($gatewayUrl) || empty($recipient)) {
-            Log::info('📭 WA Gateway or recipient not configured. Message:', [
-                'recipient' => $recipient,
-                'message' => $message
-            ]);
-            return false;
+        if (empty($gatewayUrl)) {
+            return true;
         }
 
         try {
@@ -804,7 +1070,8 @@ class NotificationService
                 $headers['apikey'] = $apiKey;
             }
 
-            $response = \Illuminate\Support\Facades\Http::timeout(10)
+            $response = \Illuminate\Support\Facades\Http::timeout(2)
+                ->connectTimeout(1)
                 ->withHeaders($headers)
                 ->post($apiUrl, [
                     'number' => $recipient,
@@ -890,6 +1157,10 @@ class NotificationService
             }
         }
 
+        $receiptUrl = \Illuminate\Support\Facades\Route::has('mahasiswa.payment.view-receipt')
+            ? route('mahasiswa.payment.view-receipt', $transaction->id)
+            : url('/mahasiswa/payment');
+
         $message = "✅ *PEMBAYARAN TERVERIFIKASI*\n\n" .
                    "Halo {$transaction->mahasiswa->name},\n\n" .
                    "Pembayaran Anda telah berhasil diverifikasi:\n" .
@@ -897,7 +1168,8 @@ class NotificationService
                    "💰 Jumlah: Rp " . number_format($paidAmount, 0, ',', '.') . "\n" .
                    "📌 Status Tagihan: {$statusText}{$remainingText}\n" .
                    "📅 Tanggal: {$verifiedAtText}\n\n" .
-                   "Kwitansi dapat diunduh melalui dashboard Anda.\n\n" .
+                   "📄 *Cetak Kwitansi:* Silakan buka tautan berikut untuk melihat dan mencetak kwitansi pembayaran Anda:\n" .
+                   "{$receiptUrl}\n\n" .
                    "_Pesan otomatis dari sistem._";
 
         $this->sendWhatsApp($phone, $message);
@@ -943,18 +1215,22 @@ class NotificationService
     {
         if (!$userId) return;
 
-        // Implement in-app notification creation
-        // This could be stored in database or sent via broadcasting
-        /*
-        Notification::create([
-            'user_id' => $userId,
-            'type' => $data['type'],
-            'title' => $data['title'],
-            'message' => $data['message'],
-            'data' => json_encode($data['data']),
-            'read_at' => null,
-        ]);
-        */
+        try {
+            \App\Models\InAppNotification::create([
+                'user_id' => $userId,
+                'user_type' => \App\Models\User::class,
+                'target_role' => $data['target_role'] ?? 'admin',
+                'type' => $data['type'] ?? 'system',
+                'title' => $data['title'] ?? 'Notifikasi',
+                'message' => $data['message'] ?? '',
+                'url' => $data['url'] ?? null,
+                'icon' => $data['icon'] ?? 'fas fa-bell',
+                'color' => $data['color'] ?? 'blue',
+                'data' => $data['data'] ?? null,
+            ]);
+        } catch (\Exception $e) {
+            Log::error('Failed creating in-app notification: ' . $e->getMessage());
+        }
     }
 
     /**

@@ -3,11 +3,10 @@
 namespace App\Traits;
 
 use App\Models\Pengaturan\LogAktivitas;
+use App\Services\LogAktivitasService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Request;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Config;
 use App\Models\Pengaturan\ActivityLogChange;
 use App\Jobs\ProcessActivityLog;
 
@@ -47,7 +46,11 @@ trait HasLogAktivitas
 
     protected static function logAktivitas($model, $action)
     {
-        if ($model instanceof LogAktivitas || get_class($model) === 'App\Models\Pengaturan\LogAktivitas') {
+        if (LogAktivitasService::$muted || $model instanceof LogAktivitas || get_class($model) === 'App\Models\Pengaturan\LogAktivitas') {
+            return;
+        }
+
+        if (method_exists($model, 'shouldLogAktivitas') && !$model->shouldLogAktivitas($action)) {
             return;
         }
 
@@ -97,32 +100,8 @@ trait HasLogAktivitas
                  }
             }
             
-            // Get model ID safely
-            $modelId = method_exists($model, 'getKey') ? $model->getKey() : ($model->getAttribute('id') ?? 'N/A');
-            
-            Log::info('HasLogAktivitas: Processing Update Changes', [
-                'model' => get_class($model),
-                'id' => $modelId,
-                'dirty_keys' => array_keys($dirty),
-                'attributes_to_log_count' => count($attributesToLog)
-            ]);
-
             foreach ($attributesToLog as $key => $newValue) {
                 $oldValue = $original[$key] ?? null;
-
-                // Log details of each attribute change being processed
-            // Get model ID safely
-            $modelId = method_exists($model, 'getKey') ? $model->getKey() : ($model->getAttribute('id') ?? 'N/A');
-            
-            Log::info('HasLogAktivitas: Processing Attribute Change', [
-                'model' => get_class($model),
-                'id' => $modelId,
-                'field' => $key,
-                'old_value_type' => gettype($oldValue),
-                'old_value_size' => is_string($oldValue) ? strlen($oldValue) : null,
-                'new_value_type' => gettype($newValue),
-                'new_value_size' => is_string($newValue) ? strlen($newValue) : null,
-            ]);
 
                 if ($oldValue != $newValue) {
                      $changesToLog[] = [
@@ -177,9 +156,8 @@ trait HasLogAktivitas
         }
 
         if (!empty($changesToLog)) {
-            // Get model ID safely
             $modelId = method_exists($model, 'getKey') ? $model->getKey() : ($model->getAttribute('id') ?? null);
-            
+
             ProcessActivityLog::dispatch(
                 $authenticatedUserId,
                 $authenticatedUserType,
@@ -189,21 +167,103 @@ trait HasLogAktivitas
                 $changesToLog,
                 static::getClientIp(),
                 Request::userAgent(),
-                static::getLogDescription($model, $action)
+                static::getLogDescription($model, $action, $changesToLog)
             );
         }
     }
 
-    protected static function getLogDescription($model, $action)
+    protected static function getLogDescription($model, $action, array $changesToLog = [])
     {
-        $modelName = class_basename($model);
-        $descriptions = [
-            'create' => "Membuat data {$modelName} baru",
-            'update' => "Mengubah data {$modelName}",
-            'delete' => "Menghapus data {$modelName}"
+        $modelLabels = [
+            'PaymentTransaction' => 'Transaksi Pembayaran',
+            'TagihanKuliah' => 'Tagihan Kuliah',
+            'TagihanKuliahGroup' => 'Grup Tagihan Kuliah',
+            'BillingTemplate' => 'Template Tagihan',
+            'PaymentVerification' => 'Verifikasi Pembayaran',
+            'PaymentMethod' => 'Metode Pembayaran',
+            'BankAccount' => 'Rekening Bank',
+            'Saldo' => 'Catatan Saldo',
+            'Mahasantri' => 'Data Mahasantri',
+            'Dosen' => 'Data Dosen / Asdos',
+            'User' => 'Akun Admin / Staff',
+            'Fakultas' => 'Fakultas',
+            'MataKuliah' => 'Mata Kuliah',
+            'ProgramStudi' => 'Program Studi',
+            'TakhassusProgramStudi' => 'Program Studi Takhassus',
+            'TahunAkademik' => 'Tahun Akademik',
+            'Kurikulum' => 'Kurikulum',
+            'Kelas' => 'Kelas',
+            'JenisKelas' => 'Jenis Kelas',
+            'WaktuKuliah' => 'Waktu Kuliah',
+            'JadwalKuliah' => 'Jadwal Kuliah',
+            'KrsMahasiswa' => 'KRS Mahasantri',
+            'MahasiswaBeasiswa' => 'Beasiswa Mahasantri',
+            'Absensi' => 'Absensi Pegawai',
+            'Barang' => 'Data Barang',
+            'Gedung' => 'Gedung',
+            'InventarisBarang' => 'Inventaris Barang',
+            'KategoriBarang' => 'Kategori Barang',
+            'MutasiBarang' => 'Mutasi Barang',
+            'PengadaanBarang' => 'Pengadaan Barang',
+            'Ruang' => 'Ruang',
+            'DokumenPMB' => 'Dokumen PMB',
+            'Pendaftar' => 'Data Pendaftar PMB',
+            'GelombangPendaftaran' => 'Gelombang Pendaftaran',
+            'WebSetting' => 'Pengaturan Sistem',
+            'Berita' => 'Berita',
+            'Pengumuman' => 'Pengumuman',
+            'Galeri' => 'Galeri',
+            'GaleriFoto' => 'Foto Galeri',
+            'Kategori' => 'Kategori Publikasi',
         ];
 
-        return $descriptions[$action] ?? '';
+        $classShort = class_basename($model);
+        $label = $modelLabels[$classShort] ?? $classShort;
+
+        $verb = match ($action) {
+            'create' => 'Menambahkan',
+            'update' => 'Mengubah',
+            'delete' => 'Menghapus',
+            default => ucfirst($action),
+        };
+
+        $subjectParts = [];
+        foreach (['transaction_code', 'name', 'nama', 'title', 'judul', 'desc', 'numb_nim', 'nim', 'code'] as $attr) {
+            $val = $model->getAttribute($attr);
+            if (!empty($val) && is_scalar($val)) {
+                $subjectParts[] = trim((string) $val);
+                if (count($subjectParts) >= 2) {
+                    break;
+                }
+            }
+        }
+
+        if ($classShort === 'PaymentTransaction') {
+            $mhsName = $model->relationLoaded('mahasiswa') ? ($model->mahasiswa->name ?? null) : null;
+            $amt = $model->getAttribute('paid_amount') ?: $model->getAttribute('total_amount') ?: $model->getAttribute('amount');
+            if ($mhsName) {
+                $subjectParts[] = $mhsName;
+            }
+            if ($amt !== null && (float) $amt > 0) {
+                $subjectParts[] = 'Rp ' . number_format((float) $amt, 0, ',', '.');
+            }
+            if (!empty($model->getAttribute('status'))) {
+                $subjectParts[] = '[' . $model->getAttribute('status') . ']';
+            }
+        } elseif ($classShort === 'KrsMahasiswa') {
+            $mhsName = $model->relationLoaded('mahasiswa') ? ($model->mahasiswa->name ?? null) : null;
+            $sem = $model->getAttribute('semester');
+            if ($mhsName) {
+                $subjectParts[] = $mhsName;
+            }
+            if ($sem) {
+                $subjectParts[] = 'Semester ' . $sem;
+            }
+        }
+
+        $desc = trim($verb . ' ' . $label . (!empty($subjectParts) ? ': ' . implode(' — ', array_unique($subjectParts)) : ''));
+
+        return mb_substr($desc, 0, 240);
     }
 
     public function activityLogs()

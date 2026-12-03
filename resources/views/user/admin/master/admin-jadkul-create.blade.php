@@ -413,7 +413,7 @@
 </div>
 @endsection
 @section('custom-js')
-<script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
+<script src="{{ asset('dist/assets/extensions/jquery/jquery.min.js') }}"></script>
 <script>
 $(document).ready(function(){
     // Event saat mata kuliah dipilih

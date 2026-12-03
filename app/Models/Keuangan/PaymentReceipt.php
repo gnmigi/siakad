@@ -4,13 +4,12 @@ namespace App\Models\Keuangan;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use App\Traits\HasLogAktivitas;
 use App\Models\Mahasantri;
 use App\Models\Keuangan\TagihanKuliah;
 
 class PaymentReceipt extends Model
 {
-    use SoftDeletes, HasLogAktivitas;
+    use SoftDeletes;
 
     protected $table = 'payment_receipts';
     protected $guarded = [];
@@ -181,9 +180,10 @@ class PaymentReceipt extends Model
         return 'Rp ' . number_format($this->amount, 0, ',', '.');
     }
 
-    public function getAmountInWords()
+    public function getAmountInWords($amount = null)
     {
-        return $this->amount_words ?: $this->convertToWords($this->amount);
+        $targetAmount = $amount !== null ? $amount : $this->amount;
+        return ($this->amount_words && $amount === null) ? $this->amount_words : $this->convertToWords($targetAmount);
     }
 
     public function getPdfUrlAttribute()
@@ -278,34 +278,138 @@ class PaymentReceipt extends Model
     {
         $prefix = 'RCP';
         $date = now()->format('Ymd');
-        $sequence = static::whereDate('created_at', today())->count() + 1;
-        $paddedSequence = str_pad($sequence, 4, '0', STR_PAD_LEFT);
         
-        return $prefix . $date . $paddedSequence;
+        // Find highest sequence today (including soft-deleted rows)
+        $latest = static::withTrashed()
+            ->where('receipt_number', 'like', $prefix . $date . '%')
+            ->orderBy('receipt_number', 'desc')
+            ->value('receipt_number');
+            
+        $nextSequence = 1;
+        if ($latest && preg_match('/^' . preg_quote($prefix . $date, '/') . '(\d+)$/', $latest, $matches)) {
+            $nextSequence = (int)$matches[1] + 1;
+        }
+
+        // Loop safety to guarantee absolute uniqueness
+        do {
+            $number = $prefix . $date . str_pad($nextSequence, 4, '0', STR_PAD_LEFT);
+            $nextSequence++;
+        } while (static::withTrashed()->where('receipt_number', $number)->exists());
+
+        return $number;
     }
 
     public static function generateReceiptCode()
     {
         $prefix = 'KWT';
         $date = now()->format('Ymd');
-        $random = strtoupper(substr(md5(uniqid()), 0, 6));
-        
-        return $prefix . $date . $random;
+
+        do {
+            $random = strtoupper(substr(md5(uniqid(mt_rand(), true)), 0, 6));
+            $code = $prefix . $date . $random;
+        } while (static::withTrashed()->where('receipt_code', $code)->exists());
+
+        return $code;
     }
 
     public static function createFromTransaction(PaymentTransaction $transaction)
     {
+        $paidAmount = (int) ($transaction->paid_amount ?: $transaction->total_amount ?: $transaction->amount ?: 0);
+        $tagihanName = $transaction->tagihan->desc ?? $transaction->tagihan->name ?? 'Tagihan Akademik';
+        $isCicilan = ($transaction->tagihan && in_array(strtolower($transaction->tagihan->status), ['cicilan']))
+            || ($transaction->paid_amount > 0 && $transaction->paid_amount < ($transaction->total_amount ?: $transaction->amount));
+
         return static::create([
             'receipt_number' => static::generateReceiptNumber(),
             'receipt_code' => static::generateReceiptCode(),
             'payment_transaction_id' => $transaction->id,
             'mahasiswa_id' => $transaction->mahasiswa_id,
             'tagihan_id' => $transaction->tagihan_id,
-            'amount' => $transaction->total_amount,
+            'amount' => $paidAmount,
             'amount_words' => '', // Will be generated when needed
-            'description' => 'Pembayaran ' . ($transaction->tagihan->name ?? 'Tagihan Akademik'),
+            'description' => 'Pembayaran ' . $tagihanName . ($isCicilan ? ' (Cicilan)' : ''),
             'receipt_type' => self::TYPE_DIGITAL,
             'status' => self::STATUS_DRAFT,
+        ]);
+    }
+
+    /**
+     * Create or retrieve a receipt for a 100% scholarship tagihan (Rp 0 paid).
+     */
+    public static function createOrGetBeasiswaReceipt(TagihanKuliah $tagihan)
+    {
+        $existing = static::where('tagihan_id', $tagihan->id)->first();
+        if ($existing) {
+            return $existing;
+        }
+
+        $transaction = PaymentTransaction::where('tagihan_id', $tagihan->id)->first();
+        if (!$transaction) {
+            $beasiswaMethod = PaymentMethod::firstOrCreate(
+                ['code' => 'BEASISWA'],
+                [
+                    'name' => 'Beasiswa',
+                    'type' => 'scholarship',
+                    'provider' => 'internal',
+                    'description' => 'Pembebasan biaya melalui program beasiswa',
+                    'is_active' => 1,
+                    'auto_verify' => 1,
+                    'fee_percentage' => 0,
+                    'fee_fixed' => 0,
+                    'sort_order' => 99
+                ]
+            );
+
+            $origAmount = (int) ($tagihan->original_amount ?: $tagihan->amount);
+            $beasiswaDesc = $tagihan->beasiswa_keterangan ?: ($tagihan->beasiswa_label_publik ?: 'Beasiswa Penuh 100%');
+
+            $transaction = PaymentTransaction::create([
+                'transaction_code' => PaymentTransaction::generateTransactionCode(),
+                'invoice_number' => PaymentTransaction::generateInvoiceNumber(),
+                'mahasiswa_id' => $tagihan->mahasiswa_id,
+                'tagihan_id' => $tagihan->id,
+                'payment_method_id' => $beasiswaMethod->id,
+                'bank_account_id' => null,
+                'amount' => $origAmount,
+                'fee_amount' => 0,
+                'total_amount' => $origAmount,
+                'paid_amount' => 0,
+                'status' => 'verified',
+                'paid_at' => $tagihan->paid_at ?: $tagihan->created_at,
+                'verified_at' => $tagihan->paid_at ?: $tagihan->created_at,
+                'is_manual' => true,
+                'notes' => 'Pembebasan Biaya 100% - Program Beasiswa: ' . $beasiswaDesc,
+                'metadata' => [
+                    'is_beasiswa' => true,
+                    'beasiswa_persen' => $tagihan->beasiswa_persen ?? 100,
+                    'beasiswa_keterangan' => $beasiswaDesc,
+                    'original_amount' => $origAmount,
+                    'potongan_beasiswa' => $tagihan->potongan_beasiswa ?: $origAmount,
+                ]
+            ]);
+        }
+
+        $tagihanName = $tagihan->desc ?? $tagihan->name ?? 'Tagihan Akademik';
+        $beasiswaDesc = $tagihan->beasiswa_keterangan ?: ($tagihan->beasiswa_label_publik ?: 'Beasiswa Penuh 100%');
+
+        return static::create([
+            'receipt_number' => static::generateReceiptNumber(),
+            'receipt_code' => static::generateReceiptCode(),
+            'payment_transaction_id' => $transaction->id,
+            'mahasiswa_id' => $tagihan->mahasiswa_id,
+            'tagihan_id' => $tagihan->id,
+            'amount' => 0,
+            'amount_words' => 'Nol Rupiah (Pembebasan Biaya 100%)',
+            'description' => 'Pembebasan Biaya ' . $tagihanName . ' (' . $beasiswaDesc . ')',
+            'receipt_type' => self::TYPE_DIGITAL,
+            'status' => self::STATUS_GENERATED,
+            'receipt_data' => [
+                'is_beasiswa' => true,
+                'beasiswa_persen' => $tagihan->beasiswa_persen ?? 100,
+                'beasiswa_keterangan' => $beasiswaDesc,
+                'original_amount' => $tagihan->original_amount ?? $tagihan->amount,
+                'potongan_beasiswa' => $tagihan->potongan_beasiswa ?? $tagihan->original_amount,
+            ]
         ]);
     }
 
@@ -317,7 +421,7 @@ class PaymentReceipt extends Model
     {
         $verifiedTransactions = PaymentTransaction::query()
             ->where('tagihan_id', $tagihan->id)
-            ->where('status', PaymentTransaction::STATUS_VERIFIED)
+            ->whereIn('status', [PaymentTransaction::STATUS_VERIFIED, PaymentTransaction::STATUS_PAID, 'sukses'])
             ->orderBy('created_at')
             ->get();
 

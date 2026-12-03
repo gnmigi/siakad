@@ -16,7 +16,7 @@ class GeminiOcrService
         $rawKey = config('services.gemini.api_key');
         // Split by comma to support multiple rotated keys
         $this->apiKeys = array_filter(array_map('trim', explode(',', $rawKey)));
-        $this->model = config('services.gemini.model', 'gemini-2.5-flash');
+        $this->model = config('services.gemini.model', 'gemini-3.6-flash');
     }
 
     /**
@@ -36,10 +36,10 @@ class GeminiOcrService
             ];
         }
 
-        // Define fallback models: if primary is 2.5-flash, fallback is 1.5-flash, and vice-versa
-        $primaryModel = $this->model;
-        $fallbackModel = ($primaryModel === 'gemini-2.5-flash') ? 'gemini-1.5-flash' : 'gemini-2.5-flash';
-        $modelsToTry = [$primaryModel, $fallbackModel];
+        // 2 Model Utama: gemini-2.5-flash dan gemini-3.6-flash sebagai backup timbal balik
+        $primaryModel = $this->model ?: 'gemini-2.5-flash';
+        $fallbackModel = ($primaryModel === 'gemini-3.6-flash') ? 'gemini-2.5-flash' : 'gemini-3.6-flash';
+        $modelsToTry = array_values(array_unique([$primaryModel, $fallbackModel]));
 
         $lastError = 'Unknown error';
 
@@ -56,19 +56,31 @@ class GeminiOcrService
                     ]);
 
                     // Construct prompt for structured OCR extraction
-                    $prompt = "Analyze this bank transfer receipt image (typically from BCA Mobile, Livin by Mandiri, BRImo, BNI Mobile, QRIS, etc.). " .
+                    $prompt = "Analyze this Indonesian bank transfer or e-wallet receipt image (typically from DANA, GoPay, OVO, ShopeePay, Flip, BCA Mobile, Livin by Mandiri, BRImo, BNI Mobile, BSI, QRIS, etc.). " .
                               "Read and extract the transfer transaction details. " .
+                              "CRITICAL RULES FOR AMOUNT: " .
+                              "- Extract the ACTUAL net transfer amount sent to the recipient. " .
+                              "- In DANA receipts, the transfer amount is written in a sentence like 'Kirim Uang Rp1.000.000 ke [Nama Tujuan]' - this is the net amount received by the destination. " .
+                              "- DO NOT take 'Total Bayar' (e.g. 'Total Bayar Rp1.002.500') because it includes the admin fee (e.g. Rp2.500). " .
+                              "- Always take the amount from 'Kirim Uang Rp...' (e.g. 1000000). " .
+                              "- Look for labels such as 'Kirim Uang', 'Jumlah Transfer', 'Nominal Transfer', 'Nominal', 'Jumlah', or 'Uang Terkirim'. " .
+                              "- DO NOT include admin fees, transfer fees, or service fees (e.g. 'Biaya Admin', 'Biaya Transaksi', 'Biaya Transfer'). " .
+                              "- DO NOT take 'Total Bayar', 'Total Transaksi', or 'Total Debit' if it includes admin fees. Always prioritize the net transfer amount. " .
+                              "- Example: If a DANA receipt shows 'Kirim Uang Rp1.000.000 ke MA HAD ALY AL BALADUL AMI' and below it 'Total Bayar Rp1.002.500', the amount MUST BE 1000000 (NOT 1002500). " .
                               "You must respond ONLY with a raw JSON object containing the following keys (do not include markdown wrapping or ```json blocks): " .
-                              "- amount (integer: total amount transferred in IDR, remove any formatting like dots/commas/Rp) " .
+                              "- amount (integer: net amount transferred to recipient in IDR, remove any formatting like dots/commas/Rp) " .
+                              "- admin_fee (integer: admin or service fee in IDR if shown or inferrable, e.g. 2500, or 0 if free/not shown) " .
+                              "- total_paid (integer: total payment including fee, e.g. 1002500, or same as amount) " .
                               "- date (string: transfer transaction date formatted as YYYY-MM-DD, or null if not found) " .
+                              "- recipient_name (string: name of the recipient/tujuan, e.g. MA HAD ALY AL BALADUL AMI, or null if not found) " .
                               "- sender_name (string: name of the sender, or null if not found) " .
-                              "- sender_bank (string: name of sender's bank, e.g. BCA, MANDIRI, BRI, or null if not found) " .
-                              "- reference_number (string: transaction reference/reference ID/journal number, or null if not found) " .
-                              "- is_success (boolean: true if the status shown is successful/berhasil/selesai, false otherwise)";
+                              "- sender_bank (string: name of sender's bank or e-wallet, e.g. DANA, BCA, MANDIRI, BRI, BNI, BSI, GOPAY, OVO, or null if not found) " .
+                              "- reference_number (string: transaction reference/reference ID/journal number/order ID/ID DANA, or null if not found) " .
+                              "- is_success (boolean: true if the status shown is successful/berhasil/selesai/transaksi berhasil, false otherwise)";
 
                     $apiUrl = "https://generativelanguage.googleapis.com/v1beta/models/{$modelName}:generateContent?key={$apiKey}";
 
-                    $response = Http::timeout(30)->post($apiUrl, [
+                    $response = Http::withoutVerifying()->timeout(30)->post($apiUrl, [
                         'contents' => [
                             [
                                 'parts' => [
@@ -88,12 +100,17 @@ class GeminiOcrService
                     ]);
 
                     if ($response->failed()) {
+                        $statusCode = $response->status();
                         Log::warning("⚠️ Gemini API request failed with Key index: {$keyIndex}, Model: {$modelName}", [
-                            'status' => $response->status(),
+                            'status' => $statusCode,
                             'error' => $response->body()
                         ]);
-                        $lastError = "Model {$modelName} failed with status: " . $response->status();
-                        continue; // Try next model or next key
+                        $lastError = "Model {$modelName} failed with status: " . $statusCode;
+                        if ($statusCode === 429) {
+                            Log::warning("⚠️ Key index {$keyIndex} quota exceeded (429). Switching to next key immediately.");
+                            break; // Switch to next key
+                        }
+                        continue; // Try next fallback model
                     }
 
                     $result = $response->json();
@@ -156,6 +173,7 @@ class GeminiOcrService
         Log::error("❌ All configured Gemini API keys and models failed. Last error: {$lastError}");
         return [
             'success' => false,
+            'is_server_error' => true,
             'message' => 'OCR extraction failed: ' . $lastError
         ];
     }

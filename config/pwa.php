@@ -19,11 +19,11 @@ return [
     */
 
     'manifest' => [
-        'name' => env('APP_NAME'),
-        'short_name' => env('APP_NAME'),
+        'name' => 'Laravel PWA',
+        'short_name' => 'LPT',
         'background_color' => '#6777ef',
         'display' => 'fullscreen',
-        'description' => env('APP_DESCRIPTION'),
+        'description' => 'A Progressive Web Application setup for Laravel projects.',
         'theme_color' => '#6777ef',
         'icons' => [
             [

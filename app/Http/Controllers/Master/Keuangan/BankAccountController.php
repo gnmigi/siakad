@@ -14,7 +14,7 @@ class BankAccountController extends Controller
     public function index()
     {
         $user = Auth::user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['menus'] = "Master";
         $data['pages'] = "Rekening Bank";
         $data['academy'] = $data['webs']->school_apps . ' oleh ' . $data['webs']->school_name;

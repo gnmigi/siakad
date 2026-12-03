@@ -1,676 +1,454 @@
 @extends('core-themes.core-backpage')
 
 @section('custom-css')
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.7/css/dataTables.bootstrap5.min.css">
     <style>
-        :root {
-            --primary-color: #4f46e5;
-            --secondary-color: #6b7280;
-            --success-color: #10b981;
-            --danger-color: #ef4444;
-            --warning-color: #f59e0b;
-            --info-color: #3b82f6;
-            --border-radius: 12px;
-        }
-
-        /* Light theme variables */
-        :root {
-            --bg-color: #f8fafc;
-            --card-bg: #ffffff;
-            --text-primary: #1f2937;
-            --text-secondary: #6b7280;
-            --border-color: #e5e7eb;
-            --shadow-color: rgba(0, 0, 0, 0.1);
-            --avatar-border: #ffffff;
-            --scrollbar-track: #f1f5f9;
-            --scrollbar-thumb: #cbd5e1;
-            --scrollbar-thumb-hover: #94a3b8;
-        }
-
-        /* Dark theme variables */
-        [data-bs-theme="dark"] {
-            --bg-color: #1f2937;
-            --card-bg: #374151;
-            --text-primary: #f9fafb;
-            --text-secondary: #d1d5db;
-            --border-color: #4b5563;
-            --shadow-color: rgba(0, 0, 0, 0.3);
-            --avatar-border: #374151;
-            --scrollbar-track: #374151;
-            --scrollbar-thumb: #6b7280;
-            --scrollbar-thumb-hover: #9ca3af;
-        }
-
-        body {
-            background-color: var(--bg-color);
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-        }
-
-        .modern-card {
-            background: var(--card-bg);
-            border-radius: var(--border-radius);
-            box-shadow: 0 4px 6px -1px var(--shadow-color), 0 2px 4px -1px var(--shadow-color);
-            border: none;
-            overflow: hidden;
-        }
-
-        .modern-card-header {
-            background: linear-gradient(135deg, var(--primary-color) 0%, #6366f1 100%);
-            color: white;
-            padding: 1.5rem;
-            border: none;
-        }
-
-        .modern-card-body {
-            padding: 1.5rem;
-        }
-
-        .class-info-card {
-            background: linear-gradient(135deg, var(--primary-color) 0%, #6366f1 100%);
-            color: white;
-            border-radius: var(--border-radius);
-            padding: 2rem;
-            margin-bottom: 2rem;
-        }
-
-        .class-stats {
-            display: flex;
-            align-items: center;
-            gap: 2rem;
-        }
-
-        .stat-item {
-            text-align: center;
-        }
-
-        .stat-number {
-            font-size: 2.5rem;
-            font-weight: 700;
-            line-height: 1;
-        }
-
-        .stat-label {
-            font-size: 0.875rem;
-            opacity: 0.9;
-            margin-top: 0.5rem;
-        }
-
-        .student-avatar {
-            width: 48px;
-            height: 48px;
-            border-radius: 50%;
-            object-fit: cover;
-            border: 3px solid var(--avatar-border);
-            box-shadow: 0 2px 8px var(--shadow-color);
-        }
-
-        .student-card {
-            background: var(--card-bg);
-            border-radius: var(--border-radius);
-            padding: 1.25rem;
-            margin-bottom: 1rem;
-            box-shadow: 0 4px 6px -1px var(--shadow-color), 0 2px 4px -1px var(--shadow-color);
-            transition: all 0.2s ease;
-            border: 2px solid transparent;
-        }
-
-        .student-card:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 25px var(--shadow-color);
-        }
-
-        .student-card.selected {
-            border-color: var(--primary-color);
-            background: linear-gradient(135deg, rgba(79, 70, 229, 0.05) 0%, rgba(99, 102, 241, 0.05) 100%);
-        }
-
-        .student-info {
-            display: flex;
-            align-items: center;
-            gap: 1rem;
-        }
-
-        .student-details h6 {
-            margin: 0;
-            font-weight: 600;
-            color: var(--text-primary);
-        }
-
-        .student-details small {
-            color: var(--text-secondary);
-            font-size: 0.875rem;
-        }
-
-        .modern-btn {
-            padding: 0.75rem 1.5rem;
-            border-radius: 8px;
-            font-weight: 500;
-            transition: all 0.2s ease;
-            border: none;
+        .student-item-card {
+            background: var(--tblr-card-bg, #ffffff);
+            border: 1px solid var(--tblr-border-color, #e6e8eb);
+            border-radius: var(--tblr-border-radius, 8px);
+            padding: 0.85rem 1rem;
+            margin-bottom: 0.65rem;
             cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 0.5rem;
+            user-select: none;
+            transition: all 0.15s ease-in-out;
+            color: inherit;
         }
 
-        .modern-btn-primary {
-            background: var(--primary-color);
-            color: white;
-        }
-
-        .modern-btn-primary:hover {
-            background: #4338ca;
+        .student-item-card:hover {
+            border-color: var(--tblr-primary, #206bc4) !important;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
             transform: translateY(-1px);
         }
 
-        .modern-btn-success {
-            background: var(--success-color);
-            color: white;
+        .student-item-card.selected {
+            background-color: rgba(32, 107, 196, 0.12) !important;
+            border-color: var(--tblr-primary, #206bc4) !important;
+            box-shadow: 0 0 0 1px var(--tblr-primary, #206bc4);
         }
 
-        .modern-btn-success:hover {
-            background: #059669;
+        /* Dark mode overrides */
+        [data-bs-theme="dark"] .student-item-card {
+            background: #182234;
+            border-color: #2b3a4a;
+            color: #dce1e7;
         }
 
-        .modern-btn-danger {
-            background: var(--danger-color);
-            color: white;
+        [data-bs-theme="dark"] .student-item-card:hover {
+            border-color: #206bc4 !important;
+            background: #1e2c42;
         }
 
-        .modern-btn-danger:hover {
-            background: #dc2626;
+        [data-bs-theme="dark"] .student-item-card.selected {
+            background-color: rgba(32, 107, 196, 0.25) !important;
+            border-color: #206bc4 !important;
+            box-shadow: 0 0 0 1px #206bc4;
         }
 
-        .modern-btn-outline {
-            background: transparent;
-            border: 2px solid var(--text-secondary);
-            color: var(--text-secondary);
+        [data-bs-theme="dark"] .card-footer {
+            background: #151f2e !important;
+            border-top-color: #2b3a4a !important;
+            color: #dce1e7;
         }
 
-        .modern-btn-outline:hover {
-            background: var(--text-secondary);
-            color: var(--card-bg);
+        [data-bs-theme="dark"] .filter-bar-custom {
+            background: #151f2e !important;
+            border-color: #2b3a4a !important;
         }
 
-        .search-container {
-            position: relative;
-            margin-bottom: 1.5rem;
+        .student-avatar-thumb {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid var(--tblr-border-color, #e6e8eb);
         }
 
-        .search-input {
-            width: 100%;
-            padding: 1rem 1rem 1rem 3rem;
-            border: 2px solid var(--border-color);
-            border-radius: 8px;
-            font-size: 1rem;
-            transition: all 0.2s ease;
-            background: var(--card-bg);
-            color: var(--text-primary);
-        }
-
-        .search-input:focus {
-            outline: none;
-            border-color: var(--primary-color);
-            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
-        }
-
-        .search-input::placeholder {
-            color: var(--text-secondary);
-        }
-
-        .search-icon {
-            position: absolute;
-            left: 1rem;
-            top: 50%;
-            transform: translateY(-50%);
-            color: var(--text-secondary);
-        }
-
-        .status-badge {
-            padding: 0.375rem 0.75rem;
-            border-radius: 6px;
-            font-size: 0.75rem;
-            font-weight: 500;
-            text-transform: uppercase;
-            letter-spacing: 0.025em;
-        }
-
-        .status-available {
-            background: rgba(16, 185, 129, 0.1);
-            color: var(--success-color);
-        }
-
-        .status-enrolled {
-            background: rgba(59, 130, 246, 0.1);
-            color: var(--info-color);
-        }
-
-        .status-other {
-            background: rgba(245, 158, 11, 0.1);
-            color: var(--warning-color);
-        }
-
-        .section-title {
-            font-size: 1.25rem;
-            font-weight: 600;
-            color: var(--text-primary);
-            margin-bottom: 1rem;
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-        }
-
-        .students-grid {
-            display: grid;
-            gap: 1rem;
-        }
-
-        .current-students-list {
-            max-height: 600px;
+        .students-scroll-container {
+            max-height: 560px;
             overflow-y: auto;
+            padding-right: 4px;
         }
 
-        .current-students-list::-webkit-scrollbar {
+        .students-scroll-container::-webkit-scrollbar {
             width: 6px;
         }
 
-        .current-students-list::-webkit-scrollbar-track {
-            background: var(--scrollbar-track);
+        .students-scroll-container::-webkit-scrollbar-thumb {
+            background: rgba(125, 125, 125, 0.3);
             border-radius: 3px;
         }
 
-        .current-students-list::-webkit-scrollbar-thumb {
-            background: var(--scrollbar-thumb);
-            border-radius: 3px;
-        }
-
-        .current-students-list::-webkit-scrollbar-thumb:hover {
-            background: var(--scrollbar-thumb-hover);
-        }
-
-        .action-buttons {
-            position: sticky;
-            bottom: 0;
-            background: var(--card-bg);
-            padding: 1rem;
-            border-top: 1px solid var(--border-color);
-            margin: -1.5rem -1.5rem 0;
-        }
-
-        .checkbox-custom {
-            width: 20px;
-            height: 20px;
-            accent-color: var(--primary-color);
-        }
-
-        .empty-state {
-            text-align: center;
-            padding: 3rem 1rem;
-            color: var(--text-secondary);
-        }
-
-        .empty-state i {
-            font-size: 3rem;
-            margin-bottom: 1rem;
-            opacity: 0.5;
-        }
-
-        /* Dark theme specific adjustments */
-        [data-bs-theme="dark"] .student-card.selected {
-            background: linear-gradient(135deg, rgba(79, 70, 229, 0.15) 0%, rgba(99, 102, 241, 0.15) 100%);
-        }
-
-        [data-bs-theme="dark"] .status-available {
-            background: rgba(16, 185, 129, 0.2);
-        }
-
-        [data-bs-theme="dark"] .status-enrolled {
-            background: rgba(59, 130, 246, 0.2);
-        }
-
-        [data-bs-theme="dark"] .status-other {
-            background: rgba(245, 158, 11, 0.2);
-        }
-
-        /* Form elements dark mode support */
-        [data-bs-theme="dark"] .form-control,
-        [data-bs-theme="dark"] .form-select {
-            background-color: var(--card-bg);
-            border-color: var(--border-color);
-            color: var(--text-primary);
-        }
-
-        [data-bs-theme="dark"] .form-control:focus,
-        [data-bs-theme="dark"] .form-select:focus {
-            background-color: var(--card-bg);
-            border-color: var(--primary-color);
-            color: var(--text-primary);
-            box-shadow: 0 0 0 0.25rem rgba(79, 70, 229, 0.25);
-        }
-
-        /* Text color adjustments */
-        [data-bs-theme="dark"] .text-muted {
-            color: var(--text-secondary) !important;
-        }
-
-        [data-bs-theme="dark"] .fw-bold {
-            color: var(--text-primary);
-        }
-
-        @media (max-width: 768px) {
-            .class-stats {
-                flex-direction: column;
-                gap: 1rem;
-            }
-
-            .student-info {
-                flex-direction: column;
-                text-align: center;
-            }
-
-            .modern-card-body {
-                padding: 1rem;
-            }
-
-            .action-buttons {
-                padding: 0.75rem;
-                margin: -1rem -1rem 0;
-            }
-
-            .search-container {
-                margin-bottom: 1rem;
-            }
-
-            .modern-btn {
-                padding: 0.5rem 1rem;
-                font-size: 0.875rem;
-            }
-
-            .modern-btn-danger.btn-sm {
-                padding: 0.375rem 0.75rem;
-                font-size: 0.8rem;
-            }
-
-            .checkbox-custom {
-                width: 18px;
-                height: 18px;
-            }
-
-            .student-card {
-                padding: 1rem;
-                margin-bottom: 0.75rem;
-            }
-
-            .student-avatar {
-                width: 40px;
-                height: 40px;
-            }
-
-            .current-students-list {
-                max-height: 400px;
-            }
-
-            /* Fix for mobile layout stacking */
-            .d-flex.flex-column.flex-sm-row {
-                gap: 0.75rem;
-            }
-
-            .d-flex.flex-column.flex-sm-row .modern-btn {
-                width: 100%;
-                justify-content: center;
-            }
-        }
-
-        @media (max-width: 576px) {
-            .class-info-card {
-                padding: 1.5rem;
-                margin-bottom: 1.5rem;
-            }
-
-            .stat-number {
-                font-size: 2rem;
-            }
-
-            .modern-card-header {
-                padding: 1rem;
-            }
-
-            .modern-card-header .d-flex {
-                flex-direction: column;
-                gap: 1rem;
-                align-items: stretch !important;
-            }
-
-            .modern-btn-outline {
-                text-align: center;
-            }
-
-            .search-input {
-                padding: 0.75rem 0.75rem 0.75rem 2.5rem;
-                font-size: 0.9rem;
-            }
-
-            .search-icon {
-                left: 0.75rem;
-            }
+        .checkbox-custom-lg {
+            width: 1.25rem;
+            height: 1.25rem;
+            cursor: pointer;
         }
     </style>
 @endsection
 
 @section('content')
-    <!-- Class Information Header -->
-    <div class="class-info-card">
-        <div class="row align-items-center">
-            <div class="col-md-8">
-                <h2 class="mb-2">{{ $kelas->name }}</h2>
-                <p class="mb-1 opacity-90">{{ $kelas->programStudi->name ?? 'Program Studi Tidak Ditemukan' }}</p>
-                <p class="mb-0 opacity-75">{{ $kelas->tahunAkademik->name ?? 'Tahun Akademik Tidak Ditemukan' }} - {{ $kelas->jenisKelas->name ?? 'Jenis Kelas Tidak Ditemukan' }}</p>
-            </div>
-            <div class="col-md-4">
-                <div class="class-stats justify-content-md-end">
-                    <div class="stat-item">
-                        <div class="stat-number">{{ $current_students->count() }}</div>
-                        <div class="stat-label">Mahasiswa Terdaftar</div>
+    <!-- Page Header (Tabler Standard) -->
+    <div class="page-header d-print-none mb-3">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col">
+                    <div class="page-pretitle">MASTER AKADEMIK</div>
+                    <h2 class="page-title d-flex align-items-center gap-2">
+                        <i class="fas fa-chalkboard-teacher text-primary"></i>
+                        Kelola Mahasiswa Kelas: <span class="text-primary">{{ $kelas->name }}</span>
+                    </h2>
+                    <div class="text-muted mt-1">
+                        {{ $kelas->programStudi->name ?? 'Program Studi Tidak Ditemukan' }} • 
+                        {{ $kelas->tahunAkademik->name ?? '-' }} ({{ $kelas->jenisKelas->name ?? '-' }})
                     </div>
-                    <div class="stat-item">
-                        <div class="stat-number">{{ $kelas->capacity }}</div>
-                        <div class="stat-label">Kapasitas Maksimal</div>
+                </div>
+                <div class="col-auto ms-auto d-print-none">
+                    <a href="{{ route($spref . 'akademik.kelas-render') }}" class="btn btn-outline-secondary">
+                        <i class="fas fa-arrow-left me-1"></i> Kembali ke Daftar Kelas
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @php
+        $unassignedCount = $available_students->filter(function($s) {
+            return $s->kelas_id == 0 || is_null($s->kelas_id);
+        })->count();
+        $assignedOtherCount = $available_students->filter(function($s) {
+            return $s->kelas_id > 0;
+        })->count();
+        $remainingCapacity = max(0, $kelas->capacity - $current_students->count());
+    @endphp
+
+    <!-- Stat Cards Row -->
+    <div class="row row-cards mb-3">
+        <div class="col-sm-6 col-lg-3">
+            <div class="card card-sm">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-auto">
+                            <span class="bg-primary text-white avatar">
+                                <i class="fas fa-users"></i>
+                            </span>
+                        </div>
+                        <div class="col">
+                            <div class="font-weight-medium">Mahasiswa Terdaftar</div>
+                            <div class="text-muted h3 m-0">{{ $current_students->count() }} Orang</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="card card-sm">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-auto">
+                            <span class="bg-info text-white avatar">
+                                <i class="fas fa-chair"></i>
+                            </span>
+                        </div>
+                        <div class="col">
+                            <div class="font-weight-medium">Kapasitas Maksimal</div>
+                            <div class="text-muted h3 m-0">{{ $kelas->capacity }} Orang</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="card card-sm">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-auto">
+                            <span class="{{ $remainingCapacity > 0 ? 'bg-teal' : 'bg-danger' }} text-white avatar">
+                                <i class="fas fa-user-check"></i>
+                            </span>
+                        </div>
+                        <div class="col">
+                            <div class="font-weight-medium">Sisa Kuota Kelas</div>
+                            <div class="text-muted h3 m-0">{{ $remainingCapacity }} Kursi</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="card card-sm">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-auto">
+                            <span class="bg-success text-white avatar">
+                                <i class="fas fa-user-plus"></i>
+                            </span>
+                        </div>
+                        <div class="col">
+                            <div class="font-weight-medium">Belum Punya Kelas</div>
+                            <div class="text-muted h3 m-0 text-success fw-bold">{{ $unassignedCount }} Orang</div>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="row">
-        <!-- Available Students Section -->
-        <div class="col-lg-8 mb-4">
-            <div class="modern-card">
-                <div class="modern-card-header">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <h5 class="mb-0">
-                            <i class="fas fa-user-plus me-2"></i>
-                            Tambah Mahasiswa ke Kelas
-                        </h5>
-                        <a href="{{ route($spref . 'akademik.kelas-render') }}" class="modern-btn modern-btn-outline">
-                            <i class="fas fa-arrow-left"></i>
-                            Kembali
-                        </a>
-                    </div>
+    <!-- Main Content Grid -->
+    <div class="row g-3">
+        <!-- Kolom Kiri: Tambah Mahasiswa ke Kelas -->
+        <div class="col-lg-7">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h3 class="card-title m-0">
+                        <i class="fas fa-user-plus text-primary me-2"></i>
+                        Pilih Mahasiswa untuk Ditambahkan
+                    </h3>
+                    <span class="badge bg-primary-lt">{{ $available_students->count() }} Tersedia</span>
                 </div>
-                <div class="modern-card-body">
-                    <!-- Search Box -->
-                    <div class="search-container">
-                        <i class="fas fa-search search-icon"></i>
-                        <input type="text" class="search-input" id="searchStudent" placeholder="Cari mahasiswa berdasarkan nama atau NIM...">
+
+                <div class="card-body pb-2">
+                    <!-- Search Input -->
+                    <div class="input-icon mb-3">
+                        <span class="input-icon-addon">
+                            <i class="fas fa-search text-muted"></i>
+                        </span>
+                        <input type="text" class="form-control" id="searchStudent" placeholder="Cari nama, NIM, atau program studi mahasiswa...">
                     </div>
 
-                    <!-- Students List -->
+                    <!-- Filter Tabs & Quick Action Bar -->
+                    <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mb-3 p-2 rounded" style="background: rgba(125, 125, 125, 0.05); border: 1px solid var(--tblr-border-color, #e6e8eb);">
+                        <div class="btn-group btn-group-sm" role="group">
+                            <button type="button" class="btn btn-outline-primary active filter-btn" data-filter="all">
+                                Semua ({{ $available_students->count() }})
+                            </button>
+                            <button type="button" class="btn btn-outline-success filter-btn" data-filter="unassigned">
+                                <i class="fas fa-star text-success me-1"></i> Belum Punya Kelas ({{ $unassignedCount }})
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary filter-btn" data-filter="assigned">
+                                <i class="fas fa-exchange-alt me-1"></i> Kelas Lain ({{ $assignedOtherCount }})
+                            </button>
+                        </div>
+
+                        @if($unassignedCount > 0)
+                            <button type="button" class="btn btn-sm btn-success shadow-sm" id="selectOnlyUnassignedBtn">
+                                <i class="fas fa-check-double me-1"></i> Centang Semua Tanpa Kelas ({{ $unassignedCount }})
+                            </button>
+                        @endif
+                    </div>
+
+                    <!-- Notice: Click Row Hint -->
+                    <div class="text-muted small mb-2 d-flex align-items-center justify-content-between">
+                        <span><i class="fas fa-info-circle me-1"></i> Tip: <strong>Klik pada nama atau baris mahasiswa</strong> untuk langsung menandai.</span>
+                        <span id="visibleCountText" class="fw-medium text-primary"></span>
+                    </div>
+
+                    <!-- Available Students Form & List -->
                     <form action="{{ route($spref . 'akademik.kelas-students-add', $kelas->code) }}" method="POST" id="addStudentsForm">
                         @csrf
-                        <div class="students-grid" id="availableStudentsList">
+                        <div class="students-scroll-container" id="availableStudentsList">
                             @forelse ($available_students as $student)
-                                <div class="student-card" data-student-name="{{ strtolower($student->name) }}" data-student-nim="{{ strtolower($student->nim ?? '') }}">
-                                    <div class="student-info">
-                                        <input type="checkbox" class="checkbox-custom student-checkbox" name="student_ids[]" value="{{ $student->id }}">
-                                        
-                                        <img src="{{ $student->photo }}" 
-                                             alt="{{ $student->name }}" 
-                                             class="student-avatar"
-                                             onerror="this.src='{{ asset('storage/images/profile/default.jpg') }}'">
-
-                                        <div class="student-details flex-grow-1">
-                                            <h6>{{ $student->name }}</h6>
-                                            <small>NIM: {{ $student->nim ?? 'Tidak tersedia' }}</small>
+                                @php
+                                    $isUnassigned = ($student->kelas_id == 0 || is_null($student->kelas_id));
+                                    $otherKelasName = $student->kelas->name ?? 'Kelas Lain';
+                                    $nimDisplay = $student->numb_nim ?? $student->nim ?? '-';
+                                @endphp
+                                <div class="student-item-card student-card {{ $isUnassigned ? 'border-success' : '' }}" 
+                                     data-student-name="{{ strtolower($student->name) }}" 
+                                     data-student-nim="{{ strtolower($nimDisplay) }}"
+                                     data-student-prodi="{{ strtolower($student->prodi->name ?? '') }}"
+                                     data-has-class="{{ $isUnassigned ? '0' : '1' }}">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <!-- Checkbox -->
+                                        <div>
+                                            <input type="checkbox" class="form-check-input checkbox-custom-lg student-checkbox" 
+                                                   name="student_ids[]" value="{{ $student->id }}" 
+                                                   data-unassigned="{{ $isUnassigned ? '1' : '0' }}">
                                         </div>
 
-                                        <div class="ms-auto">
-                                            @if($student->kelas_id == 0)
-                                                <span class="status-badge status-available">Tersedia</span>
-                                            @elseif($student->kelas_id == $kelas->id)
-                                                <span class="status-badge status-enrolled">Sudah Terdaftar</span>
+                                        <!-- Avatar -->
+                                        <div>
+                                            <img src="{{ $student->photo }}" 
+                                                 alt="{{ $student->name }}" 
+                                                 class="student-avatar-thumb"
+                                                 onerror="this.src='{{ asset('storage/images/profile/default.jpg') }}'">
+                                        </div>
+
+                                        <!-- Details -->
+                                        <div class="flex-grow-1 min-width-0">
+                                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                                <div class="fw-bold text-truncate" style="font-size: 0.95rem;">{{ $student->name }}</div>
+                                                @if($isUnassigned)
+                                                    <span class="badge bg-success-lt fw-bold" style="font-size: 0.72rem; padding: 2px 6px;">
+                                                        <i class="fas fa-check-circle me-1"></i>Tanpa Kelas
+                                                    </span>
+                                                @endif
+                                            </div>
+                                            <div class="text-muted small mt-1 d-flex flex-wrap gap-2 align-items-center">
+                                                <span><strong>NIM:</strong> {{ $nimDisplay }}</span>
+                                                <span>•</span>
+                                                <span class="text-truncate">{{ $student->prodi->name ?? 'Prodi Tidak Diset' }}</span>
+                                                <span>•</span>
+                                                <span>Semester {{ $student->semester ?? '1' }}</span>
+                                            </div>
+                                        </div>
+
+                                        <!-- Status Badge -->
+                                        <div class="text-end ps-2">
+                                            @if($isUnassigned)
+                                                <span class="badge bg-success text-white px-2 py-1">
+                                                    Siap Masuk
+                                                </span>
                                             @else
-                                                <span class="status-badge status-other">Kelas Lain</span>
+                                                <span class="badge bg-warning-lt px-2 py-1" title="Saat ini di {{ $otherKelasName }}">
+                                                    <i class="fas fa-exchange-alt me-1"></i>{{ $otherKelasName }}
+                                                </span>
                                             @endif
                                         </div>
                                     </div>
                                 </div>
                             @empty
-                                <div class="empty-state">
-                                    <i class="fas fa-users"></i>
-                                    <p>Tidak ada mahasiswa yang tersedia</p>
+                                <div class="text-center py-5 text-muted">
+                                    <i class="fas fa-users-slash fa-3x mb-3 opacity-50"></i>
+                                    <h5>Tidak ada mahasiswa yang tersedia</h5>
+                                    <p class="small">Semua mahasiswa aktif sudah terdaftar di kelas ini atau belum ada data mahasiswa aktif.</p>
                                 </div>
                             @endforelse
                         </div>
 
-                        <div class="action-buttons">
-                            <div class="d-flex justify-content-between align-items-center">
-                                <div>
-                                    <input type="checkbox" class="checkbox-custom" id="selectAll">
-                                    <label for="selectAll" class="ms-2">Pilih Semua</label>
-                                </div>
-                                <button type="button" class="modern-btn modern-btn-success" id="addSelectedStudents" disabled>
-                                    <i class="fas fa-plus"></i>
-                                    Tambah Mahasiswa Terpilih
-                                </button>
+                        <!-- Sticky Action Bar inside card -->
+                        <div class="card-footer mt-3 p-3 d-flex justify-content-between align-items-center">
+                            <div class="form-check m-0">
+                                <input type="checkbox" class="form-check-input checkbox-custom-lg" id="selectAll">
+                                <label for="selectAll" class="form-check-label fw-medium ms-1" style="cursor: pointer;">
+                                    Pilih Semua yang Ditampilkan
+                                </label>
                             </div>
+                            <button type="button" class="btn btn-success px-3 shadow-sm" id="addSelectedStudents" disabled>
+                                <i class="fas fa-user-plus me-1"></i> Tambah Mahasiswa Terpilih
+                            </button>
                         </div>
                     </form>
                 </div>
             </div>
         </div>
 
-        <!-- Current Students Section -->
-        <div class="col-lg-4 mb-4">
-            <div class="modern-card">
-                <div class="modern-card-header">
-                    <h5 class="mb-0">
-                        <i class="fas fa-users me-2"></i>
-                        Mahasiswa di Kelas ({{ $current_students->count() }})
-                    </h5>
+        <!-- Kolom Kanan: Mahasiswa di Kelas Ini -->
+        <div class="col-lg-5">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h3 class="card-title m-0">
+                        <i class="fas fa-users text-success me-2"></i>
+                        Mahasiswa di Kelas Ini
+                    </h3>
+                    <span class="badge bg-success-lt">{{ $current_students->count() }} Mahasiswa</span>
                 </div>
-                <div class="modern-card-body p-0">
-                    @if($current_students->count() > 0)
-                        <div class="current-students-list">
-                            @foreach($current_students as $student)
-                                <div class="student-card mx-3 my-2" data-current-student-name="{{ strtolower($student->name) }}" data-current-student-nim="{{ strtolower($student->nim ?? '') }}">
-                                    <div class="student-info">
-                                        <input type="checkbox" class="checkbox-custom current-student-checkbox" name="remove_student_ids[]" value="{{ $student->id }}">
-                                        
-                                        <img src="{{ $student->photo }}" 
-                                             alt="{{ $student->name }}" 
-                                             class="student-avatar"
-                                             onerror="this.src='{{ asset('storage/images/profile/default.jpg') }}'">
 
-                                        <div class="student-details flex-grow-1">
-                                            <h6>{{ $student->name }}</h6>
-                                            <small>NIM: {{ $student->nim ?? 'Tidak tersedia' }}</small>
+                <div class="card-body pb-2">
+                    @if($current_students->count() > 0)
+                        <!-- Search Current Students -->
+                        <div class="input-icon mb-3">
+                            <span class="input-icon-addon">
+                                <i class="fas fa-search text-muted"></i>
+                            </span>
+                            <input type="text" class="form-control" id="searchCurrentStudent" placeholder="Cari mahasiswa di kelas ini...">
+                        </div>
+
+                        <div class="text-muted small mb-2">
+                            <i class="fas fa-info-circle me-1"></i> Klik baris untuk menandai mahasiswa yang ingin dikeluarkan secara massal.
+                        </div>
+
+                        <!-- Current Students List -->
+                        <div class="students-scroll-container current-students-list">
+                            @foreach($current_students as $student)
+                                @php
+                                    $nimCurr = $student->numb_nim ?? $student->nim ?? '-';
+                                @endphp
+                                <div class="student-item-card current-student-card" 
+                                     data-current-student-name="{{ strtolower($student->name) }}" 
+                                     data-current-student-nim="{{ strtolower($nimCurr) }}">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <div>
+                                            <input type="checkbox" class="form-check-input checkbox-custom-lg current-student-checkbox" 
+                                                   name="remove_student_ids[]" value="{{ $student->id }}">
                                         </div>
 
-                                        <form action="{{ route($spref . 'akademik.kelas-student-remove', [$kelas->code, $student->id]) }}" 
-                                              method="POST" class="d-inline" id="remove-form-{{ $student->id }}">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="button" class="modern-btn modern-btn-danger" 
-                                                    onclick="confirmRemove('{{ $student->id }}', '{{ $student->name }}')"
-                                                    title="Keluarkan dari kelas">
-                                                <i class="fas fa-times"></i>
-                                            </button>
-                                        </form>
+                                        <div>
+                                            <img src="{{ $student->photo }}" 
+                                                 alt="{{ $student->name }}" 
+                                                 class="student-avatar-thumb"
+                                                 onerror="this.src='{{ asset('storage/images/profile/default.jpg') }}'">
+                                        </div>
+
+                                        <div class="flex-grow-1 min-width-0">
+                                            <div class="fw-bold text-truncate" style="font-size: 0.95rem;">{{ $student->name }}</div>
+                                            <div class="text-muted small">NIM: {{ $nimCurr }}</div>
+                                        </div>
+
+                                        <div>
+                                            <form action="{{ route($spref . 'akademik.kelas-student-remove', [$kelas->code, $student->id]) }}" 
+                                                  method="POST" class="d-inline" id="remove-form-{{ $student->id }}">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="button" class="btn btn-sm btn-outline-danger" 
+                                                        onclick="confirmRemove('{{ $student->id }}', '{{ addslashes($student->name) }}')"
+                                                        title="Keluarkan dari kelas">
+                                                    <i class="fas fa-times"></i>
+                                                </button>
+                                            </form>
+                                        </div>
                                     </div>
                                 </div>
                             @endforeach
                         </div>
-                        
-                        <!-- Multi-select Remove Actions -->
-                        <div class="action-buttons">
-                            <!-- Compact Search and Actions in One Row -->
-                            <div class="row g-2 align-items-center">
-                                <!-- Search Column -->
-                                <div class="col-12 col-md-7">
-                                    <div class="search-container mb-0">
-                                        <i class="fas fa-search search-icon"></i>
-                                        <input type="text" class="search-input" id="searchCurrentStudent" placeholder="Cari mahasiswa...">
-                                    </div>
-                                </div>
-                                
-                                <!-- Actions Column -->
-                                <div class="col-12 col-md-5">
-                                    <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center gap-2">
-                                        <div class="d-flex align-items-center">
-                                            <input type="checkbox" class="checkbox-custom" id="selectAllCurrent">
-                                            <label for="selectAllCurrent" class="ms-2 mb-0 text-nowrap small">Pilih Semua</label>
-                                        </div>
-                                        <button type="button" class="modern-btn modern-btn-danger btn-sm w-100 w-md-auto" id="removeSelectedStudents" disabled>
-                                            <i class="fas fa-trash"></i>
-                                            <span class="d-none d-md-inline">Keluarkan</span>
-                                            <span class="d-inline d-md-none">Keluarkan Terpilih</span>
-                                        </button>
-                                    </div>
-                                </div>
+
+                        <!-- Bulk Remove Action Footer -->
+                        <div class="card-footer mt-3 p-3 d-flex justify-content-between align-items-center">
+                            <div class="form-check m-0">
+                                <input type="checkbox" class="form-check-input checkbox-custom-lg" id="selectAllCurrent">
+                                <label for="selectAllCurrent" class="form-check-label fw-medium ms-1" style="cursor: pointer;">
+                                    Pilih Semua
+                                </label>
                             </div>
+                            <button type="button" class="btn btn-danger btn-sm px-3 shadow-sm" id="removeSelectedStudents" disabled>
+                                <i class="fas fa-trash me-1"></i> Keluarkan Terpilih
+                            </button>
                         </div>
                     @else
-                        <div class="empty-state">
-                            <i class="fas fa-user-slash"></i>
-                            <p>Belum ada mahasiswa di kelas ini</p>
+                        <div class="text-center py-5 text-muted">
+                            <i class="fas fa-user-slash fa-3x mb-3 opacity-50"></i>
+                            <h5>Belum ada mahasiswa di kelas ini</h5>
+                            <p class="small">Pilih mahasiswa di kolom sebelah kiri untuk menambahkannya ke kelas {{ $kelas->name }}.</p>
                         </div>
                     @endif
                 </div>
             </div>
 
-            <!-- Class Information Card -->
-            <div class="modern-card mt-3">
-                <div class="modern-card-header">
-                    <h6 class="mb-0">
-                        <i class="fas fa-info-circle me-2"></i>
+            <!-- Detail Info Card -->
+            <div class="card mt-3">
+                <div class="card-header">
+                    <h4 class="card-title m-0">
+                        <i class="fas fa-info-circle text-info me-2"></i>
                         Informasi Kelas
-                    </h6>
+                    </h4>
                 </div>
-                <div class="modern-card-body">
-                    <div class="row g-3">
+                <div class="card-body">
+                    <div class="row g-2">
                         <div class="col-6">
-                            <small class="text-muted">Kode Kelas</small>
+                            <div class="text-muted small">Kode Kelas:</div>
                             <div class="fw-bold">{{ $kelas->code }}</div>
                         </div>
                         <div class="col-6">
-                            <small class="text-muted">Kapasitas</small>
-                            <div class="fw-bold">{{ $kelas->capacity }} mahasiswa</div>
+                            <div class="text-muted small">Jenis Kelas:</div>
+                            <div class="fw-bold">{{ $kelas->jenisKelas->name ?? '-' }}</div>
                         </div>
                         <div class="col-6">
-                            <small class="text-muted">Terisi</small>
-                            <div class="fw-bold text-primary">{{ $current_students->count() }} mahasiswa</div>
+                            <div class="text-muted small">Tahun Akademik:</div>
+                            <div class="fw-bold">{{ $kelas->tahunAkademik->name ?? '-' }}</div>
                         </div>
                         <div class="col-6">
-                            <small class="text-muted">Sisa Slot</small>
-                            <div class="fw-bold text-success">{{ $kelas->capacity - $current_students->count() }} slot</div>
+                            <div class="text-muted small">Program Studi:</div>
+                            <div class="fw-bold">{{ $kelas->programStudi->name ?? '-' }}</div>
                         </div>
-                        @if($kelas->ketua)
-                        <div class="col-12">
-                            <small class="text-muted">Ketua Kelas</small>
-                            <div class="fw-bold">{{ $kelas->ketua->name }}</div>
-                        </div>
-                        @endif
                     </div>
                 </div>
             </div>
@@ -680,208 +458,221 @@
 
 @section('custom-js')
     <script src="{{ asset('dist') }}/assets/extensions/jquery/jquery.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="{{ asset('dist/assets/extensions/sweetalert2/sweetalert2.all.min.js') }}"></script>
 
     <script>
-        // Fix theme toggle to prevent page reload and errors
-        document.addEventListener('DOMContentLoaded', function() {
-            // Override theme toggle links to prevent page reload
-            const themeLinks = document.querySelectorAll('a[href*="theme="]');
-            themeLinks.forEach(link => {
-                link.addEventListener('click', function(e) {
-                    e.preventDefault();
-                    const theme = this.href.includes('theme=dark') ? 'dark' : 'light';
-                    
-                    // Use Tabler's theme system
-                    if (window.tabler && window.tabler.setTheme) {
-                        window.tabler.setTheme(theme);
-                    } else {
-                        // Fallback method
-                        document.documentElement.setAttribute('data-bs-theme', theme);
-                        localStorage.setItem('tablerTheme', theme);
-                    }
-                });
-            });
-        });
-    </script>
-
-    <script>
-        // Define variables from PHP
         const kelasCapacity = {{ $kelas->capacity ?? 0 }};
         const currentStudentsCount = {{ $current_students->count() ?? 0 }};
-        
+
         $(document).ready(function() {
-            // Search functionality for available students
-            $('#searchStudent').on('input keyup', function() {
-                const searchTerm = $(this).val().toLowerCase().trim();
-                console.log('Searching available students for:', searchTerm);
-                
-                $('#availableStudentsList .student-card').each(function() {
-                    const $card = $(this);
-                    const studentName = ($card.data('student-name') || '').toString().toLowerCase();
-                    const studentNim = ($card.data('student-nim') || '').toString().toLowerCase();
-                    
-                    // Also get text content from the card as fallback
-                    const cardText = $card.text().toLowerCase();
-                    
-                    console.log('Checking student:', studentName, studentNim, 'Card text:', cardText);
-                    
-                    // Show all if search is empty, otherwise check multiple ways
-                    if (searchTerm === '' || 
-                        studentName.indexOf(searchTerm) !== -1 || 
-                        studentNim.indexOf(searchTerm) !== -1 ||
-                        cardText.indexOf(searchTerm) !== -1) {
-                        $card.show();
-                    } else {
-                        $card.hide();
-                    }
+            let currentFilter = 'all';
+
+            // 1. FILTER TABS (Semua / Belum Punya Kelas / Kelas Lain)
+            $('.filter-btn').on('click', function() {
+                $('.filter-btn').removeClass('active');
+                $(this).addClass('active');
+                currentFilter = $(this).data('filter');
+                applyAvailableFilters();
+            });
+
+            // 2. QUICK BUTTON: Centang Semua yang Belum Punya Kelas
+            $('#selectOnlyUnassignedBtn').on('click', function() {
+                $('.filter-btn[data-filter="unassigned"]').click();
+                $('#availableStudentsList .student-item-card[data-has-class="0"]:visible').each(function() {
+                    $(this).find('.student-checkbox').prop('checked', true);
+                    $(this).addClass('selected');
                 });
-                
-                // Update select all state after search
+                updateAddButton();
                 updateSelectAllState();
             });
 
-            // Search functionality for current students
-            $('#searchCurrentStudent').on('input keyup', function() {
-                const searchTerm = $(this).val().toLowerCase().trim();
-                console.log('Searching current students for:', searchTerm);
-                
-                $('.current-students-list .student-card').each(function() {
+            // 3. SEARCH ON AVAILABLE STUDENTS
+            $('#searchStudent').on('input keyup', function() {
+                applyAvailableFilters();
+            });
+
+            function applyAvailableFilters() {
+                const searchTerm = ($('#searchStudent').val() || '').toLowerCase().trim();
+                let visibleCount = 0;
+
+                $('#availableStudentsList .student-item-card').each(function() {
                     const $card = $(this);
-                    const studentName = ($card.data('current-student-name') || '').toString().toLowerCase();
-                    const studentNim = ($card.data('current-student-nim') || '').toString().toLowerCase();
-                    
-                    // Also get text content from the card as fallback
+                    const name = ($card.data('student-name') || '').toString().toLowerCase();
+                    const nim = ($card.data('student-nim') || '').toString().toLowerCase();
+                    const prodi = ($card.data('student-prodi') || '').toString().toLowerCase();
+                    const hasClass = ($card.data('has-class') !== undefined ? $card.data('has-class') : '').toString();
                     const cardText = $card.text().toLowerCase();
-                    
-                    console.log('Checking current student:', studentName, studentNim, 'Card text:', cardText);
-                    
-                    // Show all if search is empty, otherwise check multiple ways
-                    if (searchTerm === '' || 
-                        studentName.indexOf(searchTerm) !== -1 || 
-                        studentNim.indexOf(searchTerm) !== -1 ||
-                        cardText.indexOf(searchTerm) !== -1) {
+
+                    let matchesFilter = true;
+                    if (currentFilter === 'unassigned' && hasClass !== '0') {
+                        matchesFilter = false;
+                    } else if (currentFilter === 'assigned' && hasClass !== '1') {
+                        matchesFilter = false;
+                    }
+
+                    let matchesSearch = (
+                        searchTerm === '' ||
+                        name.indexOf(searchTerm) !== -1 ||
+                        nim.indexOf(searchTerm) !== -1 ||
+                        prodi.indexOf(searchTerm) !== -1 ||
+                        cardText.indexOf(searchTerm) !== -1
+                    );
+
+                    if (matchesFilter && matchesSearch) {
                         $card.show();
+                        visibleCount++;
                     } else {
                         $card.hide();
                     }
                 });
-                
-                // Update select all state after search
-                updateSelectAllCurrentState();
+
+                $('#visibleCountText').text('Menampilkan ' + visibleCount + ' mahasiswa');
+                updateSelectAllState();
+            }
+
+            // Inisialisasi hitungan awal
+            applyAvailableFilters();
+
+            // 4. CLICK ANYWHERE ON ROW/CARD TO SELECT (MAHASISWA TERSEDIA)
+            $(document).on('click', '#availableStudentsList .student-item-card', function(e) {
+                // Hindari toggle jika klik tombol/link khusus
+                if ($(e.target).is('input[type="checkbox"]')) {
+                    return; // sudah ditangani oleh change event checkbox
+                }
+                const $cb = $(this).find('.student-checkbox');
+                $cb.prop('checked', !$cb.prop('checked')).trigger('change');
             });
 
-            // Checkbox interactions for available students
-            $('.student-checkbox').on('change', function() {
-                const card = $(this).closest('.student-card');
+            // 5. CLICK ANYWHERE ON ROW/CARD TO SELECT (MAHASISWA DI KELAS SAAT INI)
+            $(document).on('click', '.current-students-list .current-student-card', function(e) {
+                if ($(e.target).is('input[type="checkbox"], button, a, i') || $(e.target).closest('button, a, form').length) {
+                    return;
+                }
+                const $cb = $(this).find('.current-student-checkbox');
+                $cb.prop('checked', !$cb.prop('checked')).trigger('change');
+            });
+
+            // 6. CHECKBOX CHANGE HANDLERS
+            $(document).on('change', '.student-checkbox', function() {
+                const $card = $(this).closest('.student-item-card');
                 if ($(this).is(':checked')) {
-                    card.addClass('selected');
+                    $card.addClass('selected');
                 } else {
-                    card.removeClass('selected');
+                    $card.removeClass('selected');
                 }
                 updateSelectAllState();
                 updateAddButton();
             });
 
-            // Checkbox interactions for current students
-            $('.current-student-checkbox').on('change', function() {
-                const card = $(this).closest('.student-card');
+            $(document).on('change', '.current-student-checkbox', function() {
+                const $card = $(this).closest('.current-student-card');
                 if ($(this).is(':checked')) {
-                    card.addClass('selected');
+                    $card.addClass('selected');
                 } else {
-                    card.removeClass('selected');
+                    $card.removeClass('selected');
                 }
                 updateSelectAllCurrentState();
                 updateRemoveButton();
             });
 
-            // Select all functionality for available students
+            // 7. SELECT ALL (MAHASISWA TERSEDIA)
             $('#selectAll').on('change', function() {
                 const isChecked = $(this).is(':checked');
-                $('#availableStudentsList .student-checkbox:visible').prop('checked', isChecked);
-                $('#availableStudentsList .student-card:visible').toggleClass('selected', isChecked);
+                $('#availableStudentsList .student-item-card:visible').each(function() {
+                    $(this).find('.student-checkbox').prop('checked', isChecked);
+                    $(this).toggleClass('selected', isChecked);
+                });
                 updateAddButton();
             });
 
-            // Select all functionality for current students
+            // 8. SELECT ALL (MAHASISWA KELAS INI)
             $('#selectAllCurrent').on('change', function() {
                 const isChecked = $(this).is(':checked');
-                $('.current-student-checkbox:visible').prop('checked', isChecked);
-                $('.current-students-list .student-card:visible').toggleClass('selected', isChecked);
+                $('.current-students-list .current-student-card:visible').each(function() {
+                    $(this).find('.current-student-checkbox').prop('checked', isChecked);
+                    $(this).toggleClass('selected', isChecked);
+                });
                 updateRemoveButton();
             });
 
-            // Update select all state for available students
+            // 9. SEARCH ON CURRENT STUDENTS
+            $('#searchCurrentStudent').on('input keyup', function() {
+                const term = $(this).val().toLowerCase().trim();
+                $('.current-students-list .current-student-card').each(function() {
+                    const name = ($(this).data('current-student-name') || '').toString().toLowerCase();
+                    const nim = ($(this).data('current-student-nim') || '').toString().toLowerCase();
+                    const cardText = $(this).text().toLowerCase();
+                    if (term === '' || name.indexOf(term) !== -1 || nim.indexOf(term) !== -1 || cardText.indexOf(term) !== -1) {
+                        $(this).show();
+                    } else {
+                        $(this).hide();
+                    }
+                });
+                updateSelectAllCurrentState();
+            });
+
             function updateSelectAllState() {
-                const totalVisible = $('.student-checkbox:visible').length;
-                const checkedVisible = $('.student-checkbox:visible:checked').length;
-                
+                const totalVisible = $('#availableStudentsList .student-checkbox:visible').length;
+                const checkedVisible = $('#availableStudentsList .student-checkbox:visible:checked').length;
                 $('#selectAll').prop('indeterminate', checkedVisible > 0 && checkedVisible < totalVisible);
                 $('#selectAll').prop('checked', checkedVisible === totalVisible && totalVisible > 0);
             }
 
-            // Update select all state for current students
             function updateSelectAllCurrentState() {
                 const totalVisible = $('.current-student-checkbox:visible').length;
                 const checkedVisible = $('.current-student-checkbox:visible:checked').length;
-                
                 $('#selectAllCurrent').prop('indeterminate', checkedVisible > 0 && checkedVisible < totalVisible);
                 $('#selectAllCurrent').prop('checked', checkedVisible === totalVisible && totalVisible > 0);
             }
 
-            // Update add button state
             function updateAddButton() {
                 const checkedCount = $('.student-checkbox:checked').length;
-                const button = $('#addSelectedStudents');
-                
-                button.prop('disabled', checkedCount === 0);
-                
+                const btn = $('#addSelectedStudents');
+                btn.prop('disabled', checkedCount === 0);
                 if (checkedCount > 0) {
-                    button.html('<i class="fas fa-plus"></i> Tambah ' + checkedCount + ' Mahasiswa');
+                    btn.html('<i class="fas fa-user-plus me-1"></i> Tambah ' + checkedCount + ' Mahasiswa Terpilih');
                 } else {
-                    button.html('<i class="fas fa-plus"></i> Tambah Mahasiswa Terpilih');
+                    btn.html('<i class="fas fa-user-plus me-1"></i> Tambah Mahasiswa Terpilih');
                 }
             }
 
-            // Update remove button state
             function updateRemoveButton() {
                 const checkedCount = $('.current-student-checkbox:checked').length;
-                const button = $('#removeSelectedStudents');
-                
-                button.prop('disabled', checkedCount === 0);
-                
+                const btn = $('#removeSelectedStudents');
+                btn.prop('disabled', checkedCount === 0);
                 if (checkedCount > 0) {
-                    button.html('<i class="fas fa-trash"></i> Keluarkan ' + checkedCount + ' Mahasiswa');
+                    btn.html('<i class="fas fa-trash me-1"></i> Keluarkan ' + checkedCount + ' Mahasiswa');
                 } else {
-                    button.html('<i class="fas fa-trash"></i> Keluarkan Terpilih');
+                    btn.html('<i class="fas fa-trash me-1"></i> Keluarkan Terpilih');
                 }
             }
 
-            // Add selected students
-            $('#addSelectedStudents').on('click', function() {
+            // 10. SUBMIT TAMBAH MAHASISWA
+            $('#addSelectedStudents').on('click', function(e) {
+                e.preventDefault();
                 const checkedCount = $('.student-checkbox:checked').length;
-                const capacity = kelasCapacity;
-                const currentCount = currentStudentsCount;
-                const remaining = capacity - currentCount;
+                if (checkedCount === 0) return;
 
-                if (checkedCount > remaining) {
+                const remaining = kelasCapacity - currentStudentsCount;
+
+                if (kelasCapacity > 0 && checkedCount > remaining) {
                     Swal.fire({
                         title: 'Kapasitas Tidak Mencukupi!',
-                        text: 'Anda memilih ' + checkedCount + ' mahasiswa, tetapi kelas hanya tersisa ' + remaining + ' tempat.',
+                        text: 'Anda memilih ' + checkedCount + ' mahasiswa, tetapi kuota kelas hanya tersisa ' + remaining + ' kursi.',
                         icon: 'warning',
                         confirmButtonText: 'OK',
-                        confirmButtonColor: '#ef4444'
+                        confirmButtonColor: '#d63939'
                     });
                     return;
                 }
 
                 Swal.fire({
                     title: 'Konfirmasi Penambahan',
-                    text: 'Apakah Anda yakin ingin menambahkan ' + checkedCount + ' mahasiswa ke kelas ini?',
+                    text: 'Tambahkan ' + checkedCount + ' mahasiswa yang dipilih ke dalam kelas {{ $kelas->name }}?',
                     icon: 'question',
                     showCancelButton: true,
-                    confirmButtonColor: '#4f46e5',
-                    cancelButtonColor: '#6b7280',
+                    confirmButtonColor: '#2fb344',
+                    cancelButtonColor: '#6c757d',
                     confirmButtonText: 'Ya, Tambahkan!',
                     cancelButtonText: 'Batal'
                 }).then((result) => {
@@ -891,11 +682,10 @@
                 });
             });
 
-            // Remove selected students
+            // 11. SUBMIT HAPUS MAHASISWA MASSAL
             $('#removeSelectedStudents').on('click', function() {
                 const checkedCount = $('.current-student-checkbox:checked').length;
                 const selectedIds = [];
-                
                 $('.current-student-checkbox:checked').each(function() {
                     selectedIds.push($(this).val());
                 });
@@ -903,43 +693,25 @@
                 if (checkedCount === 0) return;
 
                 Swal.fire({
-                    title: 'Konfirmasi Penghapusan',
-                    text: 'Apakah Anda yakin ingin mengeluarkan ' + checkedCount + ' mahasiswa dari kelas ini?',
+                    title: 'Konfirmasi Pengeluaran',
+                    text: 'Keluarkan ' + checkedCount + ' mahasiswa terpilih dari kelas {{ $kelas->name }}?',
                     icon: 'warning',
                     showCancelButton: true,
-                    confirmButtonColor: '#ef4444',
-                    cancelButtonColor: '#6b7280',
+                    confirmButtonColor: '#d63939',
+                    cancelButtonColor: '#6c757d',
                     confirmButtonText: 'Ya, Keluarkan!',
                     cancelButtonText: 'Batal'
                 }).then((result) => {
                     if (result.isConfirmed) {
-                        // Create a form to submit the bulk removal
                         const form = $('<form>', {
                             method: 'POST',
                             action: '{{ route($spref . "akademik.kelas-students-remove", $kelas->code) }}'
                         });
-                        
-                        form.append($('<input>', {
-                            type: 'hidden',
-                            name: '_token',
-                            value: '{{ csrf_token() }}'
-                        }));
-                        
-                        form.append($('<input>', {
-                            type: 'hidden',
-                            name: '_method',
-                            value: 'DELETE'
-                        }));
-                        
-                        // Add selected student IDs
+                        form.append($('<input>', { type: 'hidden', name: '_token', value: '{{ csrf_token() }}' }));
+                        form.append($('<input>', { type: 'hidden', name: '_method', value: 'DELETE' }));
                         selectedIds.forEach(function(id) {
-                            form.append($('<input>', {
-                                type: 'hidden',
-                                name: 'student_ids[]',
-                                value: id
-                            }));
+                            form.append($('<input>', { type: 'hidden', name: 'student_ids[]', value: id }));
                         });
-                        
                         $('body').append(form);
                         form.submit();
                     }
@@ -947,15 +719,15 @@
             });
         });
 
-        // Confirm remove student
+        // 12. HAPUS SATUAN
         function confirmRemove(studentId, studentName) {
             Swal.fire({
-                title: 'Konfirmasi Penghapusan',
-                text: 'Apakah Anda yakin ingin mengeluarkan ' + studentName + ' dari kelas ini?',
+                title: 'Keluarkan Mahasiswa?',
+                text: 'Keluarkan ' + studentName + ' dari kelas {{ $kelas->name }}?',
                 icon: 'warning',
                 showCancelButton: true,
-                confirmButtonColor: '#ef4444',
-                cancelButtonColor: '#6b7280',
+                confirmButtonColor: '#d63939',
+                cancelButtonColor: '#6c757d',
                 confirmButtonText: 'Ya, Keluarkan!',
                 cancelButtonText: 'Batal'
             }).then((result) => {

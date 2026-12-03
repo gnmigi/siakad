@@ -223,7 +223,7 @@ class PaymentTransaction extends Model
 
     public function getPaymentProofUrlAttribute()
     {
-        return $this->payment_proof ? asset('storage/' . $this->payment_proof) : null;
+        return $this->payment_proof ? route('pembayaran.proof.show', ['filename' => basename($this->payment_proof)]) : null;
     }
 
     // STATIC METHODS

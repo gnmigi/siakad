@@ -36,6 +36,7 @@ class Kernel extends HttpKernel
             \Illuminate\View\Middleware\ShareErrorsFromSession::class,
             \App\Http\Middleware\VerifyCsrfToken::class,
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
+            \App\Http\Middleware\checkMaintenance::class,
         ],
 
         'api' => [
@@ -74,6 +75,7 @@ class Kernel extends HttpKernel
         'auth.pendaftar' => \App\Http\Middleware\AuthenticatePendaftar::class,
         'terminal' => \App\Http\Middleware\CheckTerminalStatus::class,
         'prevent.back.cache' => \App\Http\Middleware\PreventBackButtonCache::class,
+        'checkMaintenance' => \App\Http\Middleware\checkMaintenance::class,
         // 'is-active' => \App\Http\Middleware\isActive::class,
 
 

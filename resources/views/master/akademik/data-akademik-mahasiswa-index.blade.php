@@ -1,8 +1,7 @@
 @extends('core-themes.core-backpage')
 
 @section('custom-css')
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.7/css/dataTables.bootstrap5.min.css">
+    <link rel="stylesheet" href="{{ asset('dist/assets/extensions/datatables.net-bs5/css/dataTables.bootstrap5.min.css') }}">
     <style>
         /* Stats cards */
         .bg-light-primary {
@@ -268,6 +267,77 @@
                 margin-right: 1rem;
             }
         }
+
+        /* Dark mode support for Terminal / Freeze Modal */
+        #terminalSingleModal .modal-content {
+            background-color: var(--tblr-bg-surface, #1b2434) !important;
+            border: 1px solid var(--tblr-border-color, #2b3c58) !important;
+            color: var(--tblr-body-color, #ffffff) !important;
+        }
+        #terminalSingleModal .modal-header,
+        #terminalSingleModal .modal-footer {
+            border-color: var(--tblr-border-color, rgba(255, 255, 255, 0.08)) !important;
+        }
+        #terminalSingleModal .terminal-summary-card,
+        #terminalSingleModal .terminal-fields-card,
+        #terminalSingleModal .bg-light {
+            background-color: var(--tblr-bg-surface-secondary, rgba(255, 255, 255, 0.04)) !important;
+            border: 1px solid var(--tblr-border-color, rgba(255, 255, 255, 0.1)) !important;
+            color: var(--tblr-body-color, #ffffff) !important;
+        }
+        #terminalSingleModal .terminal-summary-card h5,
+        #terminalSingleModal .terminal-fields-card label,
+        #terminalSingleModal .form-label {
+            color: var(--tblr-body-color, #ffffff) !important;
+        }
+        #terminalSingleModal .terminal-action-card {
+            background-color: var(--tblr-bg-surface-secondary, rgba(255, 255, 255, 0.03)) !important;
+            border: 1px solid var(--tblr-border-color, rgba(255, 255, 255, 0.12)) !important;
+            color: var(--tblr-body-color, #ffffff) !important;
+            border-radius: 8px !important;
+            transition: all 0.2s ease !important;
+            cursor: pointer !important;
+        }
+        #terminalSingleModal .terminal-action-card:hover {
+            background-color: rgba(255, 255, 255, 0.07) !important;
+        }
+        #terminalSingleModal .terminal-action-card.border-primary {
+            border-color: #206bc4 !important;
+            background-color: rgba(32, 107, 196, 0.15) !important;
+        }
+        #terminalSingleModal .terminal-action-card.border-success {
+            border-color: #2fb344 !important;
+            background-color: rgba(47, 179, 68, 0.15) !important;
+        }
+        #terminalSingleModal .terminal-action-card.border-danger {
+            border-color: #d63939 !important;
+            background-color: rgba(214, 57, 57, 0.15) !important;
+        }
+        #terminalSingleModal .form-control {
+            background-color: var(--tblr-bg-surface, #141c28) !important;
+            border: 1px solid var(--tblr-border-color, #2b3c58) !important;
+            color: #ffffff !important;
+        }
+        #terminalSingleModal .form-control:focus {
+            border-color: #206bc4 !important;
+            background-color: var(--tblr-bg-surface, #172131) !important;
+            color: #ffffff !important;
+            box-shadow: 0 0 0 3px rgba(32, 107, 196, 0.25) !important;
+        }
+        #terminalSingleModal small.text-muted,
+        #terminalSingleModal .small.text-muted {
+            color: var(--tblr-muted, #94a3b8) !important;
+        }
+        #terminalSingleModal .alert-warning {
+            background-color: rgba(245, 159, 0, 0.12) !important;
+            border: 1px solid rgba(245, 159, 0, 0.3) !important;
+            color: #f59f00 !important;
+        }
+        #terminalSingleModal .alert-danger {
+            background-color: rgba(214, 57, 57, 0.12) !important;
+            border: 1px solid rgba(214, 57, 57, 0.3) !important;
+            color: #ff7b7b !important;
+        }
     </style>
 @endsection
 
@@ -285,8 +355,8 @@
                                 <div class="desktop-btn-container">
                                     <!-- Bulk Actions Button Group (initially hidden) -->
                             <div class="btn-group me-2" id="bulkActionsGroup" style="display: none;">
-                                <button type="button" class="btn btn-warning" id="bulkTerminalBtn" title="Terminal Terpilih">
-                                    <i class="fas fa-ban me-1"></i>Terminal Terpilih (<span id="selectedCount">0</span>)
+                                <button type="button" class="btn btn-warning" id="bulkTerminalBtn" title="Status Akun / Dispensasi Terpilih">
+                                    <i class="fas fa-user-shield me-1"></i>Status Akun / Dispensasi (<span id="selectedCount">0</span>)
                                 </button>
                                 <button type="button" class="btn btn-success" id="bulkGraduateBtn" title="Luluskan Terpilih">
                                     <i class="fas fa-graduation-cap me-1"></i>Luluskan Terpilih (<span id="selectedGraduateCount">0</span>)
@@ -295,21 +365,42 @@
                             
                             <!-- Auto-Terminal Check Button -->
                             <div class="btn-group me-2" role="group">
-                                <button type="button" class="btn btn-warning" id="autoTerminalCheckBtn" title="Cek Status Tagihan & Auto-Terminal">
-                                    <i class="fas fa-robot me-1"></i>Auto-Terminal Check
+                                <button type="button" class="btn btn-warning" id="autoTerminalCheckBtn" title="Cek Status Tagihan & Auto-Check Pembekuan">
+                                    <i class="fas fa-robot me-1"></i>Auto-Check Pembekuan
                                 </button>
-                                <button type="button" class="btn btn-outline-warning dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
+                                <button type="button" class="btn btn-outline-warning dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" data-bs-reference="parent" aria-expanded="false">
                                     <span class="visually-hidden">Toggle Dropdown</span>
                                 </button>
-                                <ul class="dropdown-menu">
+                                <ul class="dropdown-menu dropdown-menu-start shadow">
                                     <li><a class="dropdown-item" href="#" id="dryRunBtn"><i class="fas fa-eye me-2"></i>Preview (Dry Run)</a></li>
                                     <li><a class="dropdown-item" href="#" id="executeBtn"><i class="fas fa-play me-2"></i>Jalankan Sekarang</a></li>
                                 </ul>
                             </div>
                             
-                            <a href="{{ route($spref . 'akademik.data-akademik-mahasiswa-export', array_merge(request()->all(), ['format' => 'excel'])) }}" class="btn btn-success me-2" title="Export Excel">
-                                <i class="fas fa-file-excel"></i> Export Excel
-                            </a>
+                            <!-- Export Excel Dropdown -->
+                            <div class="btn-group me-2" role="group">
+                                <a href="{{ route($spref . 'akademik.data-akademik-mahasiswa-export', array_merge(request()->all(), ['format' => 'excel'])) }}" class="btn btn-success" title="Export Excel (1 Sheet)">
+                                    <i class="fas fa-file-excel me-1"></i>Export Excel
+                                </a>
+                                <button type="button" class="btn btn-outline-success dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" data-bs-reference="parent" aria-expanded="false" title="Pilihan Format Excel">
+                                    <span class="visually-hidden">Toggle Dropdown</span>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-start shadow" style="min-width: 320px;">
+                                    <li>
+                                        <a class="dropdown-item" href="{{ route($spref . 'akademik.data-akademik-mahasiswa-export', array_merge(request()->all(), ['format' => 'excel'])) }}">
+                                            <i class="fas fa-table me-2 text-success"></i> <strong>Excel Tunggal (1 Sheet)</strong><br>
+                                            <small class="text-muted ps-4">Rekomendasi untuk data banyak & filter</small>
+                                        </a>
+                                    </li>
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li>
+                                        <a class="dropdown-item" href="{{ route($spref . 'akademik.data-akademik-mahasiswa-export', array_merge(request()->all(), ['format' => 'excel', 'export_mode' => 'grouped'])) }}">
+                                            <i class="fas fa-layer-group me-2 text-info"></i> <strong>Excel per Kelas (Multi-Sheet)</strong><br>
+                                            <small class="text-muted ps-4">1 Sheet per Kelas</small>
+                                        </a>
+                                    </li>
+                                </ul>
+                            </div>
                             <a href="{{ route($spref . 'akademik.data-akademik-mahasiswa-export', array_merge(request()->all(), ['format' => 'pdf'])) }}" class="btn btn-danger me-2" title="Export PDF">
                                 <i class="fas fa-file-pdf"></i> Export PDF
                             </a>
@@ -327,8 +418,8 @@
                                         <div class="text-center mb-2">
                                             <small class="text-muted fw-bold">Aksi Massal</small>
                                         </div>
-                                        <button type="button" class="btn btn-warning btn-sm" id="bulkTerminalBtnMobile" title="Terminal Terpilih">
-                                            <i class="fas fa-ban me-1"></i><span class="btn-text">Terminal Terpilih</span> (<span id="selectedCountMobile">0</span>)
+                                        <button type="button" class="btn btn-warning btn-sm" id="bulkTerminalBtnMobile" title="Status Akun / Dispensasi Terpilih">
+                                            <i class="fas fa-user-shield me-1"></i><span class="btn-text">Status Akun</span> (<span id="selectedCountMobile">0</span>)
                                         </button>
                                         <button type="button" class="btn btn-success btn-sm" id="bulkGraduateBtnMobile" title="Luluskan Terpilih">
                                             <i class="fas fa-graduation-cap me-1"></i><span class="btn-text">Luluskan Terpilih</span> (<span id="selectedGraduateCountMobile">0</span>)
@@ -337,8 +428,8 @@
                                     
                                     <!-- Auto-Terminal Row -->
                                     <div class="mobile-btn-row">
-                                        <button type="button" class="btn btn-warning btn-sm" id="autoTerminalCheckBtnMobile" title="Auto-Terminal Check">
-                                            <i class="fas fa-robot"></i><span class="btn-text"> Auto-Terminal</span>
+                                        <button type="button" class="btn btn-warning btn-sm" id="autoTerminalCheckBtnMobile" title="Auto-Check Pembekuan">
+                                            <i class="fas fa-robot"></i><span class="btn-text"> Auto-Check</span>
                                         </button>
                                         <div class="btn-group" role="group">
                                             <button type="button" class="btn btn-outline-warning btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" title="Opsi Auto-Terminal">
@@ -353,9 +444,29 @@
                                     
                                     <!-- Export/Import Row -->
                                     <div class="mobile-btn-row">
-                                        <a href="{{ route($spref . 'akademik.data-akademik-mahasiswa-export', array_merge(request()->all(), ['format' => 'excel'])) }}" class="btn btn-success btn-sm" title="Export Excel">
-                                            <i class="fas fa-file-excel"></i><span class="btn-text"> Excel</span>
-                                        </a>
+                                        <div class="btn-group">
+                                            <a href="{{ route($spref . 'akademik.data-akademik-mahasiswa-export', array_merge(request()->all(), ['format' => 'excel'])) }}" class="btn btn-success btn-sm" title="Export Excel (1 Sheet)">
+                                                <i class="fas fa-file-excel"></i><span class="btn-text"> Excel</span>
+                                            </a>
+                                            <button type="button" class="btn btn-success btn-sm dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" data-bs-reference="parent" aria-expanded="false" title="Pilihan Format Excel">
+                                                <span class="visually-hidden">Toggle Dropdown</span>
+                                            </button>
+                                            <ul class="dropdown-menu dropdown-menu-start shadow">
+                                                <li>
+                                                    <a class="dropdown-item" href="{{ route($spref . 'akademik.data-akademik-mahasiswa-export', array_merge(request()->all(), ['format' => 'excel'])) }}">
+                                                        <i class="fas fa-table me-2 text-success"></i> <strong>Excel Tunggal (1 Sheet)</strong><br>
+                                                        <small class="text-muted ps-4">Rekomendasi untuk data banyak & filter</small>
+                                                    </a>
+                                                </li>
+                                                <li><hr class="dropdown-divider"></li>
+                                                <li>
+                                                    <a class="dropdown-item" href="{{ route($spref . 'akademik.data-akademik-mahasiswa-export', array_merge(request()->all(), ['format' => 'excel', 'export_mode' => 'grouped'])) }}">
+                                                        <i class="fas fa-layer-group me-2 text-info"></i> <strong>Excel per Kelas (Multi-Sheet)</strong><br>
+                                                        <small class="text-muted ps-4">1 Sheet per Kelas</small>
+                                                    </a>
+                                                </li>
+                                            </ul>
+                                        </div>
                                         <a href="{{ route($spref . 'akademik.data-akademik-mahasiswa-export', array_merge(request()->all(), ['format' => 'pdf'])) }}" class="btn btn-danger btn-sm" title="Export PDF">
                                             <i class="fas fa-file-pdf"></i><span class="btn-text"> PDF</span>
                                         </a>
@@ -374,24 +485,53 @@
                 @csrf
                 <div class="modal-content">
                     <div class="modal-header">
-                        <h5 class="modal-title" id="importModalLabel">Import Data Mahasantri (Excel)</h5>
+                        <h5 class="modal-title" id="importModalLabel">
+                            <i class="fas fa-file-import text-primary me-2"></i>Import Mahasantri Baru (Excel)
+                        </h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div class="modal-body">
+                        <!-- Download Template Section -->
+                        <div class="alert alert-info d-flex align-items-center justify-content-between mb-3 p-3 border-0" style="background: rgba(37, 99, 235, 0.08); border-left: 4px solid #2563eb !important; border-radius: 8px;">
+                            <div>
+                                <h6 class="mb-1 text-primary fw-bold"><i class="fas fa-download me-1"></i> Belum Punya Format File?</h6>
+                                <p class="mb-0 text-muted small">Unduh template Excel resmi (urutan kolom 100% sama dengan hasil Export Excel).</p>
+                            </div>
+                            <a href="{{ route($spref . 'akademik.data-akademik-mahasiswa-template') }}" class="btn btn-sm btn-primary ms-3 text-nowrap shadow-sm">
+                                <i class="fas fa-file-excel me-1"></i> Unduh Template
+                            </a>
+                        </div>
+
+                        <!-- Guide tips -->
+                        <div class="card bg-light border-0 mb-3">
+                            <div class="card-body p-2 small text-secondary">
+                                <strong class="text-dark d-block mb-1"><i class="fas fa-lightbulb text-warning me-1"></i> Tips & Kemudahan:</strong>
+                                <ul class="mb-0 ps-3">
+                                    <li>Urutan kolom <strong>100% sama persis dengan hasil Export Excel</strong> (NIM, Nama, Email, No Telepon, Prodi, Kelas, Semester...), jadi bisa langsung copy-paste tanpa geser kolom.</li>
+                                    <li>Kolom <strong>NIM</strong> & <strong>Nama</strong> wajib diisi.</li>
+                                    <li>Kolom <strong>Kelas</strong> boleh dikosongkan jika santri belum dibagi kelas (masuk status <em>Tanpa Kelas</em>).</li>
+                                    <li>Jika menulis nama kelas baru di Excel, sistem akan <strong>otomatis membuatkan kelas tersebut</strong>!</li>
+                                    <li>Password otomatis diset ke <strong>NIM</strong> jika kolom password kosong.</li>
+                                </ul>
+                            </div>
+                        </div>
+
                         <div class="mb-3">
-                            <label for="import_file" class="form-label">Pilih file Excel (.xlsx)</label>
+                            <label for="import_file" class="form-label fw-semibold">Pilih file Excel (.xlsx)</label>
                             <input class="form-control" type="file" id="import_file" name="import_file" accept=".xlsx" required>
                         </div>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" value="1" id="replace_existing" name="replace_existing">
-                            <label class="form-check-label" for="replace_existing">
-                                Ganti data yang sudah ada jika ditemukan duplikat (berdasarkan nama, email, atau NIM)
+                            <label class="form-check-label small" for="replace_existing">
+                                Perbarui data jika NIM/Email sudah terdaftar sebelumnya
                             </label>
                         </div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-primary" id="importBtn">Import</button>
+                        <button type="submit" class="btn btn-primary" id="importBtn">
+                            <i class="fas fa-upload me-1"></i> Proses Import
+                        </button>
                     </div>
                 </div>
             </form>
@@ -630,7 +770,7 @@
                                 </h6>
                             </div>
                             <div class="card-body">
-                                <form method="GET" action="{{ route($spref . 'akademik.data-akademik-mahasiswa-render') }}" id="filterForm">
+                                <form method="GET" action="javascript:void(0)" id="filterForm" onsubmit="return false;">
                                     <div class="row g-3">
                                         <div class="col-md-3">
                                             <label for="search" class="form-label">Pencarian</label>
@@ -705,25 +845,28 @@
                                             </select>
                                         </div>
                                         <div class="col-md-2">
-                                            <label for="terminal_filter" class="form-label">Status Terminal</label>
+                                            <label for="terminal_filter" class="form-label">Status Akun</label>
                                             <select class="form-select" id="terminal_filter" name="terminal_filter">
                                                 <option value="">Semua Status</option>
-                                                <option value="1" {{ ($current_filters['terminal_filter'] ?? '') == '1' ? 'selected' : '' }}>
-                                                    Terminal
+                                                <option value="1" {{ ($current_filters['terminal_filter'] ?? '') === '1' ? 'selected' : '' }}>
+                                                    Dibekukan
                                                 </option>
-                                                <option value="0" {{ ($current_filters['terminal_filter'] ?? '') == '0' ? 'selected' : '' }}>
-                                                    Tidak Terminal
+                                                <option value="dispensation" {{ ($current_filters['terminal_filter'] ?? '') === 'dispensation' ? 'selected' : '' }}>
+                                                    Dispensasi
+                                                </option>
+                                                <option value="0" {{ ($current_filters['terminal_filter'] ?? '') === '0' ? 'selected' : '' }}>
+                                                    Aktif
                                                 </option>
                                             </select>
                                         </div>
                                         <div class="col-md-2 d-flex align-items-end">
                                             <div class="btn-group w-100" role="group">
-                                                <button type="submit" class="btn btn-primary">
+                                                <button type="button" class="btn btn-primary" id="applyFilterBtn">
                                                     <i class="fas fa-search me-1"></i>Filter
                                                 </button>
-                                                <a href="{{ route($spref . 'akademik.data-akademik-mahasiswa-render') }}" class="btn btn-outline-secondary">
+                                                <button type="button" class="btn btn-outline-secondary" id="resetFilterBtn">
                                                     <i class="fas fa-times me-1"></i>Reset
-                                                </a>
+                                                </button>
                                             </div>
                                         </div>
                                     </div>
@@ -731,12 +874,12 @@
                             </div>
                         </div>
 
-                    <!-- Auto-Terminal Schedule Info Card -->
+                    <!-- Auto-Check Schedule Info Card -->
                     <div class="card mb-4 border-info">
                         <div class="card-header bg-info text-white">
                             <h6 class="mb-0">
                                 <i class="fas fa-clock me-2"></i>
-                                Jadwal Auto-Terminal Check
+                                Jadwal Auto-Check Pembekuan Akun
                             </h6>
                         </div>
                         <div class="card-body">
@@ -773,7 +916,7 @@
                                         <div>
                                             <strong>Real-time Auto-Reactivation</strong>
                                             <br>
-                                            <small class="text-muted">Mahasiswa otomatis direaktivasi saat pembayaran berhasil</small>
+                                            <small class="text-muted">Mahasiswa otomatis dicairkan saat pembayaran berhasil</small>
                                         </div>
                                     </div>
                                 </div>
@@ -785,7 +928,7 @@
                                         <div>
                                             <strong>Manual Check Available</strong>
                                             <br>
-                                            <small class="text-muted">Gunakan button "Auto-Terminal Check" untuk cek manual</small>
+                                            <small class="text-muted">Gunakan button "Auto-Check Pembekuan" untuk cek manual</small>
                                         </div>
                                     </div>
                                 </div>
@@ -798,32 +941,32 @@
                         <div class="col-md-3 mb-2">
                             <div class="p-3 bg-light-primary rounded">
                                 <h6 class="mb-2">Total Mahasantri</h6>
-                                <h3 class="mb-0">{{ count($mahasiswa) }}</h3>
+                                <h3 class="mb-0" id="statTotalMhs">{{ count($mahasiswa) }}</h3>
                             </div>
                         </div>
                         <div class="col-md-3 mb-2">
                             <div class="p-3 bg-light-success rounded">
                                 <h6 class="mb-2">Sudah Ada NIM</h6>
-                                <h3 class="mb-0">{{ $mahasiswa->whereNotNull('numb_nim')->count() }}</h3>
+                                <h3 class="mb-0" id="statSudahNIM">{{ $mahasiswa->whereNotNull('numb_nim')->count() }}</h3>
                             </div>
                         </div>
                         <div class="col-md-3 mb-2">
                             <div class="p-3 bg-light-warning rounded">
                                 <h6 class="mb-2">Belum Ada NIM</h6>
-                                <h3 class="mb-0">{{ $mahasiswa->whereNull('numb_nim')->count() }}</h3>
+                                <h3 class="mb-0" id="statBelumNIM">{{ $mahasiswa->whereNull('numb_nim')->count() }}</h3>
                             </div>
                         </div>
                         <div class="col-md-3 mb-2">
                             <div class="p-3 bg-light-info rounded">
                                 <h6 class="mb-2">Sudah Ada Kelas</h6>
-                                <h3 class="mb-0">{{ $mahasiswa->whereNotNull('kelas_id')->count() }}</h3>
+                                <h3 class="mb-0" id="statSudahKelas">{{ $mahasiswa->whereNotNull('kelas_id')->count() }}</h3>
                             </div>
                         </div>
                     </div>
                     
                     <!-- Table -->
                     <div class="table-responsive">
-                        <table class="table">
+                        <table class="table" id="mahasiswaTable">
                             <thead>
                                 <tr>
                                     <th class="text-center" style="width: 40px;">
@@ -844,21 +987,29 @@
                             </thead>
                             <tbody>
                                 @foreach ($mahasiswa as $key => $item)
-                                    <tr>
+                                    <tr data-prodi-id="{{ $item->prodi_id }}" 
+                                        data-kelas-id="{{ $item->kelas_id }}" 
+                                        data-semester="{{ $item->semester }}" 
+                                        data-takhasus="{{ strtolower($item->takhasusOption->name ?? ($item->takhasus ?? '')) }}" 
+                                        data-status="{{ $item->getRawOriginal('type') }}" 
+                                        data-terminal="{{ $item->hasActiveDispensation() ? 'dispensation' : ($item->isTerminal() ? '1' : '0') }}"
+                                        data-has-nim="{{ !empty($item->numb_nim) ? '1' : '0' }}"
+                                        data-has-kelas="{{ !empty($item->kelas_id) ? '1' : '0' }}">
                                         <td class="text-center">
                                             <div class="form-check">
                                                 <input class="form-check-input student-checkbox" type="checkbox" 
                                                        value="{{ $item->code }}" 
                                                        data-name="{{ $item->name }}"
                                                        data-terminal="{{ $item->isTerminal() ? '1' : '0' }}"
+                                                       data-dispensation="{{ $item->hasActiveDispensation() ? '1' : '0' }}"
                                                        data-semester="{{ $item->semester ?? 0 }}"
-                                                       data-status="{{ $item->getRawTypeAttribute() }}">
+                                                       data-status="{{ $item->getRawOriginal('type') }}">
                                             </div>
                                         </td>
                                         <td data-label="No">{{ ++$key }}</td>
                                         <td data-label="Nama Mahasantri">
                                             <div class="d-flex align-items-center">
-                                                <img src="{{ $item->photo }}" alt="{{ $item->name }}" class="rounded-circle me-2" style="width: 40px; height: 40px; object-fit: cover; border: 2px solid #e9ecef;">
+                                                <img src="{{ $item->photo }}" alt="{{ $item->name }}" onerror="this.onerror=null;this.src='{{ asset('storage/images/profile/default.jpg') }}';" class="rounded-circle me-2" style="width: 40px; height: 40px; min-width: 40px; min-height: 40px; max-width: 40px; max-height: 40px; flex-shrink: 0; aspect-ratio: 1/1; object-fit: cover; border-radius: 50%; border: 2px solid #e9ecef;">
                                                 <div>
                                                     <span class="fw-bold">{{ $item->name }}</span>
                                                     <br>
@@ -924,15 +1075,26 @@
                                                 </span>
                                             </div>
                                             
-                                            <!-- Status Terminal -->
-                                            @if($item->isTerminal())
+                                            <!-- Status Pembekuan & Dispensasi -->
+                                            @if($item->hasActiveDispensation())
                                                 <div class="mb-1">
-                                                    <span class="badge bg-danger text-white">
-                                                        <i class="fas fa-ban me-1"></i>Terminal
+                                                    <span class="badge bg-warning text-dark" title="Dispensasi Pelunasan s/d {{ $item->dispensation_until ? $item->dispensation_until->format('d/m/Y') : '-' }}">
+                                                        <i class="fas fa-handshake me-1"></i>Dispensasi
                                                     </span>
                                                 </div>
                                                 <div class="mt-1">
-                                                    <small class="text-muted" title="Terminal sejak: {{ $item->terminated_at ? $item->terminated_at->format('d/m/Y H:i') : '-' }}">
+                                                    <small class="text-muted">
+                                                        <i class="fas fa-calendar-alt me-1"></i>s/d {{ $item->dispensation_until ? $item->dispensation_until->format('d/m/Y') : '-' }}
+                                                    </small>
+                                                </div>
+                                            @elseif($item->isTerminal())
+                                                <div class="mb-1">
+                                                    <span class="badge bg-danger text-white" title="Dibekukan sejak {{ $item->terminated_at ? $item->terminated_at->format('d/m/Y') : '-' }}">
+                                                        <i class="fas fa-lock me-1"></i>Dibekukan
+                                                    </span>
+                                                </div>
+                                                <div class="mt-1">
+                                                    <small class="text-muted" title="Dibekukan sejak: {{ $item->terminated_at ? $item->terminated_at->format('d/m/Y H:i') : '-' }}">
                                                         <i class="fas fa-clock me-1"></i>{{ $item->terminated_at ? $item->terminated_at->format('d/m/Y') : '-' }}
                                                     </small>
                                                 </div>
@@ -940,12 +1102,23 @@
                                         </td>
                                         <td class="text-center">
                                             <div class="btn-group" role="group">
-                                                <a href="#" data-bs-toggle="modal" data-bs-target="#editData{{ $item->code }}" class="btn btn-sm btn-primary" title="Edit Data Akademik">
+                                                <button type="button" class="btn btn-sm btn-primary btn-edit-academic" 
+                                                    data-code="{{ $item->code }}"
+                                                    data-name="{{ $item->name }}"
+                                                    data-nim="{{ $item->numb_nim }}"
+                                                    data-prodi-id="{{ $item->prodi_id }}"
+                                                    data-kelas-id="{{ $item->kelas_id }}"
+                                                    data-semester="{{ $item->semester }}"
+                                                    data-takhasus-id="{{ $item->takhasus_id }}"
+                                                    title="Edit Data Akademik">
                                                     <i class="fas fa-edit"></i>
-                                                </a>
-                                                <a href="#" data-bs-toggle="modal" data-bs-target="#editProfileData{{ $item->code }}" class="btn btn-sm btn-success" title="Edit Profile Lengkap">
+                                                </button>
+                                                <button type="button" class="btn btn-sm btn-success btn-edit-profile" 
+                                                    data-code="{{ $item->code }}"
+                                                    data-name="{{ $item->name }}"
+                                                    title="Edit Profile Lengkap">
                                                     <i class="fas fa-user-edit"></i>
-                                                </a>
+                                                </button>
                                                 @if($item->getRawTypeAttribute() == 3)
                                                     <!-- Already Alumni -->
                                                     <button type="button" class="btn btn-sm btn-info" disabled title="Sudah Alumni">
@@ -953,19 +1126,46 @@
                                                     </button>
                                                 @elseif($item->getRawTypeAttribute() == 1 && $item->semester >= 7)
                                                     <!-- Can Graduate -->
-                                                    <button type="button" class="btn btn-sm btn-info" data-bs-toggle="modal" data-bs-target="#graduateModal{{ $item->code }}" title="Luluskan Mahasiswa">
+                                                    <button type="button" class="btn btn-sm btn-info btn-graduate" 
+                                                        data-code="{{ $item->code }}"
+                                                        data-name="{{ $item->name }}"
+                                                        data-nim="{{ $item->numb_nim ?? '-' }}"
+                                                        data-prodi="{{ $item->prodi->name ?? 'N/A' }}"
+                                                        data-semester="{{ $item->semester }}"
+                                                        data-status-text="{{ $statusText }}"
+                                                        title="Luluskan Mahasiswa">
                                                         <i class="fas fa-graduation-cap"></i>
                                                     </button>
                                                 @endif
-                                                @if($item->isTerminal())
-                                                    <button type="button" class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#terminalModal{{ $item->code }}" title="Nonaktifkan Terminal">
-                                                        <i class="fas fa-unlock"></i>
-                                                    </button>
-                                                @else
-                                                    <button type="button" class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#terminalModal{{ $item->code }}" title="Aktifkan Terminal">
-                                                        <i class="fas fa-ban"></i>
-                                                    </button>
-                                                @endif
+                                                @php
+                                                    $termReason = $item->termination_reason ?? '';
+                                                    $termDate = $item->terminated_at ? $item->terminated_at->format('d/m/Y H:i') : '';
+                                                    $termBy = $item->terminalBy ? $item->terminalBy->name : '';
+                                                    $hasDisp = $item->hasActiveDispensation();
+                                                    $dispUntil = $item->dispensation_until ? $item->dispensation_until->format('Y-m-d') : '';
+                                                    $dispUntilFormatted = $item->dispensation_until ? $item->dispensation_until->format('d/m/Y') : '';
+                                                    $dispReason = $item->dispensation_reason ?? '';
+                                                    $dispBy = $item->dispensationBy ? $item->dispensationBy->name : '';
+                                                    $dispDays = $item->getDispensationDaysRemaining();
+                                                @endphp
+                                                <button type="button" class="btn btn-sm {{ $hasDisp ? 'btn-warning' : ($item->isTerminal() ? 'btn-danger' : 'btn-outline-danger') }} btn-terminal" 
+                                                    data-code="{{ $item->code }}"
+                                                    data-name="{{ $item->name }}"
+                                                    data-nim="{{ $item->numb_nim ?? '-' }}"
+                                                    data-is-terminal="{{ $item->isTerminal() ? '1' : '0' }}"
+                                                    data-is-marked-terminated="{{ $item->isMarkedAsTerminated() ? '1' : '0' }}"
+                                                    data-has-dispensation="{{ $hasDisp ? '1' : '0' }}"
+                                                    data-dispensation-until="{{ $dispUntil }}"
+                                                    data-dispensation-until-formatted="{{ $dispUntilFormatted }}"
+                                                    data-dispensation-reason="{{ $dispReason }}"
+                                                    data-dispensation-by="{{ $dispBy }}"
+                                                    data-dispensation-days="{{ $dispDays }}"
+                                                    data-reason="{{ $termReason }}"
+                                                    data-date="{{ $termDate }}"
+                                                    data-by="{{ $termBy }}"
+                                                    title="{{ $hasDisp ? 'Kelola Dispensasi Mahasantri' : ($item->isTerminal() ? 'Kelola Pembekuan Mahasantri' : 'Bekukan / Beri Dispensasi') }}">
+                                                    <i class="fas {{ $hasDisp ? 'fa-handshake' : ($item->isTerminal() ? 'fa-lock' : 'fa-lock-open') }}"></i>
+                                                </button>
                                             </div>
                                         </td>
                                     </tr>
@@ -999,357 +1199,402 @@
         </div>
     </div>
 
-    <!-- Edit Profile Modals -->
-    @foreach ($mahasiswa as $item)
-        <div class="modal fade" id="editProfileData{{ $item->code }}" tabindex="-1" role="dialog" aria-labelledby="editProfileModalLabel{{ $item->code }}" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered modal-xl" role="document">
-                <div class="modal-content">
-                    <form action="{{ route($spref . 'akademik.data-akademik-mahasiswa-profile-update', $item->code) }}" method="POST" enctype="multipart/form-data">
-                        @method('patch')
-                        @csrf
-                        <div class="modal-header">
-                            <h5 class="modal-title" id="editProfileModalLabel{{ $item->code }}">Edit Profile Lengkap - {{ $item->name }}</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+    <!-- Single Shared Edit Academic Modal -->
+    <div class="modal fade" id="editAcademicModal" tabindex="-1" role="dialog" aria-labelledby="editAcademicModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
+            <div class="modal-content">
+                <form id="editAcademicForm" method="POST">
+                    @method('patch')
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="editAcademicModalLabel">Edit Data Akademik</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="modal_edit_numb_nim" class="form-label">NIM <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" name="numb_nim" id="modal_edit_numb_nim" required placeholder="Contoh: 2024001001">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="modal_edit_prodi_id" class="form-label">Program Studi <span class="text-danger">*</span></label>
+                                <select class="form-select" name="prodi_id" id="modal_edit_prodi_id" required>
+                                    <option value="">Pilih Program Studi</option>
+                                    @foreach ($program_studi as $p)
+                                        <option value="{{ $p->id }}">{{ $p->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="modal_edit_kelas_id" class="form-label">Kelas <span class="text-danger">*</span></label>
+                                <select class="form-select" name="kelas_id" id="modal_edit_kelas_id" required>
+                                    <option value="">Pilih Kelas</option>
+                                    @foreach ($kelas as $k)
+                                        <option value="{{ $k->id }}">{{ $k->name }} - {{ $k->jenisKelas->name ?? 'Reguler' }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="modal_edit_semester" class="form-label">Semester <span class="text-danger">*</span></label>
+                                <input type="number" class="form-control" name="semester" id="modal_edit_semester" min="1" max="14" required placeholder="Contoh: 1">
+                            </div>
+                            <div class="col-12 mb-3">
+                                <label for="modal_edit_takhasus_id" class="form-label">Takhasus (Opsional)</label>
+                                <select class="form-select" name="takhasus_id" id="modal_edit_takhasus_id">
+                                    <option value="">Pilih Takhasus</option>
+                                </select>
+                            </div>
                         </div>
-                        <div class="modal-body" style="max-height: 70vh; overflow-y: auto;">
-                            <div class="row">
-                                <!-- Data Pribadi -->
-                                <div class="col-12 mb-4">
-                                    <h6 class="text-primary border-bottom pb-2"><i class="fas fa-user me-2"></i>Data Pribadi</h6>
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="profile_name{{ $item->code }}" class="form-label">Nama Lengkap <span class="text-danger">*</span></label>
-                                    <input type="text" class="form-control" name="name" id="profile_name{{ $item->code }}" value="{{ $item->name }}" required>
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="profile_email{{ $item->code }}" class="form-label">Email <span class="text-danger">*</span></label>
-                                    <input type="email" class="form-control" name="email" id="profile_email{{ $item->code }}" value="{{ $item->email }}" required>
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="profile_phone{{ $item->code }}" class="form-label">No. Telepon <span class="text-danger">*</span></label>
-                                    <input type="text" class="form-control" name="phone" id="profile_phone{{ $item->code }}" value="{{ $item->phone }}" required>
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="profile_bio_gender{{ $item->code }}" class="form-label">Jenis Kelamin</label>
-                                    <select class="form-select" name="bio_gender" id="profile_bio_gender{{ $item->code }}">
-                                        <option value="">Pilih Jenis Kelamin</option>
-                                        <option value="Laki-laki" {{ $item->bio_gender == 'Laki-laki' ? 'selected' : '' }}>Laki-laki</option>
-                                        <option value="Perempuan" {{ $item->bio_gender == 'Perempuan' ? 'selected' : '' }}>Perempuan</option>
-                                    </select>
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="profile_bio_placebirth{{ $item->code }}" class="form-label">Tempat Lahir</label>
-                                    <input type="text" class="form-control" name="bio_placebirth" id="profile_bio_placebirth{{ $item->code }}" value="{{ $item->bio_placebirth }}">
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="profile_bio_datebirth{{ $item->code }}" class="form-label">Tanggal Lahir</label>
-                                    <input type="date" class="form-control" name="bio_datebirth" id="profile_bio_datebirth{{ $item->code }}" value="{{ $item->bio_datebirth }}">
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="profile_bio_religion{{ $item->code }}" class="form-label">Agama</label>
-                                    <select class="form-select" name="bio_religion" id="profile_bio_religion{{ $item->code }}">
-                                        <option value="">Pilih Agama</option>
-                                        <option value="Islam" {{ $item->bio_religion == 'Islam' ? 'selected' : '' }}>Islam</option>
-                                        <option value="Kristen" {{ $item->bio_religion == 'Kristen' ? 'selected' : '' }}>Kristen</option>
-                                        <option value="Katolik" {{ $item->bio_religion == 'Katolik' ? 'selected' : '' }}>Katolik</option>
-                                        <option value="Hindu" {{ $item->bio_religion == 'Hindu' ? 'selected' : '' }}>Hindu</option>
-                                        <option value="Buddha" {{ $item->bio_religion == 'Buddha' ? 'selected' : '' }}>Buddha</option>
-                                        <option value="Konghucu" {{ $item->bio_religion == 'Konghucu' ? 'selected' : '' }}>Konghucu</option>
-                                    </select>
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="profile_bio_nationality{{ $item->code }}" class="form-label">Kewarganegaraan</label>
-                                    <input type="text" class="form-control" name="bio_nationality" id="profile_bio_nationality{{ $item->code }}" value="{{ $item->bio_nationality ?? 'Indonesia' }}">
-                                </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save me-1"></i> Simpan Perubahan
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
 
-                                <!-- Nomor Identitas -->
-                                <div class="col-12 mb-4 mt-4">
-                                    <h6 class="text-primary border-bottom pb-2"><i class="fas fa-id-card me-2"></i>Nomor Identitas</h6>
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="profile_numb_ktp{{ $item->code }}" class="form-label">No. KTP/NIK</label>
-                                    <input type="text" class="form-control" name="numb_ktp" id="profile_numb_ktp{{ $item->code }}" value="{{ $item->numb_ktp }}">
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="profile_numb_kk{{ $item->code }}" class="form-label">No. Kartu Keluarga</label>
-                                    <input type="text" class="form-control" name="numb_kk" id="profile_numb_kk{{ $item->code }}" value="{{ $item->numb_kk }}">
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="profile_numb_nisn{{ $item->code }}" class="form-label">NISN</label>
-                                    <input type="text" class="form-control" name="numb_nisn" id="profile_numb_nisn{{ $item->code }}" value="{{ $item->numb_nisn }}">
-                                </div>
+    <!-- Single Shared Edit Profile Modal -->
+    <div class="modal fade" id="editProfileModal" tabindex="-1" role="dialog" aria-labelledby="editProfileModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-xl" role="document">
+            <div class="modal-content">
+                <form id="editProfileForm" method="POST" enctype="multipart/form-data">
+                    @method('patch')
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="editProfileModalLabel">Edit Profile Lengkap</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body" style="max-height: 70vh; overflow-y: auto;">
+                        <div id="editProfileLoading" class="text-center py-5" style="display: none;">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                            <p class="mt-2 text-muted">Memuat data profile...</p>
+                        </div>
+                        <div id="editProfileFields" class="row">
+                            <!-- Data Pribadi -->
+                            <div class="col-12 mb-4">
+                                <h6 class="text-primary border-bottom pb-2"><i class="fas fa-user me-2"></i>Data Pribadi</h6>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="profile_name" class="form-label">Nama Lengkap <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" name="name" id="profile_name" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="profile_email" class="form-label">Email <span class="text-danger">*</span></label>
+                                <input type="email" class="form-control" name="email" id="profile_email" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="profile_phone" class="form-label">No. Telepon <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" name="phone" id="profile_phone" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="profile_bio_gender" class="form-label">Jenis Kelamin</label>
+                                <select class="form-select" name="bio_gender" id="profile_bio_gender">
+                                    <option value="">Pilih Jenis Kelamin</option>
+                                    <option value="Laki-laki">Laki-laki</option>
+                                    <option value="Perempuan">Perempuan</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="profile_bio_placebirth" class="form-label">Tempat Lahir</label>
+                                <input type="text" class="form-control" name="bio_placebirth" id="profile_bio_placebirth">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="profile_bio_datebirth" class="form-label">Tanggal Lahir</label>
+                                <input type="date" class="form-control" name="bio_datebirth" id="profile_bio_datebirth">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="profile_bio_religion" class="form-label">Agama</label>
+                                <select class="form-select" name="bio_religion" id="profile_bio_religion">
+                                    <option value="">Pilih Agama</option>
+                                    <option value="Islam">Islam</option>
+                                    <option value="Kristen">Kristen</option>
+                                    <option value="Katolik">Katolik</option>
+                                    <option value="Hindu">Hindu</option>
+                                    <option value="Buddha">Buddha</option>
+                                    <option value="Konghucu">Konghucu</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="profile_bio_nationality" class="form-label">Kewarganegaraan</label>
+                                <input type="text" class="form-control" name="bio_nationality" id="profile_bio_nationality" value="Indonesia">
+                            </div>
 
-                                <!-- Alamat KTP -->
-                                <div class="col-12 mb-4 mt-4">
-                                    <h6 class="text-primary border-bottom pb-2"><i class="fas fa-home me-2"></i>Alamat Sesuai KTP</h6>
-                                </div>
-                                <div class="col-12 mb-3">
-                                    <label for="profile_ktp_addres{{ $item->code }}" class="form-label">Alamat Lengkap</label>
-                                    <textarea class="form-control" name="ktp_addres" id="profile_ktp_addres{{ $item->code }}" rows="3">{{ $item->ktp_addres }}</textarea>
-                                </div>
-                                <div class="col-md-3 mb-3">
-                                    <label for="profile_ktp_rt{{ $item->code }}" class="form-label">RT</label>
-                                    <input type="text" class="form-control" name="ktp_rt" id="profile_ktp_rt{{ $item->code }}" value="{{ $item->ktp_rt }}">
-                                </div>
-                                <div class="col-md-3 mb-3">
-                                    <label for="profile_ktp_rw{{ $item->code }}" class="form-label">RW</label>
-                                    <input type="text" class="form-control" name="ktp_rw" id="profile_ktp_rw{{ $item->code }}" value="{{ $item->ktp_rw }}">
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="profile_ktp_village{{ $item->code }}" class="form-label">Kelurahan/Desa</label>
-                                    <input type="text" class="form-control" name="ktp_village" id="profile_ktp_village{{ $item->code }}" value="{{ $item->ktp_village }}">
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="profile_ktp_subdistrict{{ $item->code }}" class="form-label">Kecamatan</label>
-                                    <input type="text" class="form-control" name="ktp_subdistrict" id="profile_ktp_subdistrict{{ $item->code }}" value="{{ $item->ktp_subdistrict }}">
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="profile_ktp_city{{ $item->code }}" class="form-label">Kota/Kabupaten</label>
-                                    <input type="text" class="form-control" name="ktp_city" id="profile_ktp_city{{ $item->code }}" value="{{ $item->ktp_city }}">
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="profile_ktp_province{{ $item->code }}" class="form-label">Provinsi</label>
-                                    <input type="text" class="form-control" name="ktp_province" id="profile_ktp_province{{ $item->code }}" value="{{ $item->ktp_province }}">
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="profile_ktp_poscode{{ $item->code }}" class="form-label">Kode Pos</label>
-                                    <input type="text" class="form-control" name="ktp_poscode" id="profile_ktp_poscode{{ $item->code }}" value="{{ $item->ktp_poscode }}">
-                                </div>
+                            <!-- Nomor Identitas -->
+                            <div class="col-12 mb-4 mt-4">
+                                <h6 class="text-primary border-bottom pb-2"><i class="fas fa-id-card me-2"></i>Nomor Identitas</h6>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="profile_numb_ktp" class="form-label">No. KTP/NIK</label>
+                                <input type="text" class="form-control" name="numb_ktp" id="profile_numb_ktp" maxlength="16" placeholder="Contoh: 6304xxxxxxxxxxxx (16 digit)">
+                                <small class="text-muted d-block mt-1">16 digit Nomor Induk Kependudukan</small>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="profile_numb_kk" class="form-label">No. Kartu Keluarga</label>
+                                <input type="text" class="form-control" name="numb_kk" id="profile_numb_kk" maxlength="16" placeholder="16 digit No. KK">
+                                <small class="text-muted d-block mt-1">16 digit Nomor Kartu Keluarga</small>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="profile_numb_nisn" class="form-label">NISN</label>
+                                <input type="text" class="form-control" name="numb_nisn" id="profile_numb_nisn" maxlength="10" placeholder="Contoh: 007xxxxxxx (10 digit)">
+                                <small class="text-muted d-block mt-1">10 digit Nomor Induk Siswa Nasional</small>
+                            </div>
 
-                                <!-- Data Orang Tua -->
-                                <div class="col-12 mb-4 mt-4">
-                                    <h6 class="text-primary border-bottom pb-2"><i class="fas fa-users me-2"></i>Data Orang Tua</h6>
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="profile_father_name{{ $item->code }}" class="form-label">Nama Ayah</label>
-                                    <input type="text" class="form-control" name="father_name" id="profile_father_name{{ $item->code }}" value="{{ $item->father_name }}">
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="profile_mother_name{{ $item->code }}" class="form-label">Nama Ibu</label>
-                                    <input type="text" class="form-control" name="mother_name" id="profile_mother_name{{ $item->code }}" value="{{ $item->mother_name }}">
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="profile_father_phone{{ $item->code }}" class="form-label">No. Telepon Ayah</label>
-                                    <input type="text" class="form-control" name="father_phone" id="profile_father_phone{{ $item->code }}" value="{{ $item->father_phone }}">
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="profile_mother_phone{{ $item->code }}" class="form-label">No. Telepon Ibu</label>
-                                    <input type="text" class="form-control" name="mother_phone" id="profile_mother_phone{{ $item->code }}" value="{{ $item->mother_phone }}">
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="profile_father_occupation{{ $item->code }}" class="form-label">Pekerjaan Ayah</label>
-                                    <input type="text" class="form-control" name="father_occupation" id="profile_father_occupation{{ $item->code }}" value="{{ $item->father_occupation }}">
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="profile_mother_occupation{{ $item->code }}" class="form-label">Pekerjaan Ibu</label>
-                                    <input type="text" class="form-control" name="mother_occupation" id="profile_mother_occupation{{ $item->code }}" value="{{ $item->mother_occupation }}">
-                                </div>
+                            <!-- Alamat KTP -->
+                            <div class="col-12 mb-4 mt-4">
+                                <h6 class="text-primary border-bottom pb-2"><i class="fas fa-home me-2"></i>Alamat Sesuai KTP</h6>
+                            </div>
+                            <div class="col-12 mb-3">
+                                <label for="profile_ktp_addres" class="form-label">Alamat Lengkap</label>
+                                <textarea class="form-control" name="ktp_addres" id="profile_ktp_addres" rows="3"></textarea>
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <label for="profile_ktp_rt" class="form-label">RT</label>
+                                <input type="text" class="form-control" name="ktp_rt" id="profile_ktp_rt">
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <label for="profile_ktp_rw" class="form-label">RW</label>
+                                <input type="text" class="form-control" name="ktp_rw" id="profile_ktp_rw">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="profile_ktp_village" class="form-label">Kelurahan/Desa</label>
+                                <input type="text" class="form-control" name="ktp_village" id="profile_ktp_village">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="profile_ktp_subdistrict" class="form-label">Kecamatan</label>
+                                <input type="text" class="form-control" name="ktp_subdistrict" id="profile_ktp_subdistrict">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="profile_ktp_city" class="form-label">Kota/Kabupaten</label>
+                                <input type="text" class="form-control" name="ktp_city" id="profile_ktp_city">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="profile_ktp_province" class="form-label">Provinsi</label>
+                                <input type="text" class="form-control" name="ktp_province" id="profile_ktp_province">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="profile_ktp_poscode" class="form-label">Kode Pos</label>
+                                <input type="text" class="form-control" name="ktp_poscode" id="profile_ktp_poscode">
+                            </div>
 
-                                <!-- Pendidikan Terakhir -->
-                                <div class="col-12 mb-4 mt-4">
-                                    <h6 class="text-primary border-bottom pb-2"><i class="fas fa-graduation-cap me-2"></i>Pendidikan Terakhir</h6>
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="profile_edu1_type{{ $item->code }}" class="form-label">Jenjang Pendidikan</label>
-                                    <select class="form-select" name="edu1_type" id="profile_edu1_type{{ $item->code }}">
-                                        <option value="SMA/SMK" {{ $item->edu1_type == 'SMA/SMK' ? 'selected' : '' }}>SMA/SMK</option>
-                                        <option value="Pesantren" {{ $item->edu1_type == 'Pesantren' ? 'selected' : '' }}>Pesantren</option>
-                                        <option value="Diploma" {{ $item->edu1_type == 'Diploma' ? 'selected' : '' }}>Diploma</option>
-                                        <option value="Sarjana" {{ $item->edu1_type == 'Sarjana' ? 'selected' : '' }}>Sarjana</option>
-                                        <option value="Magister" {{ $item->edu1_type == 'Magister' ? 'selected' : '' }}>Magister</option>
-                                        <option value="Doktor" {{ $item->edu1_type == 'Doktor' ? 'selected' : '' }}>Doktor</option>
-                                    </select>
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="profile_edu1_place{{ $item->code }}" class="form-label">Nama Sekolah/Universitas</label>
-                                    <input type="text" class="form-control" name="edu1_place" id="profile_edu1_place{{ $item->code }}" value="{{ $item->edu1_place }}">
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="profile_edu1_major{{ $item->code }}" class="form-label">Jurusan</label>
-                                    <input type="text" class="form-control" name="edu1_major" id="profile_edu1_major{{ $item->code }}" value="{{ $item->edu1_major }}">
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="profile_edu1_graduate_year{{ $item->code }}" class="form-label">Tahun Lulus</label>
-                                    <input type="text" class="form-control" name="edu1_graduate_year" id="profile_edu1_graduate_year{{ $item->code }}" value="{{ $item->edu1_graduate_year }}">
+                            <!-- Data Orang Tua -->
+                            <div class="col-12 mb-4 mt-4">
+                                <h6 class="text-primary border-bottom pb-2"><i class="fas fa-users me-2"></i>Data Orang Tua</h6>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="profile_father_name" class="form-label">Nama Ayah</label>
+                                <input type="text" class="form-control" name="father_name" id="profile_father_name">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="profile_mother_name" class="form-label">Nama Ibu</label>
+                                <input type="text" class="form-control" name="mother_name" id="profile_mother_name">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="profile_father_phone" class="form-label">No. Telepon Ayah</label>
+                                <input type="text" class="form-control" name="father_phone" id="profile_father_phone">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="profile_mother_phone" class="form-label">No. Telepon Ibu</label>
+                                <input type="text" class="form-control" name="mother_phone" id="profile_mother_phone">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="profile_father_occupation" class="form-label">Pekerjaan Ayah</label>
+                                <input type="text" class="form-control" name="father_occupation" id="profile_father_occupation">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="profile_mother_occupation" class="form-label">Pekerjaan Ibu</label>
+                                <input type="text" class="form-control" name="mother_occupation" id="profile_mother_occupation">
+                            </div>
+
+                            <!-- Pendidikan Terakhir -->
+                            <div class="col-12 mb-4 mt-4">
+                                <h6 class="text-primary border-bottom pb-2"><i class="fas fa-graduation-cap me-2"></i>Pendidikan Terakhir</h6>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="profile_edu1_type" class="form-label">Jenjang Pendidikan</label>
+                                <select class="form-select" name="edu1_type" id="profile_edu1_type">
+                                    <option value="SMA/SMK">SMA/SMK</option>
+                                    <option value="Pesantren">Pesantren</option>
+                                    <option value="Diploma">Diploma</option>
+                                    <option value="Sarjana">Sarjana</option>
+                                    <option value="Magister">Magister</option>
+                                    <option value="Doktor">Doktor</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="profile_edu1_place" class="form-label">Nama Sekolah/Universitas</label>
+                                <input type="text" class="form-control" name="edu1_place" id="profile_edu1_place">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="profile_edu1_major" class="form-label">Jurusan</label>
+                                <input type="text" class="form-control" name="edu1_major" id="profile_edu1_major">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="profile_edu1_graduate_year" class="form-label">Tahun Lulus</label>
+                                <input type="text" class="form-control" name="edu1_graduate_year" id="profile_edu1_graduate_year">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
+                        <button type="submit" class="btn btn-success" id="btnSaveProfile">
+                            <i class="fas fa-save me-1"></i> Simpan Profile
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Single Shared Terminal & Dispensation Modal -->
+    <div class="modal fade" id="terminalSingleModal" tabindex="-1" role="dialog" aria-labelledby="terminalSingleModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
+            <div class="modal-content">
+                <form id="terminalSingleForm" method="POST">
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="terminalSingleModalLabel">
+                            <i class="fas fa-shield-alt text-primary me-2"></i>Status Akun & Pembekuan
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <!-- Student Header Summary -->
+                        <div class="d-flex align-items-center p-3 mb-3 rounded terminal-summary-card">
+                            <div class="me-3">
+                                <span class="avatar avatar-md rounded bg-primary-lt text-primary">
+                                    <i class="fas fa-user-graduate fa-lg"></i>
+                                </span>
+                            </div>
+                            <div class="flex-grow-1">
+                                <h5 class="mb-0 fw-bold" id="terminalStudentNameModal">-</h5>
+                                <div class="small text-muted" id="terminalStudentNimModal">-</div>
+                            </div>
+                            <div class="text-end" id="terminalStudentStatusBadgeContainer">
+                            </div>
+                        </div>
+
+                        <!-- Active Dispensation Alert Card (Visible if currently in active dispensation) -->
+                        <div id="terminalActiveDispensationCard" class="alert alert-warning border mb-3" style="display: none;">
+                            <div class="d-flex align-items-start">
+                                <i class="fas fa-handshake fa-2x text-warning me-3 mt-1"></i>
+                                <div>
+                                    <h6 class="fw-bold mb-1">Mahasantri Sedang Dalam Masa Dispensasi</h6>
+                                    <div class="small">
+                                        <div><strong>Batas Jatuh Tempo Perjanjian:</strong> <span id="dispCurrentUntil" class="badge bg-dark text-white">-</span> <span id="dispCurrentDaysLeft" class="text-muted ms-1"></span></div>
+                                        <div class="mt-1"><strong>Alasan / No. Perjanjian:</strong> <span id="dispCurrentReason">-</span></div>
+                                        <div class="mt-1"><strong>Diberikan Oleh:</strong> <span id="dispCurrentBy">-</span></div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
-                            <button type="submit" class="btn btn-success">
-                                <i class="fas fa-save me-1"></i> Simpan Profile
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-    @endforeach
 
-    <!-- Edit Academic Modals -->
-    @foreach ($mahasiswa as $item)
-        <div class="modal fade" id="editData{{ $item->code }}" tabindex="-1" role="dialog" aria-labelledby="editModalLabel{{ $item->code }}" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
-                <div class="modal-content">
-                    <form action="{{ route($spref . 'akademik.data-akademik-mahasiswa-update', $item->code) }}" method="POST">
-                        @method('patch')
-                        @csrf
-                        <div class="modal-header">
-                            <h5 class="modal-title" id="editModalLabel{{ $item->code }}">Edit Data Akademik - {{ $item->name }}</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                        </div>
-                        <div class="modal-body">
-                            <div class="row">
-                                <div class="col-md-6 mb-3">
-                                    <label for="edit_numb_nim{{ $item->code }}" class="form-label">NIM <span class="text-danger">*</span></label>
-                                    <input type="text" class="form-control" name="numb_nim" id="edit_numb_nim{{ $item->code }}" value="{{ $item->numb_nim }}" placeholder="Contoh: 2024001001">
-                                    @error('numb_nim')
-                                        <small class="text-danger">{{ $message }}</small>
-                                    @enderror
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="edit_prodi_id{{ $item->code }}" class="form-label">Program Studi <span class="text-danger">*</span></label>
-                                    <select class="form-select" name="prodi_id" id="edit_prodi_id{{ $item->code }}">
-                                        <option value="">Pilih Program Studi</option>
-                                        @foreach ($program_studi as $p)
-                                            <option value="{{ $p->id }}" {{ $item->prodi_id == $p->id ? 'selected' : '' }}>{{ $p->name }}</option>
-                                        @endforeach
-                                    </select>
-                                    @error('prodi_id')
-                                        <small class="text-danger">{{ $message }}</small>
-                                    @enderror
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="edit_kelas_id{{ $item->code }}" class="form-label">Kelas <span class="text-danger">*</span></label>
-                                    <select class="form-select" name="kelas_id" id="edit_kelas_id{{ $item->code }}">
-                                        <option value="">Pilih Kelas</option>
-                                        @foreach ($kelas as $k)
-                                            <option value="{{ $k->id }}" {{ $item->kelas_id == $k->id ? 'selected' : '' }}>{{ $k->name }} - {{ $k->jenisKelas->name ?? 'Reguler' }}</option>
-                                        @endforeach
-                                    </select>
-                                    @error('kelas_id')
-                                        <small class="text-danger">{{ $message }}</small>
-                                    @enderror
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="edit_semester{{ $item->code }}" class="form-label">Semester <span class="text-danger">*</span></label>
-                                    <input type="number" class="form-control" name="semester" id="edit_semester{{ $item->code }}" min="1" max="14" value="{{ $item->semester }}" placeholder="Contoh: 1">
-                                    @error('semester')
-                                        <small class="text-danger">{{ $message }}</small>
-                                    @enderror
-                                </div>
-                                <div class="col-12 mb-3">
-                                    <label for="edit_takhasus_id{{ $item->code }}" class="form-label">Takhasus (Opsional)</label>
-                                    <select class="form-select" name="takhasus_id" id="edit_takhasus_id{{ $item->code }}">
-                                        <option value="">Pilih Takhasus</option>
-                                        @if($item->prodi_id)
-                                            @foreach($item->prodi->takhasusOptions ?? [] as $takhasus)
-                                                <option value="{{ $takhasus->id }}" {{ $item->takhasus_id == $takhasus->id ? 'selected' : '' }}>
-                                                    {{ $takhasus->name }}
-                                                </option>
-                                            @endforeach
-                                        @endif
-                                    </select>
-                                    @error('takhasus_id')
-                                        <small class="text-danger">{{ $message }}</small>
-                                    @enderror
+                        <!-- Terminated Info Card (Visible if currently terminated) -->
+                        <div id="terminalCurrentTerminatedCard" class="alert alert-danger border mb-3" style="display: none;">
+                            <div class="d-flex align-items-start">
+                                <i class="fas fa-lock fa-2x text-danger me-3 mt-1"></i>
+                                <div>
+                                    <h6 class="fw-bold mb-1">Mahasantri Sedang Dibekukan (Akses Dikunci)</h6>
+                                    <div class="small">
+                                        <div><strong>Alasan Pembekuan:</strong> <span id="termCurrentReason">-</span></div>
+                                        <div><strong>Sejak:</strong> <span id="termCurrentDate">-</span></div>
+                                        <div><strong>Oleh:</strong> <span id="termCurrentBy">-</span></div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
-                            <button type="submit" class="btn btn-primary" onclick="return validateForm{{ $item->code }}()">
-                                <i class="fas fa-save me-1"></i> Simpan Perubahan
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-    @endforeach
 
-    <!-- Terminal Modals -->
-    @foreach ($mahasiswa as $item)
-        <div class="modal fade" id="terminalModal{{ $item->code }}" tabindex="-1" role="dialog" aria-labelledby="terminalModalLabel{{ $item->code }}" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered" role="document">
-                <div class="modal-content">
-                    <form action="{{ route($spref . 'akademik.data-akademik-mahasiswa-terminal-toggle', $item->code) }}" method="POST">
-                        @csrf
-                        <div class="modal-header">
-                            <h5 class="modal-title" id="terminalModalLabel{{ $item->code }}">
-                                @if($item->isTerminal())
-                                    <i class="fas fa-unlock text-warning me-2"></i>Nonaktifkan Terminal - {{ $item->name }}
-                                @else
-                                    <i class="fas fa-ban text-danger me-2"></i>Aktifkan Terminal - {{ $item->name }}
-                                @endif
-                            </h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                        </div>
-                        <div class="modal-body">
-                            @if($item->isTerminal())
-                                <!-- Deactivate Terminal -->
-                                <input type="hidden" name="action" value="deactivate">
-                                <div class="alert alert-warning">
-                                    <h6><i class="fas fa-exclamation-triangle me-2"></i>Konfirmasi Nonaktifkan Terminal</h6>
-                                    <p class="mb-2">Anda akan menonaktifkan status terminal untuk mahasiswa <strong>{{ $item->name }}</strong>.</p>
-                                    
-                                    @php $terminalInfo = $item->getTerminalInfo(); @endphp
-                                    @if($terminalInfo)
-                                        <div class="mt-3">
-                                            <h6>Informasi Terminal Saat Ini:</h6>
-                                            <ul class="mb-0">
-                                                <li><strong>Alasan:</strong> {{ $terminalInfo['reason'] ?? '-' }}</li>
-                                                <li><strong>Tanggal:</strong> {{ $terminalInfo['date'] ?? '-' }}</li>
-                                                <li><strong>Oleh:</strong> {{ $terminalInfo['by'] ?? '-' }}</li>
-                                            </ul>
-                                        </div>
-                                    @endif
+                        <!-- Action Selection -->
+                        <label class="form-label fw-bold mb-2">Pilih Aksi:</label>
+                        <div class="row g-2 mb-3" id="terminalActionOptions">
+                            <!-- Action Option: Grant / Extend Dispensation -->
+                            <div class="col-12" id="optionDispensationCol">
+                                <div class="form-check card p-3 terminal-action-card cursor-pointer hover-shadow" id="cardActionDispensation">
+                                    <input class="form-check-input mt-1" type="radio" name="action_selector" id="actionSelectDispensation" value="grant_dispensation" checked>
+                                    <label class="form-check-label w-100 ps-2 cursor-pointer" for="actionSelectDispensation">
+                                        <strong class="text-primary"><i class="fas fa-handshake me-1"></i> Beri / Perpanjang Dispensasi</strong>
+                                        <div class="small text-muted">Buka akses sementara bagi mahasantri yang memiliki surat perjanjian pelunasan hingga batas tanggal tertentu.</div>
+                                    </label>
                                 </div>
-                                <p>Setelah terminal dinonaktifkan, mahasiswa akan dapat:</p>
-                                <ul>
-                                    <li><i class="fas fa-check text-success me-1"></i> Mengisi KRS (Kartu Rencana Studi)</li>
-                                    <li><i class="fas fa-check text-success me-1"></i> Mengakses KHS (Kartu Hasil Studi)</li>
-                                    <li><i class="fas fa-check text-success me-1"></i> Mengakses semua fitur akademik</li>
-                                </ul>
-                            @else
-                                <!-- Activate Terminal -->
-                                <input type="hidden" name="action" value="activate">
-                                <div class="alert alert-danger">
-                                    <h6><i class="fas fa-exclamation-triangle me-2"></i>Peringatan: Aktifkan Terminal</h6>
-                                    <p class="mb-0">Anda akan mengaktifkan status terminal untuk mahasiswa <strong>{{ $item->name }}</strong>.</p>
+                            </div>
+
+                            <!-- Action Option: Deactivate / Full Unlock -->
+                            <div class="col-12" id="optionDeactivateCol">
+                                <div class="form-check card p-3 terminal-action-card cursor-pointer hover-shadow" id="cardActionDeactivate">
+                                    <input class="form-check-input mt-1" type="radio" name="action_selector" id="actionSelectDeactivate" value="deactivate">
+                                    <label class="form-check-label w-100 ps-2 cursor-pointer" for="actionSelectDeactivate">
+                                        <strong class="text-success"><i class="fas fa-unlock me-1"></i> Cairkan Akun (Buka Pembekuan)</strong>
+                                        <div class="small text-muted">Pulihkan akses mahasantri sepenuhnya jika tunggakan telah lunas atau diaktifkan normal kembali.</div>
+                                    </label>
                                 </div>
-                                
-                                <div class="mb-3">
-                                    <label for="terminal_reason{{ $item->code }}" class="form-label">Alasan Terminal <span class="text-danger">*</span></label>
-                                    <textarea class="form-control" name="terminal_reason" id="terminal_reason{{ $item->code }}" rows="3" placeholder="Masukkan alasan mengapa mahasiswa ini di-terminal..." required></textarea>
-                                    <small class="text-muted">Alasan ini akan dicatat dalam sistem untuk keperluan audit.</small>
+                            </div>
+
+                            <!-- Action Option: Revoke Dispensation -->
+                            <div class="col-12" id="optionRevokeDispCol" style="display: none;">
+                                <div class="form-check card p-3 terminal-action-card cursor-pointer hover-shadow" id="cardActionRevokeDisp">
+                                    <input class="form-check-input mt-1" type="radio" name="action_selector" id="actionSelectRevokeDisp" value="revoke_dispensation">
+                                    <label class="form-check-label w-100 ps-2 cursor-pointer" for="actionSelectRevokeDisp">
+                                        <strong class="text-danger"><i class="fas fa-lock me-1"></i> Cabut Dispensasi (Bekukan Kembali)</strong>
+                                        <div class="small text-muted">Batalkan dispensasi dan langsung bekukan akun kembali jika mahasantri melanggar kesepakatan pelunasan.</div>
+                                    </label>
                                 </div>
-                                
-                                <p>Setelah terminal diaktifkan, mahasiswa <strong>TIDAK AKAN DAPAT</strong>:</p>
-                                <ul>
-                                    <li><i class="fas fa-times text-danger me-1"></i> Mengisi KRS (Kartu Rencana Studi)</li>
-                                    <li><i class="fas fa-times text-danger me-1"></i> Mengakses KHS (Kartu Hasil Studi)</li>
-                                    <li><i class="fas fa-times text-danger me-1"></i> Mengakses fitur akademik lainnya</li>
-                                </ul>
-                            @endif
+                            </div>
+
+                            <!-- Action Option: Activate Terminal -->
+                            <div class="col-12" id="optionActivateCol">
+                                <div class="form-check card p-3 terminal-action-card cursor-pointer hover-shadow" id="cardActionActivate">
+                                    <input class="form-check-input mt-1" type="radio" name="action_selector" id="actionSelectActivate" value="activate">
+                                    <label class="form-check-label w-100 ps-2 cursor-pointer" for="actionSelectActivate">
+                                        <strong class="text-danger"><i class="fas fa-lock me-1"></i> Bekukan Akun (Kunci Akses Penuh)</strong>
+                                        <div class="small text-muted">Kunci akses mahasantri dari pengisian KRS, KHS, dan layanan akademik lainnya karena tunggakan SPP.</div>
+                                    </label>
+                                </div>
+                            </div>
                         </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
-                            @if($item->isTerminal())
-                                <button type="submit" class="btn btn-warning">
-                                    <i class="fas fa-unlock me-1"></i> Nonaktifkan Terminal
-                                </button>
-                            @else
-                                <button type="submit" class="btn btn-danger">
-                                    <i class="fas fa-ban me-1"></i> Aktifkan Terminal
-                                </button>
-                            @endif
+
+                        <!-- Hidden Input for Form Action -->
+                        <input type="hidden" name="action" id="terminalSingleAction" value="grant_dispensation">
+
+                        <!-- Section for Dispensation Fields (Shown when action = grant_dispensation) -->
+                        <div id="sectionDispensationFields" class="p-3 rounded mb-3 terminal-fields-card">
+                            <h6 class="fw-bold text-primary mb-3"><i class="fas fa-calendar-check me-2"></i>Detail Perjanjian Dispensasi Pelunasan</h6>
+                            <div class="mb-3">
+                                <label for="dispensation_until" class="form-label fw-bold">Batas Tanggal Dispensasi <span class="text-danger">*</span></label>
+                                <input type="date" class="form-control" name="dispensation_until" id="dispensation_until" min="{{ date('Y-m-d') }}">
+                                <small class="text-muted">Sampai tanggal berapa mahasantri diberikan akses sebelum dibekukan kembali jika belum lunas.</small>
+                            </div>
+                            <div class="mb-2">
+                                <label for="dispensation_reason" class="form-label fw-bold">Nomor Surat / Catatan Perjanjian Pelunasan <span class="text-danger">*</span></label>
+                                <textarea class="form-control" name="dispensation_reason" id="dispensation_reason" rows="3" placeholder="Contoh: Perjanjian Pelunasan No. 012/SP-SPP/2026, mahasantri berjanji melunasi pada akhir bulan..."></textarea>
+                                <small class="text-muted">Keterangan ini dicatat dalam sistem untuk audit keuangan dan akademik.</small>
+                            </div>
                         </div>
-                    </form>
-                </div>
+
+                        <!-- Section for Terminal Reason Fields (Shown when action = activate) -->
+                        <div id="sectionTerminalReasonFields" class="p-3 rounded mb-3 terminal-fields-card" style="display: none;">
+                            <h6 class="fw-bold text-danger mb-3"><i class="fas fa-lock me-2"></i>Alasan Pembekuan Akun</h6>
+                            <div class="mb-2">
+                                <label for="single_terminal_reason" class="form-label fw-bold">Alasan Pembekuan <span class="text-danger">*</span></label>
+                                <textarea class="form-control" name="terminal_reason" id="single_terminal_reason" rows="3" placeholder="Masukkan alasan mengapa akun mahasiswa ini dibekukan..."></textarea>
+                                <small class="text-muted">Alasan ini akan dicatat dalam riwayat status mahasiswa.</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary" id="terminalSingleSubmitBtn">
+                            <i class="fas fa-handshake me-1"></i> Simpan Dispensasi
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
-    @endforeach
+    </div>
 
     <!-- Auto-Terminal Check Modal -->
     <div class="modal fade" id="autoTerminalModal" tabindex="-1" role="dialog" aria-labelledby="autoTerminalModalLabel" aria-hidden="true">
@@ -1380,9 +1625,9 @@
                             <div class="col-md-3">
                                 <div class="card bg-light-danger">
                                     <div class="card-body text-center">
-                                        <i class="fas fa-ban fa-2x text-danger mb-2"></i>
+                                        <i class="fas fa-lock fa-2x text-danger mb-2"></i>
                                         <h4 class="mb-1" id="willTerminateCount">0</h4>
-                                        <small>Akan Di-Terminal</small>
+                                        <small>Akan Dibekukan</small>
                                     </div>
                                 </div>
                             </div>
@@ -1391,7 +1636,7 @@
                                     <div class="card-body text-center">
                                         <i class="fas fa-unlock fa-2x text-success mb-2"></i>
                                         <h4 class="mb-1" id="willReactivateCount">0</h4>
-                                        <small>Akan Direaktivasi</small>
+                                        <small>Akan Dicairkan</small>
                                     </div>
                                 </div>
                             </div>
@@ -1400,7 +1645,7 @@
                                     <div class="card-body text-center">
                                         <i class="fas fa-check fa-2x text-info mb-2"></i>
                                         <h4 class="mb-1" id="alreadyProcessedCount">0</h4>
-                                        <small>Sudah Diproses</small>
+                                        <small>Sudah Sesuai</small>
                                     </div>
                                 </div>
                             </div>
@@ -1419,12 +1664,12 @@
                         <ul class="nav nav-tabs" id="autoTerminalTabs" role="tablist">
                             <li class="nav-item" role="presentation">
                                 <button class="nav-link active" id="terminate-tab" data-bs-toggle="tab" data-bs-target="#terminate-pane" type="button" role="tab">
-                                    <i class="fas fa-ban text-danger me-1"></i>Akan Di-Terminal (<span id="terminateTabCount">0</span>)
+                                    <i class="fas fa-lock text-danger me-1"></i>Akan Dibekukan (<span id="terminateTabCount">0</span>)
                                 </button>
                             </li>
                             <li class="nav-item" role="presentation">
                                 <button class="nav-link" id="reactivate-tab" data-bs-toggle="tab" data-bs-target="#reactivate-pane" type="button" role="tab">
-                                    <i class="fas fa-unlock text-success me-1"></i>Akan Direaktivasi (<span id="reactivateTabCount">0</span>)
+                                    <i class="fas fa-unlock text-success me-1"></i>Akan Dicairkan (<span id="reactivateTabCount">0</span>)
                                 </button>
                             </li>
                         </ul>
@@ -1533,44 +1778,77 @@
                     @csrf
                     <div class="modal-header">
                         <h5 class="modal-title" id="bulkTerminalModalLabel">
-                            <i class="fas fa-ban text-danger me-2"></i>Terminal Massal Mahasiswa
+                            <i class="fas fa-user-shield text-primary me-2"></i>Pengaturan Status Akun & Dispensasi Massal
                         </h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div class="modal-body">
-                        <div class="alert alert-warning">
-                            <h6><i class="fas fa-exclamation-triangle me-2"></i>Konfirmasi Terminal Massal</h6>
-                            <p class="mb-2">Anda akan melakukan operasi terminal pada <strong><span id="bulkSelectedCount">0</span> mahasiswa</strong> yang dipilih.</p>
+                        <div class="alert alert-info">
+                            <h6><i class="fas fa-users-cog me-2"></i>Konfirmasi Aksi Massal</h6>
+                            <p class="mb-0">Anda akan mengubah status <strong id="bulkSelectedCount">0</strong> mahasantri yang dipilih.</p>
                         </div>
 
                         <!-- Action Selection -->
                         <div class="mb-3">
-                            <label class="form-label">Pilih Aksi Terminal:</label>
-                            <div class="form-check">
-                                <input class="form-check-input" type="radio" name="bulk_action" id="bulkActivate" value="activate" checked>
-                                <label class="form-check-label" for="bulkActivate">
-                                    <i class="fas fa-ban text-danger me-1"></i> Aktifkan Terminal
-                                </label>
+                            <label class="form-label fw-bold">Pilih Aksi:</label>
+                            <div class="row g-2">
+                                <div class="col-12">
+                                    <div class="form-check p-2 border rounded">
+                                        <input class="form-check-input ms-1 me-2" type="radio" name="bulk_action" id="bulkDispensation" value="grant_dispensation" checked>
+                                        <label class="form-check-label w-100 cursor-pointer" for="bulkDispensation">
+                                            <strong class="text-primary"><i class="fas fa-handshake me-1"></i> Beri Dispensasi Massal (Rekomendasi)</strong>
+                                            <div class="small text-muted">Buka akses sementara untuk mahasiswa menunggak dengan batas tanggal perjanjian pelunasan. Sistem otomatis <strong>tidak akan</strong> membekukan akun sampai tanggal batas berakhir.</div>
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="col-12">
+                                    <div class="form-check p-2 border rounded">
+                                        <input class="form-check-input ms-1 me-2" type="radio" name="bulk_action" id="bulkActivate" value="activate">
+                                        <label class="form-check-label w-100 cursor-pointer" for="bulkActivate">
+                                            <strong class="text-danger"><i class="fas fa-lock me-1"></i> Bekukan Akun</strong>
+                                            <div class="small text-muted">Kunci akses mahasiswa dari pengisian KRS, KHS, dan layanan akademik lainnya.</div>
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="col-12">
+                                    <div class="form-check p-2 border rounded">
+                                        <input class="form-check-input ms-1 me-2" type="radio" name="bulk_action" id="bulkDeactivate" value="deactivate">
+                                        <label class="form-check-label w-100 cursor-pointer" for="bulkDeactivate">
+                                            <strong class="text-success"><i class="fas fa-unlock me-1"></i> Cairkan Akun (Buka Pembekuan Penuh)</strong>
+                                            <div class="small text-muted">Pulihkan akun secara penuh. (Perhatian: jika mahasiswa masih punya tunggakan SPP & tanpa dispensasi, sistem otomatis akan membekukan kembali saat login/akses menu).</div>
+                                        </label>
+                                    </div>
+                                </div>
                             </div>
-                            <div class="form-check">
-                                <input class="form-check-input" type="radio" name="bulk_action" id="bulkDeactivate" value="deactivate">
-                                <label class="form-check-label" for="bulkDeactivate">
-                                    <i class="fas fa-unlock text-warning me-1"></i> Nonaktifkan Terminal
-                                </label>
+                        </div>
+
+                        <!-- Dispensation Fields (Shown when grant_dispensation) -->
+                        <div class="mb-3 p-3 border rounded bg-light" id="bulkDispensationGroup">
+                            <h6 class="fw-bold text-primary mb-3"><i class="fas fa-calendar-check me-2"></i>Detail Perjanjian Dispensasi Massal</h6>
+                            <div class="mb-3">
+                                <label for="bulk_dispensation_until" class="form-label fw-bold">Batas Tanggal Dispensasi <span class="text-danger">*</span></label>
+                                <input type="date" class="form-control" name="bulk_dispensation_until" id="bulk_dispensation_until" min="{{ date('Y-m-d') }}" required>
+                                <small class="text-muted">Sampai tanggal berapa mahasiswa diberikan izin akses sebelum dibekukan kembali otomatis jika belum lunas.</small>
+                            </div>
+                            <div class="mb-2">
+                                <label for="bulk_dispensation_reason" class="form-label fw-bold">Nomor Surat / Catatan Perjanjian Pelunasan <span class="text-danger">*</span></label>
+                                <textarea class="form-control" name="bulk_dispensation_reason" id="bulk_dispensation_reason" rows="2" 
+                                          placeholder="Contoh: Kesepakatan Dispensasi Massal SPP s/d akhir bulan..." required></textarea>
+                                <small class="text-muted">Keterangan ini dicatat dalam sistem untuk seluruh mahasiswa yang dipilih.</small>
                             </div>
                         </div>
 
                         <!-- Reason (for activation) -->
-                        <div class="mb-3" id="bulkReasonGroup">
-                            <label for="bulk_terminal_reason" class="form-label">Alasan Terminal <span class="text-danger">*</span></label>
+                        <div class="mb-3" id="bulkReasonGroup" style="display: none;">
+                            <label for="bulk_terminal_reason" class="form-label fw-bold">Alasan Pembekuan <span class="text-danger">*</span></label>
                             <textarea class="form-control" name="bulk_terminal_reason" id="bulk_terminal_reason" rows="3" 
-                                      placeholder="Masukkan alasan mengapa mahasiswa ini di-terminal..." required></textarea>
+                                      placeholder="Masukkan alasan pembekuan akun mahasantri..."></textarea>
                             <small class="text-muted">Alasan ini akan dicatat dalam sistem untuk keperluan audit.</small>
                         </div>
 
                         <!-- Selected Students List -->
                         <div class="mb-3">
-                            <label class="form-label">Mahasiswa yang Dipilih:</label>
+                            <label class="form-label fw-bold">Mahasiswa yang Dipilih:</label>
                             <div class="border rounded p-3" style="max-height: 200px; overflow-y: auto;">
                                 <div id="selectedStudentsList">
                                     <!-- Will be populated by JavaScript -->
@@ -1579,22 +1857,23 @@
                         </div>
 
                         <!-- Warning Messages -->
-                        <div id="bulkActivateWarning" class="alert alert-danger">
-                            <p class="mb-2">Setelah terminal diaktifkan, mahasiswa yang dipilih <strong>TIDAK AKAN DAPAT</strong>:</p>
-                            <ul class="mb-0">
+                        <div id="bulkDispensationWarning" class="alert alert-primary">
+                            <p class="mb-1"><i class="fas fa-info-circle me-1"></i> <strong>Perlindungan Sistem Otomatis:</strong></p>
+                            <p class="mb-0 small">Mahasiswa yang diberikan dispensasi dapat mengakses KRS, KHS, dan fitur akademik lainnya hingga batas tanggal yang ditentukan, dan <strong>tidak akan dibekukan kembali</strong> oleh sistem pengecekan otomatis selama masa dispensasi masih aktif.</p>
+                        </div>
+
+                        <div id="bulkActivateWarning" class="alert alert-danger" style="display: none;">
+                            <p class="mb-2">Setelah akun dibekukan, mahasiswa yang dipilih <strong>TIDAK DAPAT</strong>:</p>
+                            <ul class="mb-0 small">
                                 <li><i class="fas fa-times text-danger me-1"></i> Mengisi KRS (Kartu Rencana Studi)</li>
                                 <li><i class="fas fa-times text-danger me-1"></i> Mengakses KHS (Kartu Hasil Studi)</li>
                                 <li><i class="fas fa-times text-danger me-1"></i> Mengakses fitur akademik lainnya</li>
                             </ul>
                         </div>
 
-                        <div id="bulkDeactivateWarning" class="alert alert-success" style="display: none;">
-                            <p class="mb-2">Setelah terminal dinonaktifkan, mahasiswa yang dipilih akan dapat:</p>
-                            <ul class="mb-0">
-                                <li><i class="fas fa-check text-success me-1"></i> Mengisi KRS (Kartu Rencana Studi)</li>
-                                <li><i class="fas fa-check text-success me-1"></i> Mengakses KHS (Kartu Hasil Studi)</li>
-                                <li><i class="fas fa-check text-success me-1"></i> Mengakses semua fitur akademik</li>
-                            </ul>
+                        <div id="bulkDeactivateWarning" class="alert alert-warning" style="display: none;">
+                            <p class="mb-1"><strong>Perhatian:</strong> Pembukaan pembekuan penuh tanpa tanggal dispensasi.</p>
+                            <p class="mb-0 small">Jika mahasiswa yang dipilih masih memiliki tagihan SPP tertunggak, sistem otomatis dapat membekukan akun mereka kembali saat login atau berpindah halaman.</p>
                         </div>
 
                         <!-- Hidden input for selected students -->
@@ -1602,8 +1881,8 @@
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-danger" id="bulkTerminalSubmitBtn">
-                            <i class="fas fa-ban me-1"></i> Aktifkan Terminal
+                        <button type="submit" class="btn btn-primary" id="bulkTerminalSubmitBtn">
+                            <i class="fas fa-handshake me-1"></i> Beri Dispensasi Massal
                         </button>
                     </div>
                 </form>
@@ -1611,64 +1890,60 @@
         </div>
     </div>
 
-    <!-- Individual Graduation Modals -->
-    @foreach ($mahasiswa as $item)
-        @if($item->getRawTypeAttribute() == 1 && $item->semester >= 7)
-        <div class="modal fade" id="graduateModal{{ $item->code }}" tabindex="-1" role="dialog" aria-labelledby="graduateModalLabel{{ $item->code }}" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered" role="document">
-                <div class="modal-content">
-                    <form action="{{ route($spref . 'akademik.data-akademik-mahasiswa-graduate', $item->code) }}" method="POST">
-                        @csrf
-                        <div class="modal-header">
-                            <h5 class="modal-title" id="graduateModalLabel{{ $item->code }}">
-                                <i class="fas fa-graduation-cap text-info me-2"></i>Luluskan Mahasiswa - {{ $item->name }}
-                            </h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+    <!-- Single Shared Graduate Modal -->
+    <div class="modal fade" id="graduateSingleModal" tabindex="-1" role="dialog" aria-labelledby="graduateSingleModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content">
+                <form id="graduateSingleForm" method="POST">
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="graduateSingleModalLabel">
+                            <i class="fas fa-graduation-cap text-info me-2"></i>Luluskan Mahasiswa
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="alert alert-info">
+                            <h6><i class="fas fa-info-circle me-2"></i>Konfirmasi Kelulusan</h6>
+                            <p class="mb-2">Anda akan meluluskan mahasiswa <strong id="graduateStudentName"></strong> (<span id="graduateStudentNim"></span>).</p>
+                            <ul class="mb-0">
+                                <li><strong>Program Studi:</strong> <span id="graduateStudentProdi"></span></li>
+                                <li><strong>Semester:</strong> <span id="graduateStudentSemester"></span></li>
+                                <li><strong>Status:</strong> <span id="graduateStudentStatus"></span></li>
+                            </ul>
                         </div>
-                        <div class="modal-body">
-                            <div class="alert alert-info">
-                                <h6><i class="fas fa-info-circle me-2"></i>Konfirmasi Kelulusan</h6>
-                                <p class="mb-2">Anda akan meluluskan mahasiswa <strong>{{ $item->name }}</strong> ({{ $item->numb_nim }}).</p>
-                                <ul class="mb-0">
-                                    <li><strong>Program Studi:</strong> {{ $item->prodi->name ?? 'N/A' }}</li>
-                                    <li><strong>Semester:</strong> {{ $item->semester }}</li>
-                                    <li><strong>Status:</strong> {{ $item->type }}</li>
-                                </ul>
-                            </div>
-                            
-                            <div class="mb-3">
-                                <label for="graduation_date{{ $item->code }}" class="form-label">Tanggal Kelulusan <span class="text-danger">*</span></label>
-                                <input type="date" class="form-control" name="graduation_date" id="graduation_date{{ $item->code }}" value="{{ date('Y-m-d') }}" required>
-                            </div>
-                            
-                            <div class="mb-3">
-                                <label for="graduation_note{{ $item->code }}" class="form-label">Catatan Kelulusan</label>
-                                <textarea class="form-control" name="graduation_note" id="graduation_note{{ $item->code }}" rows="3" 
-                                          placeholder="Catatan tambahan untuk kelulusan (opsional)..."></textarea>
-                                <small class="text-muted">Catatan ini akan disimpan dalam sistem untuk keperluan dokumentasi.</small>
-                            </div>
-                            
-                            <div class="alert alert-success">
-                                <p class="mb-2">Setelah diluluskan, mahasiswa akan:</p>
-                                <ul class="mb-0">
-                                    <li><i class="fas fa-check text-success me-1"></i> Status berubah menjadi <strong>Alumni</strong></li>
-                                    <li><i class="fas fa-check text-success me-1"></i> Mendapat akses ke portal alumni</li>
-                                    <li><i class="fas fa-check text-success me-1"></i> Dapat mengunduh transkrip nilai</li>
-                                </ul>
-                            </div>
+                        
+                        <div class="mb-3">
+                            <label for="single_graduation_date" class="form-label">Tanggal Kelulusan <span class="text-danger">*</span></label>
+                            <input type="date" class="form-control" name="graduation_date" id="single_graduation_date" value="{{ date('Y-m-d') }}" required>
                         </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
-                            <button type="submit" class="btn btn-info">
-                                <i class="fas fa-graduation-cap me-1"></i> Luluskan Mahasiswa
-                            </button>
+                        
+                        <div class="mb-3">
+                            <label for="single_graduation_note" class="form-label">Catatan Kelulusan</label>
+                            <textarea class="form-control" name="graduation_note" id="single_graduation_note" rows="3" 
+                                      placeholder="Catatan tambahan untuk kelulusan (opsional)..."></textarea>
+                            <small class="text-muted">Catatan ini akan disimpan dalam sistem untuk keperluan dokumentasi.</small>
                         </div>
-                    </form>
-                </div>
+                        
+                        <div class="alert alert-success">
+                            <p class="mb-2">Setelah diluluskan, mahasiswa akan:</p>
+                            <ul class="mb-0">
+                                <li><i class="fas fa-check text-success me-1"></i> Status berubah menjadi <strong>Alumni</strong></li>
+                                <li><i class="fas fa-check text-success me-1"></i> Mendapat akses ke portal alumni</li>
+                                <li><i class="fas fa-check text-success me-1"></i> Dapat mengunduh transkrip nilai</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-info">
+                            <i class="fas fa-graduation-cap me-1"></i> Luluskan Mahasiswa
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
-        @endif
-    @endforeach
+    </div>
 
     <!-- Bulk Graduation Modal -->
     <div class="modal fade" id="bulkGraduationModal" tabindex="-1" role="dialog" aria-labelledby="bulkGraduationModalLabel" aria-hidden="true">
@@ -1735,12 +2010,8 @@
 @endsection
 
 @section('custom-js')
-
-@section('custom-js')
-    <script src="{{ asset('dist') }}/assets/extensions/jquery/jquery.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <script src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js"></script>
-    <script src="https://cdn.datatables.net/1.13.7/js/dataTables.bootstrap5.min.js"></script>
+    <script src="{{ asset('dist/assets/extensions/datatables.net/js/jquery.dataTables.min.js') }}"></script>
+    <script src="{{ asset('dist/assets/extensions/datatables.net-bs5/js/dataTables.bootstrap5.min.js') }}"></script>
     <script src="{{ asset('js/graduation-management.js') }}"></script>
     
     <!-- Import Results JavaScript -->
@@ -1752,21 +2023,294 @@
     <script src="{{ asset('js/import-results.js') }}"></script>
 
     <script>
+        // Universal robust modal open/hide helpers compatible with Bootstrap 5 and jQuery
+        function showModalSafe(modalId) {
+            const rawId = modalId.replace('#', '');
+            const el = document.getElementById(rawId);
+            if (!el) {
+                console.warn('Modal element not found:', modalId);
+                return;
+            }
+            if (window.bootstrap && bootstrap.Modal) {
+                bootstrap.Modal.getOrCreateInstance(el).show();
+            } else if (window.$ && $.fn && typeof $.fn.modal === 'function') {
+                $(el).modal('show');
+            } else {
+                el.classList.add('show');
+                el.style.display = 'block';
+                el.removeAttribute('aria-hidden');
+                el.setAttribute('aria-modal', 'true');
+                document.body.classList.add('modal-open');
+                let backdrop = document.getElementById(rawId + '-backdrop');
+                if (!backdrop) {
+                    backdrop = document.createElement('div');
+                    backdrop.className = 'modal-backdrop fade show';
+                    backdrop.id = rawId + '-backdrop';
+                    document.body.appendChild(backdrop);
+                }
+            }
+        }
+
+        function hideModalSafe(modalId) {
+            const rawId = modalId.replace('#', '');
+            const el = document.getElementById(rawId);
+            if (!el) return;
+            if (window.bootstrap && bootstrap.Modal) {
+                const inst = bootstrap.Modal.getInstance(el);
+                if (inst) inst.hide();
+                else {
+                    el.classList.remove('show');
+                    el.style.display = 'none';
+                }
+            } else if (window.$ && $.fn && typeof $.fn.modal === 'function') {
+                $(el).modal('hide');
+            } else {
+                el.classList.remove('show');
+                el.style.display = 'none';
+                el.setAttribute('aria-hidden', 'true');
+                el.removeAttribute('aria-modal');
+                document.body.classList.remove('modal-open');
+                const backdrop = document.getElementById(rawId + '-backdrop');
+                if (backdrop) backdrop.remove();
+            }
+        }
+
         $(document).ready(function() {
-            // Auto-submit form when filter changes
-            $('#prodi_filter, #kelas_filter, #semester_filter, #takhasus_filter, #status_filter, #terminal_filter').on('change', function() {
-                $('#filterForm').submit();
+            // Pre-cache all row attributes into memory before DataTable manipulates DOM
+            var studentRowsData = [];
+            $('#mahasiswaTable tbody tr').each(function(index) {
+                var tr = $(this);
+                studentRowsData.push({
+                    fullText: tr.text().toLowerCase(),
+                    prodiId: String(tr.attr('data-prodi-id') || ''),
+                    kelasId: String(tr.attr('data-kelas-id') || ''),
+                    semester: String(tr.attr('data-semester') || ''),
+                    takhasus: String(tr.attr('data-takhasus') || '').toLowerCase(),
+                    status: String(tr.attr('data-status') !== undefined ? tr.attr('data-status') : ''),
+                    terminal: String(tr.attr('data-terminal') || ''),
+                    hasNim: String(tr.attr('data-has-nim') || ''),
+                    hasKelas: String(tr.attr('data-has-kelas') || '')
+                });
             });
 
-            // Real-time search - simple approach
-            let searchTimeout;
-            $('#search').on('input', function() {
-                clearTimeout(searchTimeout);
+            // High-performance filter cache in pure memory
+            var activeFilters = {
+                search: String($('#search').val() || '').toLowerCase().trim(),
+                prodiId: String($('#prodi_filter').val() || '').trim(),
+                kelasId: String($('#kelas_filter').val() || '').trim(),
+                semester: String($('#semester_filter').val() || '').trim(),
+                takhasus: String($('#takhasus_filter').val() || '').toLowerCase().trim(),
+                status: $('#status_filter').val() !== null && $('#status_filter').val() !== undefined ? String($('#status_filter').val()).trim() : '',
+                terminal: $('#terminal_filter').val() !== null && $('#terminal_filter').val() !== undefined ? String($('#terminal_filter').val()).trim() : ''
+            };
+
+            function syncFiltersFromDOM() {
+                activeFilters.search = String($('#search').val() || '').toLowerCase().trim();
+                activeFilters.prodiId = String($('#prodi_filter').val() || '').trim();
+                activeFilters.kelasId = String($('#kelas_filter').val() || '').trim();
+                activeFilters.semester = String($('#semester_filter').val() || '').trim();
+                activeFilters.takhasus = String($('#takhasus_filter').val() || '').toLowerCase().trim();
+                var st = $('#status_filter').val();
+                activeFilters.status = (st !== null && st !== undefined) ? String(st).trim() : '';
+                var tm = $('#terminal_filter').val();
+                activeFilters.terminal = (tm !== null && tm !== undefined) ? String(tm).trim() : '';
+            }
+
+            // Register custom filter using pre-cached memory data (100% immune to detached DOM nodes / paging)
+            $.fn.dataTable.ext.search.push(function(settings, data, dataIndex) {
+                var tableId = settings.sTableId || (settings.nTable ? settings.nTable.id : '');
+                if (tableId !== 'mahasiswaTable') {
+                    return true;
+                }
                 
-                searchTimeout = setTimeout(function() {
-                    // Submit form automatically when user types
-                    $('#filterForm').submit();
-                }, 500); // 500ms delay
+                var row = studentRowsData[dataIndex];
+                if (!row) return true;
+                
+                // Live text search across name, NIM, email, etc.
+                if (activeFilters.search && row.fullText.indexOf(activeFilters.search) === -1) {
+                    return false;
+                }
+                if (activeFilters.prodiId && row.prodiId !== activeFilters.prodiId) {
+                    return false;
+                }
+                if (activeFilters.kelasId && row.kelasId !== activeFilters.kelasId) {
+                    return false;
+                }
+                if (activeFilters.semester && row.semester !== activeFilters.semester) {
+                    return false;
+                }
+                if (activeFilters.takhasus && row.takhasus.indexOf(activeFilters.takhasus) === -1) {
+                    return false;
+                }
+                if (activeFilters.status !== '' && row.status !== activeFilters.status) {
+                    return false;
+                }
+                if (activeFilters.terminal !== '' && row.terminal !== activeFilters.terminal) {
+                    return false;
+                }
+                
+                return true;
+            });
+
+            // Initialize DataTable for Mahasantri ONCE (fast, no heavy responsive reflows)
+            var mhsDataTable = null;
+            try {
+                mhsDataTable = $('#mahasiswaTable').DataTable({
+                    searching: true,
+                    dom: 'lrtip',
+                    autoWidth: false,
+                    language: {
+                        lengthMenu: "Tampilkan _MENU_ data per halaman",
+                        zeroRecords: "Data tidak ditemukan",
+                        info: "Menampilkan halaman _PAGE_ dari _PAGES_",
+                        infoEmpty: "Tidak ada data yang tersedia",
+                        paginate: {
+                            first: "Pertama",
+                            last: "Terakhir",
+                            next: "Selanjutnya",
+                            previous: "Sebelumnya"
+                        }
+                    },
+                    pageLength: 10,
+                    lengthMenu: [[10, 25, 50, -1], [10, 25, 50, "Semua"]],
+                    order: [[1, 'asc']],
+                    columnDefs: [
+                        { orderable: false, targets: [0, -1] }
+                    ],
+                    drawCallback: function(settings) {
+                        var api = this.api();
+                        var filteredIndexes = api.rows({ search: 'applied' }).indexes().toArray();
+                        var totalCount = filteredIndexes.length;
+                        var hasNimCount = 0;
+                        var noNimCount = 0;
+                        var hasKelasCount = 0;
+
+                        for (var i = 0; i < totalCount; i++) {
+                            var idx = filteredIndexes[i];
+                            var item = studentRowsData[idx];
+                            if (item) {
+                                if (item.hasNim === '1') {
+                                    hasNimCount++;
+                                } else {
+                                    noNimCount++;
+                                }
+                                if (item.hasKelas === '1') {
+                                    hasKelasCount++;
+                                }
+                            }
+                        }
+
+                        $('#statTotalMhs').text(totalCount);
+                        $('#statSudahNIM').text(hasNimCount);
+                        $('#statBelumNIM').text(noNimCount);
+                        $('#statSudahKelas').text(hasKelasCount);
+                    }
+                });
+            } catch (dtInitErr) {
+                console.warn('DataTable init warning, falling back to direct DOM mode:', dtInitErr);
+            }
+
+            // Safe filter trigger that supports DataTable and Direct DOM fallback
+            function applyAkademikFilter() {
+                syncFiltersFromDOM();
+                if (mhsDataTable && typeof mhsDataTable.draw === 'function') {
+                    try {
+                        mhsDataTable.draw();
+                    } catch (e) {
+                        console.warn('DataTable draw failed, using directDOMFilter fallback:', e);
+                        directDOMFilter();
+                    }
+                } else {
+                    directDOMFilter();
+                }
+            }
+
+            function directDOMFilter() {
+                syncFiltersFromDOM();
+                var search = activeFilters.search;
+                var count = 0, nimCount = 0, noNimCount = 0, kelasCount = 0;
+
+                $('#mahasiswaTable tbody tr').each(function(i) {
+                    var tr = $(this);
+                    var item = studentRowsData[i];
+                    if (!item) return;
+
+                    var match = true;
+                    if (search && item.fullText.indexOf(search) === -1) match = false;
+                    if (activeFilters.prodiId && item.prodiId !== activeFilters.prodiId) match = false;
+                    if (activeFilters.kelasId && item.kelasId !== activeFilters.kelasId) match = false;
+                    if (activeFilters.semester && item.semester !== activeFilters.semester) match = false;
+                    if (activeFilters.takhasus && item.takhasus.indexOf(activeFilters.takhasus) === -1) match = false;
+                    if (activeFilters.status !== '' && item.status !== activeFilters.status) match = false;
+                    if (activeFilters.terminal !== '' && item.terminal !== activeFilters.terminal) match = false;
+
+                    if (match) {
+                        tr.show();
+                        count++;
+                        if (item.hasNim === '1') nimCount++; else noNimCount++;
+                        if (item.hasKelas === '1') kelasCount++;
+                    } else {
+                        tr.hide();
+                    }
+                });
+
+                $('#statTotalMhs').text(count);
+                $('#statSudahNIM').text(nimCount);
+                $('#statBelumNIM').text(noNimCount);
+                $('#statSudahKelas').text(kelasCount);
+            }
+
+            // If initial search exists from URL
+            if ($('#search').val()) {
+                applyAkademikFilter();
+            }
+
+            // Real-time Instant Search (Debounced 100ms) - live filtering as you type without reloading!
+            var searchDebounceTimer = null;
+            $('#search').on('input change search keyup paste', function() {
+                clearTimeout(searchDebounceTimer);
+                searchDebounceTimer = setTimeout(function() {
+                    applyAkademikFilter();
+                }, 100);
+            });
+
+            // Enter key triggers immediate search without delay (prevent page reload)
+            $('#search').on('keydown', function(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    clearTimeout(searchDebounceTimer);
+                    applyAkademikFilter();
+                    return false;
+                }
+            });
+
+            // Instant redraw when ANY dropdown filter changes
+            $('#prodi_filter, #kelas_filter, #semester_filter, #takhasus_filter, #status_filter, #terminal_filter').on('change', function() {
+                applyAkademikFilter();
+            });
+
+            // Filter button click (instant without reload)
+            $('#applyFilterBtn').on('click', function(e) {
+                e.preventDefault();
+                clearTimeout(searchDebounceTimer);
+                applyAkademikFilter();
+            });
+
+            // Reset button click (instant reset without reload)
+            $('#resetFilterBtn').on('click', function(e) {
+                e.preventDefault();
+                clearTimeout(searchDebounceTimer);
+                $('#search').val('');
+                $('#prodi_filter, #kelas_filter, #semester_filter, #takhasus_filter, #status_filter, #terminal_filter').val('');
+                applyAkademikFilter();
+            });
+
+            // Prevent ANY form submit to avoid slow page reloads
+            $('#filterForm').on('submit', function(e) {
+                e.preventDefault();
+                clearTimeout(searchDebounceTimer);
+                applyAkademikFilter();
+                return false;
             });
 
             // Checkbox functionality
@@ -1809,6 +2353,7 @@
                         code: $(this).val(),
                         name: $(this).data('name'),
                         terminal: $(this).data('terminal'),
+                        dispensation: $(this).data('dispensation') == '1',
                         semester: semester,
                         status: status
                     });
@@ -1838,7 +2383,7 @@
             // Bulk Terminal Button Click (Desktop and Mobile)
             $('#bulkTerminalBtn, #bulkTerminalBtnMobile').on('click', function() {
                 if (selectedStudents.length === 0) {
-                    alert('Pilih minimal satu mahasiswa untuk melakukan terminal massal.');
+                    alert('Pilih minimal satu mahasiswa untuk melakukan pembekuan massal.');
                     return;
                 }
 
@@ -1848,9 +2393,12 @@
                 // Populate selected students list
                 let studentsList = '';
                 selectedStudents.forEach(function(student, index) {
-                    const terminalStatus = student.terminal == '1' ? 
-                        '<span class="badge bg-danger text-white ms-2">Terminal</span>' : 
-                        '<span class="badge bg-success text-white ms-2">Aktif</span>';
+                    let terminalStatus = '<span class="badge bg-success text-white ms-2">Aktif</span>';
+                    if (student.dispensation) {
+                        terminalStatus = '<span class="badge bg-primary text-white ms-2"><i class="fas fa-handshake me-1"></i>Dispensasi</span>';
+                    } else if (student.terminal == '1') {
+                        terminalStatus = '<span class="badge bg-danger text-white ms-2"><i class="fas fa-lock me-1"></i>Dibekukan</span>';
+                    }
                     
                     studentsList += `
                         <div class="d-flex justify-content-between align-items-center py-1 ${index > 0 ? 'border-top' : ''}">
@@ -1865,7 +2413,7 @@
                 $('#selectedStudentsInput').val(JSON.stringify(selectedStudents.map(s => s.code)));
 
                 // Show modal
-                $('#bulkTerminalModal').modal('show');
+                showModalSafe('bulkTerminalModal');
             });
 
             // Bulk Graduate Button Click (Desktop and Mobile)
@@ -1899,64 +2447,57 @@
                 $('#selectedGraduateStudentsInput').val(JSON.stringify(eligibleStudents.map(s => s.code)));
 
                 // Show modal
-                $('#bulkGraduationModal').modal('show');
+                showModalSafe('bulkGraduationModal');
             });
 
             // Bulk action radio button change
             $('input[name="bulk_action"]').on('change', function() {
                 const action = $(this).val();
                 
-                if (action === 'activate') {
-                    $('#bulkReasonGroup').show();
-                    $('#bulk_terminal_reason').prop('required', true);
-                    $('#bulkActivateWarning').show();
-                    $('#bulkDeactivateWarning').hide();
-                    $('#bulkTerminalSubmitBtn').removeClass('btn-warning').addClass('btn-danger')
-                        .html('<i class="fas fa-ban me-1"></i> Aktifkan Terminal');
-                } else {
+                if (action === 'grant_dispensation') {
+                    $('#bulkDispensationGroup').show();
+                    $('#bulk_dispensation_until').prop('required', true);
+                    $('#bulk_dispensation_reason').prop('required', true);
                     $('#bulkReasonGroup').hide();
                     $('#bulk_terminal_reason').prop('required', false);
+                    $('#bulkDispensationWarning').show();
+                    $('#bulkActivateWarning').hide();
+                    $('#bulkDeactivateWarning').hide();
+                    $('#bulkTerminalSubmitBtn').removeClass('btn-danger btn-warning').addClass('btn-primary')
+                        .html('<i class="fas fa-handshake me-1"></i> Beri Dispensasi Massal');
+                } else if (action === 'activate') {
+                    $('#bulkDispensationGroup').hide();
+                    $('#bulk_dispensation_until').prop('required', false);
+                    $('#bulk_dispensation_reason').prop('required', false);
+                    $('#bulkReasonGroup').show();
+                    $('#bulk_terminal_reason').prop('required', true);
+                    $('#bulkDispensationWarning').hide();
+                    $('#bulkActivateWarning').show();
+                    $('#bulkDeactivateWarning').hide();
+                    $('#bulkTerminalSubmitBtn').removeClass('btn-primary btn-warning').addClass('btn-danger')
+                        .html('<i class="fas fa-lock me-1"></i> Bekukan Akun');
+                } else {
+                    $('#bulkDispensationGroup').hide();
+                    $('#bulk_dispensation_until').prop('required', false);
+                    $('#bulk_dispensation_reason').prop('required', false);
+                    $('#bulkReasonGroup').hide();
+                    $('#bulk_terminal_reason').prop('required', false);
+                    $('#bulkDispensationWarning').hide();
                     $('#bulkActivateWarning').hide();
                     $('#bulkDeactivateWarning').show();
-                    $('#bulkTerminalSubmitBtn').removeClass('btn-danger').addClass('btn-warning')
-                        .html('<i class="fas fa-unlock me-1"></i> Nonaktifkan Terminal');
+                    $('#bulkTerminalSubmitBtn').removeClass('btn-primary btn-danger').addClass('btn-warning')
+                        .html('<i class="fas fa-unlock me-1"></i> Cairkan Akun');
                 }
             });
 
             // Reset modal when closed
             $('#bulkTerminalModal').on('hidden.bs.modal', function() {
-                $('#bulkActivate').prop('checked', true);
+                $('#bulkDispensation').prop('checked', true).trigger('change');
+                $('#bulk_dispensation_until').val('');
+                $('#bulk_dispensation_reason').val('');
                 $('#bulk_terminal_reason').val('');
-                $('#bulkReasonGroup').show();
-                $('#bulkActivateWarning').show();
-                $('#bulkDeactivateWarning').hide();
-                $('#bulkTerminalSubmitBtn').removeClass('btn-warning').addClass('btn-danger')
-                    .html('<i class="fas fa-ban me-1"></i> Aktifkan Terminal');
             });
 
-            // Initialize DataTable
-            $('.table').DataTable({
-                searching: false, // Disable DataTable search since we have custom filter
-                language: {
-                    lengthMenu: "Tampilkan _MENU_ data per halaman",
-                    zeroRecords: "Data tidak ditemukan",
-                    info: "Menampilkan halaman _PAGE_ dari _PAGES_",
-                    infoEmpty: "Tidak ada data yang tersedia",
-                    paginate: {
-                        first: "Pertama",
-                        last: "Terakhir",
-                        next: "Selanjutnya",
-                        previous: "Sebelumnya"
-                    }
-                },
-                responsive: true,
-                pageLength: 10,
-                lengthMenu: [[10, 25, 50, -1], [10, 25, 50, "Semua"]],
-                order: [[0, 'asc']],
-                columnDefs: [
-                    { orderable: false, targets: -1 }
-                ]
-            });
 
             // Function to load takhasus options
             function loadTakhasusOptions(prodiId, takhasusSelect, currentTakhasusId) {
@@ -2010,7 +2551,7 @@
 
             function performAutoTerminalCheck(dryRun = true) {
                 // Show modal
-                $('#autoTerminalModal').modal('show');
+                showModalSafe('autoTerminalModal');
                 
                 // Reset modal state
                 $('#autoTerminalLoading').show();
@@ -2082,7 +2623,7 @@
                         `;
                     });
                 } else {
-                    terminateHtml = '<tr><td colspan="6" class="text-center text-muted">Tidak ada mahasiswa yang akan di-terminal</td></tr>';
+                    terminateHtml = '<tr><td colspan="6" class="text-center text-muted">Tidak ada mahasiswa yang akan dibekukan</td></tr>';
                 }
                 $('#terminateList').html(terminateHtml);
 
@@ -2118,7 +2659,7 @@
                 $('#actualReactivatedCount').text(response.reactivated_count || 0);
                 
                 // Update message
-                $('#executionMessage').text(response.message || 'Auto-terminal check selesai.');
+                $('#executionMessage').text(response.message || 'Auto-check pembekuan akun selesai.');
 
                 // Show results and refresh button
                 $('#executionResults').show();
@@ -2127,8 +2668,8 @@
                 // Show success notification
                 Swal.fire({
                     icon: 'success',
-                    title: 'Auto-Terminal Selesai!',
-                    text: response.message || 'Proses auto-terminal telah selesai.',
+                    title: 'Auto-Check Selesai!',
+                    text: response.message || 'Proses auto-check pembekuan akun telah selesai.',
                     confirmButtonText: 'OK'
                 });
             }
@@ -2156,25 +2697,269 @@
                 });
             }
 
-            // Handle program studi change and modal events for each mahasiswa
-            @foreach ($mahasiswa as $item)
-            $('#edit_prodi_id{{ $item->code }}').on('change', function() {
+            // Handle program studi change in single Edit Academic modal
+            $('#modal_edit_prodi_id').on('change', function() {
                 const prodiId = $(this).val();
-                const takhasusSelect = $('#edit_takhasus_id{{ $item->code }}');
-                const currentTakhasusId = '{{ $item->takhasus_id ?? "" }}';
-                loadTakhasusOptions(prodiId, takhasusSelect, currentTakhasusId);
+                loadTakhasusOptions(prodiId, $('#modal_edit_takhasus_id'), '');
             });
 
-            $('#editData{{ $item->code }}').on('shown.bs.modal', function() {
-                const prodiId = $('#edit_prodi_id{{ $item->code }}').val();
-                const takhasusSelect = $('#edit_takhasus_id{{ $item->code }}');
-                const currentTakhasusId = '{{ $item->takhasus_id ?? "" }}';
-                
-                if (prodiId) {
-                    loadTakhasusOptions(prodiId, takhasusSelect, currentTakhasusId);
+            // Trigger Single Edit Academic Modal
+            $(document).on('click', '.btn-edit-academic', function(e) {
+                e.preventDefault();
+                const btn = $(this);
+                const code = btn.data('code');
+                const name = btn.data('name');
+                const nim = btn.data('nim') || '';
+                const prodiId = btn.data('prodi-id') || '';
+                const kelasId = btn.data('kelas-id') || '';
+                const semester = btn.data('semester') || '';
+                const takhasusId = btn.data('takhasus-id') || '';
+
+                const actionUrl = '{{ route($spref . "akademik.data-akademik-mahasiswa-update", ":code") }}'.replace(':code', code);
+                $('#editAcademicForm').attr('action', actionUrl);
+                $('#editAcademicModalLabel').text('Edit Data Akademik - ' + name);
+                $('#modal_edit_numb_nim').val(nim);
+                $('#modal_edit_prodi_id').val(prodiId);
+                $('#modal_edit_kelas_id').val(kelasId);
+                $('#modal_edit_semester').val(semester);
+                loadTakhasusOptions(prodiId, $('#modal_edit_takhasus_id'), takhasusId);
+
+                showModalSafe('editAcademicModal');
+            });
+
+            // Trigger Single Edit Profile Modal with Dynamic JSON fetch
+            $(document).on('click', '.btn-edit-profile', function(e) {
+                e.preventDefault();
+                const btn = $(this);
+                const code = btn.data('code');
+                const name = btn.data('name');
+
+                $('#editProfileModalLabel').text('Edit Profile Lengkap - ' + name);
+                const actionUrl = '{{ route($spref . "akademik.data-akademik-mahasiswa-profile-update", ":code") }}'.replace(':code', code);
+                $('#editProfileForm').attr('action', actionUrl);
+
+                $('#editProfileLoading').show();
+                $('#editProfileFields').hide();
+                $('#btnSaveProfile').prop('disabled', true);
+                showModalSafe('editProfileModal');
+
+                const getUrl = '{{ route($spref . "akademik.data-akademik-mahasiswa-profile-get", ":code") }}'.replace(':code', code);
+                $.getJSON(getUrl, function(response) {
+                    if (response.success && response.data) {
+                        const d = response.data;
+                        $('#profile_name').val(d.name || '');
+                        $('#profile_email').val(d.email || '');
+                        $('#profile_phone').val(d.phone || '');
+                        $('#profile_bio_gender').val(d.bio_gender || '');
+                        $('#profile_bio_placebirth').val(d.bio_placebirth || '');
+                        let bDate = d.bio_datebirth || '';
+                        if (bDate.includes('T')) bDate = bDate.split('T')[0];
+                        else if (bDate.includes(' ')) bDate = bDate.split(' ')[0];
+                        $('#profile_bio_datebirth').val(bDate);
+                        $('#profile_bio_religion').val(d.bio_religion || '');
+                        $('#profile_bio_nationality').val(d.bio_nationality || 'Indonesia');
+                        $('#profile_numb_ktp').val(d.numb_ktp || '');
+                        $('#profile_numb_kk').val(d.numb_kk || '');
+                        $('#profile_numb_nisn').val(d.numb_nisn || '');
+                        $('#profile_ktp_addres').val(d.ktp_addres || '');
+                        $('#profile_ktp_rt').val(d.ktp_rt || '');
+                        $('#profile_ktp_rw').val(d.ktp_rw || '');
+                        $('#profile_ktp_village').val(d.ktp_village || '');
+                        $('#profile_ktp_subdistrict').val(d.ktp_subdistrict || '');
+                        $('#profile_ktp_city').val(d.ktp_city || '');
+                        $('#profile_ktp_province').val(d.ktp_province || '');
+                        $('#profile_ktp_poscode').val(d.ktp_poscode || '');
+                        $('#profile_father_name').val(d.father_name || '');
+                        $('#profile_mother_name').val(d.mother_name || '');
+                        $('#profile_father_phone').val(d.father_phone || '');
+                        $('#profile_mother_phone').val(d.mother_phone || '');
+                        $('#profile_father_occupation').val(d.father_occupation || '');
+                        $('#profile_mother_occupation').val(d.mother_occupation || '');
+                        $('#profile_edu1_type').val(d.edu1_type || 'SMA/SMK');
+                        $('#profile_edu1_place').val(d.edu1_place || '');
+                        $('#profile_edu1_major').val(d.edu1_major || '');
+                        $('#profile_edu1_graduate_year').val(d.edu1_graduate_year || '');
+                    }
+                    $('#editProfileLoading').hide();
+                    $('#editProfileFields').show();
+                    $('#btnSaveProfile').prop('disabled', false);
+                }).fail(function() {
+                    $('#editProfileLoading').hide();
+                    $('#editProfileFields').show();
+                    $('#btnSaveProfile').prop('disabled', false);
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Gagal Memuat Profile',
+                        text: 'Terjadi kesalahan saat memuat data profile mahasiswa.'
+                    });
+                });
+            });
+
+            // Trigger Single Terminal Modal
+            $(document).on('click', '.btn-terminal', function(e) {
+                e.preventDefault();
+                const btn = $(this);
+                const code = btn.data('code');
+                const name = btn.data('name');
+                const nim = btn.data('nim') || '-';
+                const isTerminal = btn.data('is-terminal') == '1';
+                const isMarkedTerminated = btn.data('is-marked-terminated') == '1';
+                const hasDispensation = btn.data('has-dispensation') == '1';
+                const dispUntil = btn.data('dispensation-until') || '';
+                const dispUntilFormatted = btn.data('dispensation-until-formatted') || '-';
+                const dispReason = btn.data('dispensation-reason') || '';
+                const dispBy = btn.data('dispensation-by') || '-';
+                const dispDays = btn.data('dispensation-days') || 0;
+                const reason = btn.data('reason') || '-';
+                const date = btn.data('date') || '-';
+                const by = btn.data('by') || '-';
+
+                const actionUrl = '{{ route($spref . "akademik.data-akademik-mahasiswa-terminal-toggle", ":code") }}'.replace(':code', code);
+                $('#terminalSingleForm').attr('action', actionUrl);
+
+                $('#terminalStudentNameModal').text(name);
+                $('#terminalStudentNimModal').text('NIM: ' + nim);
+
+                // Populate existing info
+                $('#dispCurrentUntil').text(dispUntilFormatted);
+                $('#dispCurrentDaysLeft').text('(' + dispDays + ' hari lagi)');
+                $('#dispCurrentReason').text(dispReason || '-');
+                $('#dispCurrentBy').text(dispBy);
+
+                $('#termCurrentReason').text(reason);
+                $('#termCurrentDate').text(date);
+                $('#termCurrentBy').text(by);
+
+                // Reset inputs
+                $('#dispensation_until').val(dispUntil);
+                $('#dispensation_reason').val(dispReason);
+                $('#single_terminal_reason').val(reason !== '-' ? reason : '');
+
+                if (hasDispensation) {
+                    $('#terminalSingleModalLabel').html('<i class="fas fa-handshake text-warning me-2"></i>Status Akun & Dispensasi - ' + name);
+                    $('#terminalStudentStatusBadgeContainer').html('<span class="badge bg-warning text-dark"><i class="fas fa-handshake me-1"></i>Dispensasi Aktif</span>');
+                    $('#terminalActiveDispensationCard').show();
+                    $('#terminalCurrentTerminatedCard').hide();
+
+                    $('#optionDispensationCol').show();
+                    $('#optionDeactivateCol').show();
+                    $('#optionRevokeDispCol').show();
+                    $('#optionActivateCol').hide();
+
+                    $('#actionSelectDispensation').prop('checked', true);
+                    setTerminalAction('grant_dispensation');
+                } else if (isTerminal || isMarkedTerminated) {
+                    $('#terminalSingleModalLabel').html('<i class="fas fa-lock text-danger me-2"></i>Status Akun - ' + name);
+                    $('#terminalStudentStatusBadgeContainer').html('<span class="badge bg-danger text-white"><i class="fas fa-lock me-1"></i>Dibekukan</span>');
+                    $('#terminalActiveDispensationCard').hide();
+                    $('#terminalCurrentTerminatedCard').show();
+
+                    $('#optionDispensationCol').show();
+                    $('#optionDeactivateCol').show();
+                    $('#optionRevokeDispCol').hide();
+                    $('#optionActivateCol').hide();
+
+                    $('#actionSelectDispensation').prop('checked', true);
+                    setTerminalAction('grant_dispensation');
+                } else {
+                    $('#terminalSingleModalLabel').html('<i class="fas fa-shield-alt text-primary me-2"></i>Status Akun & Pembekuan - ' + name);
+                    $('#terminalStudentStatusBadgeContainer').html('<span class="badge bg-success text-white"><i class="fas fa-check me-1"></i>Aktif Normal</span>');
+                    $('#terminalActiveDispensationCard').hide();
+                    $('#terminalCurrentTerminatedCard').hide();
+
+                    $('#optionDispensationCol').show();
+                    $('#optionDeactivateCol').hide();
+                    $('#optionRevokeDispCol').hide();
+                    $('#optionActivateCol').show();
+
+                    $('#actionSelectActivate').prop('checked', true);
+                    setTerminalAction('activate');
+                }
+
+                showModalSafe('terminalSingleModal');
+            });
+
+            // Action radio change handler
+            $(document).on('change', 'input[name="action_selector"]', function() {
+                setTerminalAction($(this).val());
+            });
+
+            // Allow clicking anywhere on action card to select radio
+            $(document).on('click', '.terminal-action-card', function(e) {
+                if (!$(e.target).is('input[type="radio"]')) {
+                    $(this).find('input[type="radio"]').prop('checked', true).trigger('change');
                 }
             });
-            @endforeach
+
+            function setTerminalAction(action) {
+                $('#terminalSingleAction').val(action);
+                
+                // Hide all field sections first
+                $('#sectionDispensationFields').hide();
+                $('#sectionTerminalReasonFields').hide();
+                $('#dispensation_until').prop('required', false);
+                $('#dispensation_reason').prop('required', false);
+                $('#single_terminal_reason').prop('required', false);
+
+                // Reset border styling
+                $('#cardActionDispensation, #cardActionDeactivate, #cardActionRevokeDisp, #cardActionActivate')
+                    .removeClass('border-primary border-success border-danger');
+
+                if (action === 'grant_dispensation') {
+                    $('#sectionDispensationFields').slideDown(150);
+                    $('#dispensation_until').prop('required', true);
+                    $('#dispensation_reason').prop('required', true);
+                    $('#cardActionDispensation').addClass('border-primary');
+                    $('#terminalSingleSubmitBtn')
+                        .removeClass('btn-danger btn-success btn-secondary')
+                        .addClass('btn-primary')
+                        .html('<i class="fas fa-handshake me-1"></i> Simpan Dispensasi');
+                } else if (action === 'deactivate') {
+                    $('#cardActionDeactivate').addClass('border-success');
+                    $('#terminalSingleSubmitBtn')
+                        .removeClass('btn-danger btn-primary btn-secondary')
+                        .addClass('btn-success')
+                        .html('<i class="fas fa-unlock me-1"></i> Cairkan Akun (Aktifkan)');
+                } else if (action === 'revoke_dispensation') {
+                    $('#cardActionRevokeDisp').addClass('border-danger');
+                    $('#terminalSingleSubmitBtn')
+                        .removeClass('btn-primary btn-success btn-secondary')
+                        .addClass('btn-danger')
+                        .html('<i class="fas fa-lock me-1"></i> Cabut Dispensasi & Bekukan');
+                } else if (action === 'activate') {
+                    $('#sectionTerminalReasonFields').slideDown(150);
+                    $('#single_terminal_reason').prop('required', true);
+                    $('#cardActionActivate').addClass('border-danger');
+                    $('#terminalSingleSubmitBtn')
+                        .removeClass('btn-primary btn-success btn-secondary')
+                        .addClass('btn-danger')
+                        .html('<i class="fas fa-lock me-1"></i> Bekukan Akun');
+                }
+            }
+
+            // Trigger Single Graduate Modal
+            $(document).on('click', '.btn-graduate', function(e) {
+                e.preventDefault();
+                const btn = $(this);
+                const code = btn.data('code');
+                const name = btn.data('name');
+                const nim = btn.data('nim') || '-';
+                const prodi = btn.data('prodi') || 'N/A';
+                const semester = btn.data('semester') || '-';
+                const status = btn.data('status-text') || 'Aktif';
+
+                const actionUrl = '{{ route($spref . "akademik.data-akademik-mahasiswa-graduate", ":code") }}'.replace(':code', code);
+                $('#graduateSingleForm').attr('action', actionUrl);
+                $('#graduateSingleModalLabel').html('<i class="fas fa-graduation-cap text-info me-2"></i>Luluskan Mahasiswa - ' + name);
+                $('#graduateStudentName').text(name);
+                $('#graduateStudentNim').text(nim);
+                $('#graduateStudentProdi').text(prodi);
+                $('#graduateStudentSemester').text(semester);
+                $('#graduateStudentStatus').text(status);
+                $('#single_graduation_note').val('');
+
+                showModalSafe('graduateSingleModal');
+            });
 
             // Auto-Terminal Schedule Countdown Timer
             function updateAutoTerminalCountdown() {

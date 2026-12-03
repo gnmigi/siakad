@@ -89,6 +89,12 @@
 </script>
 @endsection
 
+@section('hero-preload')
+    @if(isset($hero_background) && $hero_background)
+        <link rel="preload" as="image" href="{{ $hero_background }}" fetchpriority="high">
+    @endif
+@endsection
+
 @section('custom-css')
     <!-- Load optimized CSS -->
     <link href="{{ asset('css/homepage-optimized.css') }}" rel="stylesheet">
@@ -103,10 +109,11 @@
         }
 
         .hero-section {
-            background: linear-gradient(135deg, rgba(var(--primary-color-rgb), 0.25), rgba(var(--accent-color-rgb), 0.9)), url('https://images.unsplash.com/photo-1576495199011-eb94736d05d6?q=80&w=2072&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D') no-repeat center center;
             background-size: cover;
+            background-position: center center;
+            background-repeat: no-repeat;
             background-attachment: scroll;
-            min-height: 90vh;
+            min-height: 80vh;
             display: flex;
             align-items: center;
             position: relative;
@@ -128,15 +135,15 @@
         .hero-content {
             position: relative;
             z-index: 2;
-            opacity: 0;
-            transform: translateY(30px);
-            animation: fadeInUp 1s ease-out forwards;
+            opacity: 1;
+            transform: translateY(20px);
+            animation: fadeInUp 0.65s ease-out forwards;
         }
 
         @keyframes fadeInUp {
             from {
-                opacity: 0;
-                transform: translateY(30px);
+                opacity: 0.99;
+                transform: translateY(20px);
             }
 
             to {
@@ -165,7 +172,7 @@
         .feature-card {
             border: none;
             border-radius: 1.5rem;
-            transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+            transition: transform 0.4s cubic-bezier(0.165, 0.84, 0.44, 1), opacity 0.4s ease, box-shadow 0.4s ease;
             overflow: hidden;
             background: var(--tblr-card-bg);
             position: relative;
@@ -204,7 +211,7 @@
             border-radius: 1.5rem;
             overflow: hidden;
             box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
-            transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+            transition: transform 0.4s cubic-bezier(0.165, 0.84, 0.44, 1), opacity 0.4s ease, box-shadow 0.4s ease;
             opacity: 0;
             transform: translateY(30px);
         }
@@ -280,95 +287,68 @@
 
         /* Mobile Responsive Improvements */
         @media (max-width: 768px) {
-            .news-card {
-                margin-bottom: 1.5rem;
+            .hero-section {
+                min-height: 480px;
+                padding: 3rem 1rem 3.5rem 1rem;
+                border-radius: 0 0 2rem 2rem;
             }
-            
+            .hero-section h1 {
+                font-size: 2.1rem !important;
+                line-height: 1.25;
+            }
+            .hero-section p {
+                font-size: 1.05rem !important;
+                margin-bottom: 1.75rem !important;
+            }
+            .floating-stats {
+                margin-top: -2.5rem;
+                padding: 1rem 0.75rem;
+                border-radius: 1.25rem;
+            }
+            .achievement-counter {
+                font-size: 1.85rem !important;
+                margin-bottom: 0.2rem;
+            }
+            .news-card {
+                margin-bottom: 1.25rem;
+            }
             .news-card img {
                 height: 180px;
             }
-            
-            .news-card .card-body {
-                padding: 1rem;
+            .stat-box {
+                padding: 0.85rem 0.5rem;
+                border-radius: 12px;
+                background: rgba(var(--tblr-primary-rgb, 13, 148, 136), 0.05);
+                border: 1px solid var(--tblr-border-color, rgba(0, 0, 0, 0.08));
             }
-            
-            .news-card .card-title {
-                font-size: 1.1rem;
-                line-height: 1.3;
-                margin-bottom: 0.75rem;
-            }
-            
-            .news-card .card-text {
-                font-size: 0.9rem;
-                line-height: 1.4;
-            }
-            
-            .floating-stats {
-                margin-top: -4rem;
-                padding: 1.5rem;
-            }
-            
-            .achievement-counter {
-                font-size: 2rem;
-            }
-            
-            .hero-section {
-                min-height: 70vh;
-                padding: 2rem 0;
-            }
-            
-            .hero-section h1 {
-                font-size: 2.5rem !important;
-            }
-            
-            .hero-section p {
-                font-size: 1.1rem !important;
-            }
-            
-            .hero-section .d-flex.gap-3 {
-                gap: 0.75rem !important;
-            }
-        }
-
-        /* Small tablets and up */
-        @media (min-width: 576px) {
-            .hero-section .btn {
-                padding: 0.875rem 2rem;
-                font-size: 1rem;
-                min-width: 160px;
-                border-radius: 0.875rem;
+            [data-bs-theme="dark"] .stat-box {
+                background: rgba(255, 255, 255, 0.04);
+                border-color: rgba(255, 255, 255, 0.08);
             }
         }
 
         @media (max-width: 576px) {
-            .news-card img {
-                height: 160px;
+            .hero-section {
+                min-height: 440px;
+                padding: 2.5rem 0.75rem 3rem 0.75rem;
             }
-            
+            .hero-section h1 {
+                font-size: 1.85rem !important;
+            }
+            .hero-section p {
+                font-size: 0.95rem !important;
+            }
+            .hero-section .btn {
+                padding: 0.65rem 1.25rem !important;
+                font-size: 0.9rem !important;
+                width: 100%;
+            }
             .floating-stats {
                 margin-top: -2rem;
-                padding: 1rem;
+                padding: 0.75rem 0.5rem;
             }
-            
             .achievement-counter {
-                font-size: 1.5rem;
-            }
-            
-            .hero-section {
-                min-height: 60vh;
-            }
-            
-            .hero-section h1 {
-                font-size: 2rem !important;
-            }
-            
-            .hero-section p {
-                font-size: 1rem !important;
-            }
-            
-            .hero-section .btn {
-                padding: 0.75rem 1.5rem !important;
-                font-size: 0.95rem !important;
+                font-size: 1.6rem !important;
             }
         }
 
@@ -606,6 +586,293 @@
         [data-bs-theme="dark"] .d-flex.align-items-center.mb-3 .text-muted {
             color: #adb5bd !important;
         }
+
+        /* Modern Announcement Board Styles */
+        .announcement-board {
+            background: var(--tblr-card-bg, #182234);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 1.5rem;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+        }
+
+        [data-bs-theme="light"] .announcement-board {
+            background: #ffffff;
+            border: 1px solid rgba(0, 0, 0, 0.08);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.06);
+        }
+
+        .announcement-board::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #2dd4bf 0%, #38bdf8 50%, #818cf8 100%);
+            z-index: 2;
+        }
+
+        .announcement-glow {
+            position: absolute;
+            top: -40px;
+            right: -40px;
+            width: 200px;
+            height: 200px;
+            background: radial-gradient(circle, rgba(45, 212, 191, 0.15) 0%, transparent 70%);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        .announcement-badge-pill {
+            background: rgba(45, 212, 191, 0.12);
+            border: 1px solid rgba(45, 212, 191, 0.3);
+            color: #2dd4bf;
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            padding: 0.35rem 0.85rem;
+            border-radius: 50px;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .pulse-dot {
+            width: 8px;
+            height: 8px;
+            background-color: #2dd4bf;
+            border-radius: 50%;
+            box-shadow: 0 0 0 0 rgba(45, 212, 191, 0.7);
+            animation: pulseRing 1.8s infinite;
+        }
+
+        @keyframes pulseRing {
+            0% {
+                box-shadow: 0 0 0 0 rgba(45, 212, 191, 0.7);
+            }
+            70% {
+                box-shadow: 0 0 0 8px rgba(45, 212, 191, 0);
+            }
+            100% {
+                box-shadow: 0 0 0 0 rgba(45, 212, 191, 0);
+            }
+        }
+
+        .announcement-item-card {
+            display: block;
+            text-decoration: none;
+            color: inherit;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.07);
+            border-radius: 1.25rem;
+            padding: 1.5rem;
+            transition: all 0.3s cubic-bezier(0.165, 0.84, 0.44, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        [data-bs-theme="light"] .announcement-item-card {
+            background: #f8fafc;
+            border: 1px solid rgba(0, 0, 0, 0.06);
+        }
+
+        .announcement-item-card:hover {
+            color: inherit;
+            transform: translateY(-4px);
+            background: rgba(45, 212, 191, 0.04);
+            border-color: rgba(45, 212, 191, 0.4);
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        [data-bs-theme="light"] .announcement-item-card:hover {
+            background: #ffffff;
+            border-color: #2dd4bf;
+            box-shadow: 0 12px 30px rgba(45, 212, 191, 0.12);
+        }
+
+        .announcement-date-box {
+            min-width: 68px;
+            height: 74px;
+            background: linear-gradient(135deg, rgba(45, 212, 191, 0.15), rgba(45, 212, 191, 0.05));
+            border: 1px solid rgba(45, 212, 191, 0.25);
+            border-radius: 1rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 0.25rem;
+            transition: transform 0.3s ease;
+        }
+
+        .announcement-item-card:hover .announcement-date-box {
+            transform: scale(1.05);
+            background: linear-gradient(135deg, rgba(45, 212, 191, 0.25), rgba(45, 212, 191, 0.1));
+        }
+
+        .announcement-date-day {
+            font-size: 1.5rem;
+            font-weight: 800;
+            line-height: 1;
+            color: #2dd4bf;
+        }
+
+        .announcement-date-month {
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: rgba(255, 255, 255, 0.75);
+            margin-top: 2px;
+        }
+
+        [data-bs-theme="light"] .announcement-date-month {
+            color: #475569;
+        }
+
+        .announcement-card-title {
+            font-size: 1.15rem;
+            font-weight: 700;
+            line-height: 1.45;
+            color: var(--tblr-body-color, #ffffff);
+            margin-bottom: 0.5rem;
+            transition: color 0.2s ease;
+        }
+
+        .announcement-item-card:hover .announcement-card-title {
+            color: #2dd4bf;
+        }
+
+        .announcement-card-excerpt {
+            font-size: 0.925rem;
+            line-height: 1.55;
+            color: #94a3b8;
+            margin-bottom: 0.75rem;
+        }
+
+        [data-bs-theme="light"] .announcement-card-excerpt {
+            color: #64748b;
+        }
+
+        .announcement-card-action {
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: #2dd4bf;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            transition: gap 0.2s ease;
+        }
+
+        .announcement-item-card:hover .announcement-card-action {
+            gap: 0.65rem;
+        }
+
+        .btn-view-all-announcements {
+            border: 1px solid rgba(45, 212, 191, 0.4);
+            color: #2dd4bf;
+            background: rgba(45, 212, 191, 0.05);
+            border-radius: 50px;
+            padding: 0.5rem 1.25rem;
+            font-weight: 600;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .btn-view-all-announcements:hover {
+            background: #2dd4bf;
+            color: #0f172a;
+            border-color: #2dd4bf;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 14px rgba(45, 212, 191, 0.3);
+        }
+
+        .text-truncate-2 {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        /* Mobile Responsive Announcement Board */
+        @media (max-width: 768px) {
+            .announcement-board {
+                padding: 1.15rem 1rem !important;
+                border-radius: 1.25rem;
+            }
+
+            .announcement-badge-pill {
+                font-size: 0.68rem;
+                padding: 0.2rem 0.55rem;
+                gap: 0.35rem;
+            }
+
+            .pulse-dot {
+                width: 6px;
+                height: 6px;
+            }
+
+            .announcement-board h2 {
+                font-size: 1.25rem !important;
+            }
+
+            .announcement-board h2 svg {
+                width: 20px !important;
+                height: 20px !important;
+            }
+
+            .btn-view-all-announcements {
+                font-size: 0.78rem;
+                padding: 0.3rem 0.75rem;
+                gap: 0.35rem;
+            }
+
+            .announcement-item-card {
+                padding: 0.85rem !important;
+                border-radius: 1rem;
+            }
+
+            .announcement-date-box {
+                min-width: 50px !important;
+                height: 56px !important;
+                border-radius: 0.75rem;
+                padding: 0.15rem;
+            }
+
+            .announcement-date-day {
+                font-size: 1.2rem;
+            }
+
+            .announcement-date-month {
+                font-size: 0.62rem;
+            }
+
+            .announcement-card-title {
+                font-size: 0.95rem;
+                line-height: 1.35;
+                margin-bottom: 0.25rem;
+            }
+
+            .announcement-card-excerpt {
+                font-size: 0.82rem;
+                line-height: 1.4;
+                margin-bottom: 0.35rem;
+                display: -webkit-box;
+                -webkit-line-clamp: 2;
+                -webkit-box-orient: vertical;
+                overflow: hidden;
+            }
+
+            .announcement-card-action {
+                font-size: 0.78rem;
+            }
+        }
     </style>
 @endsection
 
@@ -624,29 +891,36 @@
     </section>
 
     <!-- Quick Access Section -->
-    <div class="container position-relative mb-5">
-        <div class="floating-stats">
-            <div class="row g-4">
-                <div class="col-lg-12">
-                    <div class="row g-4 text-center">
-                        <div class="col-md-3">
-                            <div class="achievement-counter">{{ $stat_programs }}</div>
-                            <div class="text-muted">{{ $stat_programs_label }}</div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="achievement-counter">{{ $stat_students }}</div>
-                            <div class="text-muted">{{ $stat_students_label }}</div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="achievement-counter">{{ $stat_lecturers }}</div>
-                            <div class="text-muted">{{ $stat_lecturers_label }}</div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="achievement-counter">{{ $stat_partners }}</div>
-                            <div class="text-muted">{{ $stat_partners_label }}</div>
-                        </div>
+    <div class="container position-relative mb-4 mb-md-5">
+        <div class="floating-stats shadow">
+            <div class="row g-2 g-md-4 text-center">
+                <div class="col-6 col-md-3">
+                    <div class="stat-box h-100 d-flex flex-column justify-content-center">
+                        <div class="achievement-counter">{{ $stat_programs }}</div>
+                        <div class="text-muted small fw-medium">{{ $stat_programs_label }}</div>
                     </div>
                 </div>
+                <div class="col-6 col-md-3">
+                    <div class="stat-box h-100 d-flex flex-column justify-content-center">
+                        <div class="achievement-counter">{{ $stat_students }}</div>
+                        <div class="text-muted small fw-medium">{{ $stat_students_label }}</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="stat-box h-100 d-flex flex-column justify-content-center">
+                        <div class="achievement-counter">{{ $stat_lecturers }}</div>
+                        <div class="text-muted small fw-medium">{{ $stat_lecturers_label }}</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="stat-box h-100 d-flex flex-column justify-content-center">
+                        <div class="achievement-counter">{{ $stat_partners }}</div>
+                        <div class="text-muted small fw-medium">{{ $stat_partners_label }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
                 <!--<div class="col-lg-4">-->
                 <!--    <div class="d-flex flex-column gap-2">-->
                 <!--        <h4 class="mb-3">Akses Cepat</h4>-->
@@ -686,117 +960,130 @@
         </div>
     </div>
 
-    <!-- Announcement & Calendar Section -->
-    <section class="py-4">
+    <!-- Announcement & Notice Section -->
+    <section class="py-4 my-2">
         <div class="container">
-            <div class="row g-4">
-                <div class="col-12 col-lg-12">
-                    <div class="card">
-                        <div class="card-header">
-                            <h3 class="card-title">Pengumuman Penting</h3>
+            <div class="announcement-board p-4 p-md-5">
+                <div class="announcement-glow"></div>
+                
+                <!-- Board Header -->
+                <div class="d-flex flex-row align-items-center justify-content-between gap-2 mb-3 mb-md-4 position-relative" style="z-index: 2;">
+                    <div>
+                        <div class="announcement-badge-pill mb-1 mb-md-2">
+                            <span class="pulse-dot"></span>
+                            <span>INFORMASI RESMI KAMPUS</span>
                         </div>
-                        <div class="list-group list-group-flush">
-                            @if(isset($pengumuman) && count($pengumuman) > 0)
-                                @foreach($pengumuman as $index => $announcement)
-                                    <a href="#" class="list-group-item list-group-item-action">
-                                        <div class="row align-items-center">
-                                            <div class="col-auto">
-                                                @php
-                                                    $badgeColors = ['bg-red', 'bg-yellow', 'bg-green', 'bg-blue', 'bg-purple'];
-                                                    $badgeColor = $badgeColors[$index % count($badgeColors)];
-                                                @endphp
-                                                <span class="badge {{ $badgeColor }}"></span>
+                        <h2 class="h1 fw-bold text-white mb-0 mb-md-1 d-flex align-items-center gap-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="icon text-teal" width="28" height="28" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                                <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+                                <path d="M18 8a3 3 0 0 1 0 6" />
+                                <path d="M10 8v11a1 1 0 0 1 -1 1h-1a1 1 0 0 1 -1 -1v-5" />
+                                <path d="M12 8h0l4.524 -3.77a.9 .9 0 0 1 1.476 .692v12.156a.9 .9 0 0 1 -1.476 .692l-4.524 -3.77h-8a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h8" />
+                            </svg>
+                            Pengumuman Penting
+                        </h2>
+                        <p class="text-secondary mb-0 fs-5 d-none d-md-block">Pemberitahuan resmi dan agenda perkuliahan terkini dari civitas akademika</p>
+                    </div>
+                    <div class="flex-shrink-0">
+                        <a href="{{ route('root.allPengumuman') }}" class="btn-view-all-announcements">
+                            <span class="d-none d-sm-inline">Lihat Semua Pengumuman</span>
+                            <span class="d-sm-none">Semua</span>
+                            <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-arrow-right" width="16" height="16" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                                <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+                                <path d="M5 12l14 0" />
+                                <path d="M13 18l6 -6" />
+                                <path d="M13 6l6 6" />
+                            </svg>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Announcements List / Grid -->
+                <div class="position-relative" style="z-index: 2;">
+                    @if(isset($pengumuman) && count($pengumuman) > 0)
+                        <div class="row g-3">
+                            @foreach($pengumuman as $index => $announcement)
+                                @php
+                                    $colClass = count($pengumuman) === 1 ? 'col-12' : 'col-12 col-lg-6';
+                                    $categoryName = $announcement->kategori ? $announcement->kategori->name : 'Pengumuman';
+                                @endphp
+                                <div class="{{ $colClass }}">
+                                    <a href="{{ route('root.viewPengumuman', $announcement->slug) }}" class="announcement-item-card h-100">
+                                        <div class="d-flex align-items-start gap-3 gap-md-4">
+                                            <!-- Date Emblem -->
+                                            <div class="announcement-date-box flex-shrink-0">
+                                                <span class="announcement-date-day">{{ $announcement->created_at->format('d') }}</span>
+                                                <span class="announcement-date-month">{{ strtoupper($announcement->created_at->translatedFormat('M')) }}</span>
+                                                <small class="text-secondary d-none d-sm-inline" style="font-size: 0.65rem; line-height: 1;">{{ $announcement->created_at->format('Y') }}</small>
                                             </div>
-                                            <div class="col-auto d-none d-sm-block">
-                                                <span class="avatar">{{ strtoupper(substr($announcement->name, 0, 3)) }}</span>
-                                            </div>
-                                            <div class="col text-truncate">
-                                                <span class="text-reset d-block">{{ $announcement->name }}</span>
-                                                <div class="d-block text-muted text-truncate mt-n1">{{ Str::limit(strip_tags($announcement->content), 80) }}</div>
-                                                <div class="d-block text-muted mt-1">
-                                                    <small>{{ $announcement->created_at->diffForHumans() }}</small>
-                                                    @if($announcement->kategori)
-                                                        <span class="badge bg-primary ms-1">{{ $announcement->kategori->name }}</span>
-                                                    @endif
+
+                                            <!-- Content -->
+                                            <div class="flex-grow-1 min-w-0">
+                                                <div class="d-flex align-items-center gap-2 mb-1 mb-md-2 flex-wrap">
+                                                    <span class="badge bg-teal-lt text-teal rounded-pill px-2.5 py-0.5 fw-semibold">
+                                                        <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-tag me-1" width="12" height="12" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none">
+                                                            <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+                                                            <path d="M7.5 7.5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
+                                                            <path d="M3 6v5.172a2 2 0 0 0 .586 1.414l7.71 7.71a2.41 2.41 0 0 0 3.408 0l5.592 -5.592a2.41 2.41 0 0 0 0 -3.408l-7.71 -7.71a2 2 0 0 0 -1.414 -.586h-5.172a3 3 0 0 0 -3 3z" />
+                                                        </svg>
+                                                        {{ $categoryName }}
+                                                    </span>
+                                                    <span class="text-secondary small d-inline-flex align-items-center gap-1">
+                                                        <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-clock" width="13" height="13" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none">
+                                                            <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+                                                            <path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" />
+                                                            <path d="M12 7v5l3 3" />
+                                                        </svg>
+                                                        {{ $announcement->created_at->diffForHumans() }}
+                                                    </span>
+                                                    <span class="badge bg-blue-lt text-blue rounded-pill px-2 py-0.5 ms-auto d-none d-sm-inline-flex align-items-center gap-1">
+                                                        <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-shield-check" width="12" height="12" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none">
+                                                            <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+                                                            <path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3" />
+                                                            <path d="M9 12l2 2l4 -4" />
+                                                        </svg>
+                                                        Resmi
+                                                    </span>
+                                                </div>
+
+                                                <h3 class="announcement-card-title text-truncate-2">
+                                                    {{ $announcement->name }}
+                                                </h3>
+
+                                                <p class="announcement-card-excerpt">
+                                                    {{ Str::limit(strip_tags($announcement->content), 140) }}
+                                                </p>
+
+                                                <div class="announcement-card-action">
+                                                    <span class="d-none d-sm-inline">Baca Pengumuman Selengkapnya</span>
+                                                    <span class="d-sm-none">Baca Selengkapnya</span>
+                                                    <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-arrow-right" width="16" height="16" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                                                        <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+                                                        <path d="M5 12l14 0" />
+                                                        <path d="M13 18l6 -6" />
+                                                        <path d="M13 6l6 6" />
+                                                    </svg>
                                                 </div>
                                             </div>
                                         </div>
                                     </a>
-                                @endforeach
-                            @else
-                                <div class="list-group-item">
-                                    <div class="text-center text-muted py-4">
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-info-circle mb-2" width="48" height="48" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
-                                            <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
-                                            <path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/>
-                                            <path d="M12 9h.01"/>
-                                            <path d="M11 12h1v4h1"/>
-                                        </svg>
-                                        <div>Belum ada pengumuman terbaru</div>
-                                        <small>Pengumuman akan muncul di sini ketika tersedia</small>
-                                    </div>
                                 </div>
-                            @endif
+                            @endforeach
                         </div>
-                    </div>
-                </div>
-                <div class="col-12 col-lg-4">
-                    <!--<div class="card">-->
-                    <!--    <div class="card-header d-flex align-items-center justify-content-between flex-wrap">-->
-                    <!--        <h3 class="card-title m-0">Kalender Akademik</h3>-->
-                    <!--        <a href="#" class="btn btn-sm btn-primary mt-2 mt-sm-0">Lihat Semua</a>-->
-                    <!--    </div>-->
-                    <!--    <div class="list-group list-group-flush">-->
-                    <!--        <div class="list-group-item">-->
-                    <!--            <div class="row align-items-center">-->
-                    <!--                <div class="col-auto">-->
-                    <!--                    <div class="avatar bg-primary-lt">-->
-                    <!--                        <span class="avatar-text">SEP</span>-->
-                    <!--                    </div>-->
-                    <!--                </div>-->
-                    <!--                <div class="col">-->
-                    <!--                    <div class="text-truncate">Awal Perkuliahan</div>-->
-                    <!--                    <div class="text-muted small">Semester Ganjil 2024/2025</div>-->
-                    <!--                </div>-->
-                    <!--                <div class="col-auto">-->
-                    <!--                    <span class="badge bg-primary-lt">4 Sep</span>-->
-                    <!--                </div>-->
-                    <!--            </div>-->
-                    <!--        </div>-->
-                    <!--        <div class="list-group-item">-->
-                    <!--            <div class="row align-items-center">-->
-                    <!--                <div class="col-auto">-->
-                    <!--                    <div class="avatar bg-yellow-lt">-->
-                    <!--                        <span class="avatar-text">OKT</span>-->
-                    <!--                    </div>-->
-                    <!--                </div>-->
-                    <!--                <div class="col">-->
-                    <!--                    <div class="text-truncate">Ujian Tengah Semester</div>-->
-                    <!--                    <div class="text-muted small">15-26 Oktober 2024</div>-->
-                    <!--                </div>-->
-                    <!--                <div class="col-auto">-->
-                    <!--                    <span class="badge bg-yellow-lt">15 Okt</span>-->
-                    <!--                </div>-->
-                    <!--            </div>-->
-                    <!--        </div>-->
-                    <!--        <div class="list-group-item">-->
-                    <!--            <div class="row align-items-center">-->
-                    <!--                <div class="col-auto">-->
-                    <!--                    <div class="avatar bg-red-lt">-->
-                    <!--                        <span class="avatar-text">DES</span>-->
-                    <!--                    </div>-->
-                    <!--                </div>-->
-                    <!--                <div class="col">-->
-                    <!--                    <div class="text-truncate">Ujian Akhir Semester</div>-->
-                    <!--                    <div class="text-muted small">11-22 Desember 2024</div>-->
-                    <!--                </div>-->
-                    <!--                <div class="col-auto">-->
-                    <!--                    <span class="badge bg-red-lt">11 Des</span>-->
-                    <!--                </div>-->
-                    <!--            </div>-->
-                    <!--        </div>-->
-                    <!--    </div>-->
-                    <!--</div>-->
+                    @else
+                        <div class="text-center py-5">
+                            <div class="d-inline-flex align-items-center justify-content-center p-3 rounded-circle bg-teal-lt text-teal mb-3">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-bell-off" width="36" height="36" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                                    <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+                                    <path d="M9.346 5.353c.21 -.129 .428 -.246 .654 -.353a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3m-1 3h-13a4 4 0 0 0 2 -3v-3a6.996 6.996 0 0 1 1.273 -3.996" />
+                                    <path d="M9 17v1a3 3 0 0 0 6 0v-1" />
+                                    <path d="M3 3l18 18" />
+                                </svg>
+                            </div>
+                            <h4 class="text-white fw-bold mb-1">Belum Ada Pengumuman Baru</h4>
+                            <p class="text-secondary mb-0">Semua kegiatan dan perkuliahan berjalan normal sesuai kalender akademik.</p>
+                        </div>
+                    @endif
                 </div>
             </div>
         </div>
@@ -865,14 +1152,14 @@
                             <div class="program-item">
                                 <div class="card news-card h-100">
                                     @if(isset($program['image']) && $program['image'])
-                                        <img src="{{ asset('storage/images/program-studi/' . $program['image']) }}" class="card-img-top" alt="{{ $program['name'] ?? 'Program' }}">
+                                        <img src="{{ asset('storage/images/program-studi/' . $program['image']) }}" class="card-img-top" alt="{{ $program['name'] ?? 'Program' }}" loading="lazy" decoding="async">
                                     @else
-                                        <img src="https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&q=80&w=400&h=250" class="card-img-top" alt="{{ $program['name'] ?? 'Program' }}">
+                                        <img src="https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&q=80&w=400&h=250" class="card-img-top" alt="{{ $program['name'] ?? 'Program' }}" loading="lazy" decoding="async">
                                     @endif
                                     <div class="card-body">
-                                        <h5 class="card-title">{{ $program['name'] ?? 'Program Studi' }}</h5>
+                                        <h3 class="card-title h5">{{ $program['name'] ?? 'Program Studi' }}</h3>
                                         <p class="card-text">{{ $program['description'] ?? 'Deskripsi program studi' }}</p>
-                                        <a href="{{ route('root.viewProgramStudi', $program['code']) }}" class="btn btn-primary">Selengkapnya</a>
+                                        <a href="{{ route('root.viewProgramStudi', $program['code']) }}" class="btn btn-primary" aria-label="Selengkapnya tentang {{ $program['name'] ?? 'Program Studi' }}">Selengkapnya</a>
                                     </div>
                                 </div>
                             </div>
@@ -880,13 +1167,13 @@
                     </div>
                     
                     @if(count($programs) > 1)
-                        <button class="program-nav prev" id="programPrev">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <button type="button" class="program-nav prev" id="programPrev" aria-label="Program studi sebelumnya">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="m15 18-6-6 6-6"/>
                             </svg>
                         </button>
-                        <button class="program-nav next" id="programNext">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <button type="button" class="program-nav next" id="programNext" aria-label="Program studi berikutnya">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="m9 18 6-6-6-6"/>
                             </svg>
                         </button>
@@ -959,9 +1246,9 @@
                         <div class="col-12 col-sm-6 col-lg-6">
                             <div class="card news-card h-100">
                                 @if($announcement->photo)
-                                    <img src="{{ asset('storage/images/pengumuman/' . $announcement->photo) }}" class="card-img-top" alt="{{ $announcement->name }}">
+                                    <img src="{{ asset('storage/images/pengumuman/' . $announcement->photo) }}" class="card-img-top" alt="{{ $announcement->name }}" loading="lazy" decoding="async">
                                 @else
-                                    <img src="https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&q=80&w=1200&h=500" class="card-img-top" alt="{{ $announcement->name }}">
+                                    <img src="https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&q=80&w=1200&h=500" class="card-img-top" alt="{{ $announcement->name }}" loading="lazy" decoding="async">
                                 @endif
                                 <div class="card-body">
                                     <div class="d-flex align-items-center mb-3 flex-wrap">
@@ -1009,9 +1296,9 @@
                         <div class="col-12 col-sm-6 col-lg-6">
                             <div class="card news-card h-100">
                                 @if($news->photo)
-                                    <img src="{{ asset('storage/images/berita/' . $news->photo) }}" class="card-img-top" alt="{{ $news->name }}">
+                                    <img src="{{ asset('storage/images/berita/' . $news->photo) }}" class="card-img-top" alt="{{ $news->name }}" loading="lazy" decoding="async">
                                 @else
-                                    <img src="https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&q=80&w=1200&h=500" class="card-img-top" alt="{{ $news->name }}">
+                                    <img src="https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&q=80&w=1200&h=500" class="card-img-top" alt="{{ $news->name }}" loading="lazy" decoding="async">
                                 @endif
                                 <div class="card-body">
                                     <div class="d-flex align-items-center mb-3 flex-wrap">
@@ -1067,12 +1354,12 @@
                             <div class="gallery-item">
                                 <div class="card rounded-4 overflow-hidden news-card h-100">
                                     @if(isset($item['image']) && $item['image'])
-                                        <img src="{{ asset('storage/images/galeri/' . $item['image']) }}" class="card-img-top" alt="{{ $item['title'] ?? 'Gallery Image' }}" style="height: 250px; object-fit: cover;">
+                                        <img src="{{ asset('storage/images/galeri/' . $item['image']) }}" class="card-img-top" alt="{{ $item['title'] ?? 'Gallery Image' }}" style="height: 250px; object-fit: cover;" loading="lazy" decoding="async">
                                     @else
-                                        <img src="https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&q=80&w=800&h=600" class="card-img-top" alt="{{ $item['title'] ?? 'Gallery Image' }}" style="height: 250px; object-fit: cover;">
+                                        <img src="https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&q=80&w=800&h=600" class="card-img-top" alt="{{ $item['title'] ?? 'Gallery Image' }}" style="height: 250px; object-fit: cover;" loading="lazy" decoding="async">
                                     @endif
                                     <div class="card-body">
-                                        <h5 class="card-title">{{ $item['title'] ?? 'Gallery Title' }}</h5>
+                                        <h3 class="card-title h5">{{ $item['title'] ?? 'Gallery Title' }}</h3>
                                         <p class="text-muted">{{ Str::limit($item['description'] ?? 'Gallery Description', 100) }}</p>
                                     </div>
                                 </div>
@@ -1081,13 +1368,13 @@
                     </div>
                     
                     @if(count($gallery) > 3)
-                        <button class="gallery-nav prev" id="galleryPrev">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <button type="button" class="gallery-nav prev" id="galleryPrev" aria-label="Galeri sebelumnya">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="m15 18-6-6 6-6"/>
                             </svg>
                         </button>
-                        <button class="gallery-nav next" id="galleryNext">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <button type="button" class="gallery-nav next" id="galleryNext" aria-label="Galeri berikutnya">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="m9 18 6-6-6-6"/>
                             </svg>
                         </button>

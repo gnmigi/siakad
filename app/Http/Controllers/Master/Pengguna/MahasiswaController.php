@@ -21,15 +21,16 @@ class MahasiswaController extends Controller
     public function renderMahasiswa()
     {
         $user = Auth::user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Master";
         $data['pages'] = "Mahasantri";
         $data['academy'] = $data['webs']->school_apps . ' oleh ' . $data['webs']->school_name;
         
-        // Only get non-deleted data
-        $data['mahasiswa'] = Mahasantri::whereNull('deleted_at')->get();
+        // Only get non-deleted data with eager loaded relations (prevents N+1 database queries)
+        $data['mahasiswa'] = Mahasantri::with(['prodi', 'kelas'])->whereNull('deleted_at')->orderBy('name')->get();
         $data['prodi'] = ProgramStudi::whereNull('deleted_at')->get();
+        $data['kelasList'] = \App\Models\Akademik\Kelas::whereNull('deleted_at')->with('programStudi')->orderBy('name')->get();
         
         return view('master.pengguna.mahasiswa-index', $data, compact('user'));
     }
@@ -37,7 +38,7 @@ class MahasiswaController extends Controller
     public function viewMahasiswa($code)
     {
         $user = Auth::user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Master";
         $data['pages'] = "Mahasantri";
@@ -150,9 +151,9 @@ class MahasiswaController extends Controller
                 $rules['domicile_poscode'] = 'required|string';
             }
 
-            $request->validate($rules);
+            $validatedData = $request->validate($rules);
 
-            $updateData = $request->except(['_token', '_method', 'photo']);
+            $updateData = \Illuminate\Support\Arr::except($validatedData, ['photo']);
             
             // Handle photo upload
             if ($request->hasFile('photo')) {
@@ -203,7 +204,8 @@ class MahasiswaController extends Controller
                 'phone' => 'required|string|unique:mahasiswas,phone',
                 'password' => 'required|string|min:6',
                 'type' => 'required|integer|in:0,1,2,3',
-                'semester' => 'required|integer|min:0|max:14'
+                'semester' => 'required|integer|min:0|max:14',
+                'kelas_id' => 'nullable|integer'
             ];
             
             // Conditional validation based on type
@@ -227,6 +229,7 @@ class MahasiswaController extends Controller
                 'code' => $code,
                 'numb_nim' => $request->filled('numb_nim') ? $request->numb_nim : null,
                 'prodi_id' => $request->filled('prodi_id') ? $request->prodi_id : null,
+                'kelas_id' => $request->filled('kelas_id') ? (int) $request->kelas_id : 0,
                 'type' => $request->type,
                 'semester' => $request->semester,
                 'created_by' => Auth::id()
@@ -275,6 +278,7 @@ class MahasiswaController extends Controller
                 'phone' => $request->phone,
                 'numb_nim' => $request->filled('numb_nim') ? $request->numb_nim : null,
                 'prodi_id' => $request->filled('prodi_id') ? $request->prodi_id : null,
+                'kelas_id' => $request->has('kelas_id') ? (int) ($request->kelas_id ?: 0) : $mahasiswa->kelas_id,
                 'type' => $request->type,
                 'semester' => $request->semester,
                 'updated_by' => Auth::id()
@@ -302,8 +306,8 @@ class MahasiswaController extends Controller
 
             $mahasiswa = Mahasantri::where('code', $code)->firstOrFail();
             
-            // Prevent self-deletion
-            if ($mahasiswa->id === Auth::id()) {
+            // Prevent self-deletion if logged in as mahasiswa
+            if (Auth::guard('mahasiswa')->check() && Auth::guard('mahasiswa')->id() === $mahasiswa->id) {
                 return redirect()->back()->with('error', 'Tidak dapat menghapus akun sendiri');
             }
 
@@ -333,8 +337,8 @@ class MahasiswaController extends Controller
 
             $mahasiswa = Mahasantri::withTrashed()->where('code', $code)->firstOrFail();
             
-            // Prevent self-deletion
-            if ($mahasiswa->id === Auth::id()) {
+            // Prevent self-deletion if logged in as mahasiswa
+            if (Auth::guard('mahasiswa')->check() && Auth::guard('mahasiswa')->id() === $mahasiswa->id) {
                 return redirect()->back()->with('error', 'Tidak dapat menghapus akun sendiri');
             }
 
@@ -357,8 +361,8 @@ class MahasiswaController extends Controller
 
             $mahasiswa = Mahasantri::where('code', $code)->firstOrFail();
             
-            // Prevent self-deletion
-            if ($mahasiswa->id === Auth::id()) {
+            // Prevent self-deletion if logged in as mahasiswa
+            if (Auth::guard('mahasiswa')->check() && Auth::guard('mahasiswa')->id() === $mahasiswa->id) {
                 return redirect()->back()->with('error', 'Tidak dapat menghapus akun sendiri');
             }
 
@@ -406,14 +410,25 @@ class MahasiswaController extends Controller
 
             $mahasiswa = Mahasantri::where('code', $code)->firstOrFail();
             
-            // Reset password to default
+            // Generate a secure, readable temporary password
+            $tempPassword = 'Mhs' . rand(100000, 999999);
+            
+            // Reset password to temporary password and flag must_change_password
             $mahasiswa->update([
-                'password' => Hash::make('12345678'),
+                'password' => Hash::make($tempPassword),
+                'must_change_password' => true,
                 'updated_by' => Auth::id()
             ]);
 
             DB::commit();
-            return redirect()->back()->with('success', 'Password mahasiswa berhasil direset ke: 12345678');
+
+            session()->flash('reset_password_modal', [
+                'name' => $mahasiswa->name,
+                'nim' => $mahasiswa->numb_nim ?: $mahasiswa->username,
+                'password' => $tempPassword,
+            ]);
+
+            return redirect()->back()->with('success', "Password mahasiswa {$mahasiswa->name} berhasil direset ke: {$tempPassword}. Mahasiswa diwajibkan mengganti password saat login pertama.");
 
         } catch (\Exception $e) {
             DB::rollBack();

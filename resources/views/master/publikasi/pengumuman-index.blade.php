@@ -1,8 +1,7 @@
 @extends('core-themes.core-backpage')
 
 @section('custom-css')
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.7/css/dataTables.bootstrap5.min.css">
+    <link rel="stylesheet" href="{{ asset('dist/assets/extensions/datatables.net-bs5/css/dataTables.bootstrap5.min.css') }}">
     <style>
         /* Stats cards */
         .bg-light-primary {
@@ -267,6 +266,16 @@
                                             <small class="text-danger">{{ $message }}</small>
                                         @enderror
                                     </div>
+                                    <div class="col-md-12 mb-3">
+                                        <label for="popup_until" class="form-label">
+                                            <i class="fas fa-bell text-warning me-1"></i> Munculkan Pop-up Beranda Sampai Tanggal (Opsional)
+                                        </label>
+                                        <input type="date" class="form-control" name="popup_until" id="popup_until" value="{{ old('popup_until') }}">
+                                        <small class="text-muted">Kosongkan jika ingin pop-up notifikasi melayang di beranda aktif default selama 7 hari sejak dipublikasikan.</small>
+                                        @error('popup_until')
+                                            <small class="text-danger d-block">{{ $message }}</small>
+                                        @enderror
+                                    </div>
                                     
                                     <!-- Attachments Section -->
                                     <div class="col-md-12 mb-3">
@@ -465,6 +474,16 @@
                                         <small class="text-danger">{{ $message }}</small>
                                     @enderror
                                 </div>
+                                <div class="col-md-12 mb-3">
+                                    <label for="edit_popup_until{{ $item->code }}" class="form-label">
+                                        <i class="fas fa-bell text-warning me-1"></i> Munculkan Pop-up Beranda Sampai Tanggal (Opsional)
+                                    </label>
+                                    <input type="date" class="form-control" name="popup_until" id="edit_popup_until{{ $item->code }}" value="{{ $item->popup_until }}">
+                                    <small class="text-muted">Kosongkan jika ingin pop-up notifikasi melayang di beranda aktif default selama 7 hari sejak dipublikasikan.</small>
+                                    @error('popup_until')
+                                        <small class="text-danger d-block">{{ $message }}</small>
+                                    @enderror
+                                </div>
                                 
                                 <!-- Existing Attachments -->
                                 @if($item->attachments && count($item->attachments) > 0)
@@ -541,9 +560,8 @@
 
 @section('custom-js')
     <script src="{{ asset('dist') }}/assets/extensions/jquery/jquery.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <script src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js"></script>
-    <script src="https://cdn.datatables.net/1.13.7/js/dataTables.bootstrap5.min.js"></script>
+    <script src="{{ asset('dist/assets/extensions/datatables.net/js/jquery.dataTables.min.js') }}"></script>
+    <script src="{{ asset('dist/assets/extensions/datatables.net-bs5/js/dataTables.bootstrap5.min.js') }}"></script>
 
     <script>
         // Initialize DataTable

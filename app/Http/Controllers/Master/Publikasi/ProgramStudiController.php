@@ -19,7 +19,7 @@ class ProgramStudiController extends Controller
             ->latest()
             ->paginate(10);
 
-        $webs = \App\Models\Pengaturan\WebSetting::first();
+        $webs = \App\Models\Pengaturan\WebSetting::getSettings();
         $user = Auth::user();
 
         $data = [
@@ -38,7 +38,7 @@ class ProgramStudiController extends Controller
     public function create()
     {
         $kategoris = Kategori::all();
-        $webs = \App\Models\Pengaturan\WebSetting::first();
+        $webs = \App\Models\Pengaturan\WebSetting::getSettings();
         $user = Auth::user();
         
         $data = [
@@ -90,7 +90,7 @@ class ProgramStudiController extends Controller
     public function show(ProgramStudi $programStudi)
     {
         $programStudi->load('kategori');
-        $webs = \App\Models\Pengaturan\WebSetting::first();
+        $webs = \App\Models\Pengaturan\WebSetting::getSettings();
         $user = Auth::user();
         
         $data = [
@@ -109,7 +109,7 @@ class ProgramStudiController extends Controller
     public function edit(ProgramStudi $programStudi)
     {
         $kategoris = Kategori::all();
-        $webs = \App\Models\Pengaturan\WebSetting::first();
+        $webs = \App\Models\Pengaturan\WebSetting::getSettings();
         $user = Auth::user();
         
         $data = [

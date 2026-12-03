@@ -138,27 +138,61 @@ class BillingTemplate extends Model
         return max(0, $finalAmount); // Ensure non-negative amount
     }
 
-    // Method to evaluate conditions
+    // Method to evaluate conditions safely without eval()
     protected function evaluateCondition($condition, $mahasiswa, $additionalData = [])
     {
-        // Simple condition evaluation
-        // Examples: "semester >= 5", "program_id == 2", "kelas_id == 1"
-        
-        // Replace variables with actual values
-        $condition = str_replace('semester', $mahasiswa->semester ?? 0, $condition);
-        $condition = str_replace('program_id', $mahasiswa->prodi_id ?? 0, $condition);
-        $condition = str_replace('kelas_id', $mahasiswa->kelas_id ?? 0, $condition);
-        
-        // Add additional data variables
-        foreach ($additionalData as $key => $value) {
-            $condition = str_replace($key, $value, $condition);
+        if (!is_string($condition) || trim($condition) === '') {
+            return false;
         }
 
-        // Evaluate the condition safely
+        $variables = array_merge([
+            'semester' => (int) ($mahasiswa->semester ?? 0),
+            'program_id' => (int) ($mahasiswa->prodi_id ?? 0),
+            'kelas_id' => (int) ($mahasiswa->kelas_id ?? 0),
+        ], $additionalData);
+
+        foreach ($variables as $key => $value) {
+            if (is_scalar($value) || is_null($value)) {
+                $safeVal = is_numeric($value) ? (string) $value : (string) ((int) $value);
+                $condition = preg_replace('/\b' . preg_quote((string) $key, '/') . '\b/', $safeVal, $condition);
+            }
+        }
+
         try {
-            return eval("return $condition;");
-        } catch (\Exception $e) {
-            // Log error and return false for safety
+            $orGroups = explode('||', $condition);
+            foreach ($orGroups as $orExpr) {
+                $andParts = explode('&&', $orExpr);
+                $andMatch = true;
+                foreach ($andParts as $atom) {
+                    $atom = trim($atom, " \t\n\r\0\x0B()");
+                    if (!preg_match('/^(-?\d+(?:\.\d+)?)\s*(===|!==|>=|<=|==|!=|>|<)\s*(-?\d+(?:\.\d+)?)$/', $atom, $m)) {
+                        Log::warning("Unsupported billing condition expression blocked", ['atom' => $atom]);
+                        $andMatch = false;
+                        break;
+                    }
+                    $left = (float) $m[1];
+                    $op = $m[2];
+                    $right = (float) $m[3];
+                    $res = match ($op) {
+                        '===', '==' => $left == $right,
+                        '!==', '!=' => $left != $right,
+                        '>=' => $left >= $right,
+                        '<=' => $left <= $right,
+                        '>' => $left > $right,
+                        '<' => $left < $right,
+                        default => false,
+                    };
+                    if (!$res) {
+                        $andMatch = false;
+                        break;
+                    }
+                }
+                if ($andMatch) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (\Throwable $e) {
             Log::error("Error evaluating billing condition: $condition", ['error' => $e->getMessage()]);
             return false;
         }

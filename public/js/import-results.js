@@ -20,7 +20,14 @@ $(document).ready(function () {
         const formData = new FormData(this);
 
         // Hide import modal
-        $('#importModal').modal('hide');
+        if (typeof showModalSafe === 'function') {
+            hideModalSafe('importModal');
+        } else if (window.bootstrap && bootstrap.Modal) {
+            const m = bootstrap.Modal.getInstance(document.getElementById('importModal'));
+            if (m) m.hide();
+        } else if ($.fn.modal) {
+            $('#importModal').modal('hide');
+        }
 
         // Show loading state
         Swal.fire({
@@ -203,7 +210,13 @@ function showImportResultsModal(results) {
     populateWarningsTable();
 
     // Show the modal
-    $('#importResultsModal').modal('show');
+    if (typeof showModalSafe === 'function') {
+        showModalSafe('importResultsModal');
+    } else if (window.bootstrap && bootstrap.Modal) {
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('importResultsModal')).show();
+    } else if ($.fn.modal) {
+        $('#importResultsModal').modal('show');
+    }
 
     // Show appropriate notification
     if (results.success) {

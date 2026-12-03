@@ -21,7 +21,7 @@ class KelasController extends Controller
     public function renderKelas()
     {
         $user = Auth::user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Master";
         $data['pages'] = "Kelas";
@@ -221,7 +221,7 @@ class KelasController extends Controller
     public function viewStudents($code)
     {
         $user = Auth::user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Master";
         $data['pages'] = "Kelola Mahasiswa Kelas";
@@ -238,12 +238,15 @@ class KelasController extends Controller
         ])->where('code', $code)->whereNull('deleted_at')->firstOrFail();
         
         // Get available students (students without any class OR students from other classes)
-        $data['available_students'] = Mahasantri::where(function($query) use ($data) {
-                $query->where('kelas_id', 0) // Students without class (kelas_id = 0)
+        $data['available_students'] = Mahasantri::with(['kelas', 'prodi'])
+            ->where(function($query) use ($data) {
+                $query->where('kelas_id', 0)
+                      ->orWhereNull('kelas_id')
                       ->orWhere('kelas_id', '!=', $data['kelas']->id);
             })
             ->where('type', 1) // Only active students
             ->whereNull('deleted_at')
+            ->orderByRaw('CASE WHEN kelas_id = 0 OR kelas_id IS NULL THEN 0 ELSE 1 END')
             ->orderBy('name')
             ->get();
         
@@ -272,7 +275,7 @@ class KelasController extends Controller
             $currentCount = $kelas->anggota()->count();
             $newStudentsCount = count($request->student_ids);
             
-            if (($currentCount + $newStudentsCount) > $kelas->capacity) {
+            if ($kelas->capacity > 0 && ($currentCount + $newStudentsCount) > $kelas->capacity) {
                 return redirect()->back()->with('error', 
                     'Kapasitas kelas tidak mencukupi. Kapasitas: ' . $kelas->capacity . 
                     ', Saat ini: ' . $currentCount . 

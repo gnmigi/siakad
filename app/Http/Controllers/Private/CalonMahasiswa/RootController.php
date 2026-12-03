@@ -28,7 +28,7 @@ class RootController extends Controller
             return redirect()->route('auth.render-signin');
         }
         
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = 'camaba.';
         $data['menus'] = "Dashboard";
         $data['pages'] = "Dashboard Calon Mahasiswa";
@@ -76,7 +76,7 @@ class RootController extends Controller
             return redirect()->route('auth.render-signin');
         }
         
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = 'camaba.';
         $data['menus'] = "Profile";
         $data['pages'] = "Profile Calon Mahasiswa";
@@ -145,7 +145,7 @@ class RootController extends Controller
                 return redirect()->route('auth.render-signin');
             }
             
-            $webs = WebSetting::first();
+            $webs = WebSetting::getSettings();
             
             // Get requirements for this user's periode with error handling
             $requirements = collect();

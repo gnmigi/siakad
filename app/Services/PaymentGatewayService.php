@@ -382,28 +382,23 @@ class PaymentGatewayService
 
     /**
      * Handle webhook notification from Midtrans
+     *
+     * @param array $notification
+     * @param bool $trustedInternalCheck Set true ONLY by internal server-side callers after querying Midtrans API directly.
      */
-    public function handleWebhook($notification)
+    public function handleWebhook($notification, bool $trustedInternalCheck = false)
     {
         try {
-            // Check if this is a simulator or auto-check webhook
-            $isSimulator = isset($notification['signature_key']) && 
-                          (strpos($notification['signature_key'], 'simulated') !== false ||
-                           strpos($notification['signature_key'], 'auto_check') !== false ||
-                           strpos($notification['signature_key'], 'status_check') !== false ||
-                           strpos($notification['signature_key'], 'manual_sync') !== false ||
-                           strpos($notification['signature_key'], 'instant_verification') !== false ||
-                           strpos($notification['signature_key'], 'dev_simulation') !== false ||
-                           strpos($notification['signature_key'], 'test_webhook') !== false ||
-                           isset($notification['simulated']) ||
-                           isset($notification['reason']));
-            
-            // Verify notification authenticity (skip for simulator/auto-check)
-            if (!$isSimulator && !$this->verifyNotification($notification)) {
-                Log::warning('Invalid webhook signature', $notification);
+            // Verify notification authenticity (never allow payload fields to bypass signature verification)
+            if (!$trustedInternalCheck && !$this->verifyNotification($notification)) {
+                Log::warning('Invalid webhook signature', [
+                    'order_id' => $notification['order_id'] ?? null,
+                    'ip' => request()->ip()
+                ]);
                 return ['success' => false, 'message' => 'Invalid notification signature'];
             }
 
+            $isSimulator = $trustedInternalCheck;
             $orderId = $notification['order_id'];
             $transactionStatus = $notification['transaction_status'];
             $fraudStatus = $notification['fraud_status'] ?? null;
@@ -411,7 +406,7 @@ class PaymentGatewayService
             Log::info('🔄 Processing webhook', [
                 'order_id' => $orderId,
                 'transaction_status' => $transactionStatus,
-                'is_simulator' => $isSimulator,
+                'trusted_internal' => $trustedInternalCheck,
                 'fraud_status' => $fraudStatus
             ]);
 
@@ -439,15 +434,15 @@ class PaymentGatewayService
             // Update transaction status based on Midtrans status
             $newStatus = $this->mapMidtransStatus($transactionStatus, $fraudStatus);
             
-            // For ALL payment methods, if status is settlement/capture, immediately verify
-            if (in_array($transactionStatus, ['settlement', 'capture']) || $isSimulator) {
+            // Verify only when payment is genuinely paid (not challenged)
+            if ($newStatus === 'paid') {
                 $newStatus = 'verified'; // Skip 'paid' status, go directly to verified
                 
                 Log::info('🚀 Auto-verifying payment', [
                     'order_id' => $orderId,
                     'payment_method' => $transaction->paymentMethod->name ?? 'Unknown',
                     'transaction_status' => $transactionStatus,
-                    'is_simulator' => $isSimulator
+                    'trusted_internal' => $trustedInternalCheck
                 ]);
             }
             
@@ -751,13 +746,20 @@ class PaymentGatewayService
      */
     private function verifyNotification($notification)
     {
-        $orderId = $notification['order_id'];
-        $statusCode = $notification['status_code'];
-        $grossAmount = $notification['gross_amount'];
-        
+        if (
+            empty($this->serverKey) ||
+            !isset($notification['order_id'], $notification['status_code'], $notification['gross_amount'], $notification['signature_key'])
+        ) {
+            return false;
+        }
+
+        $orderId = (string) $notification['order_id'];
+        $statusCode = (string) $notification['status_code'];
+        $grossAmount = (string) $notification['gross_amount'];
+
         $signatureKey = hash('sha512', $orderId . $statusCode . $grossAmount . $this->serverKey);
-        
-        return $signatureKey === $notification['signature_key'];
+
+        return hash_equals($signatureKey, (string) $notification['signature_key']);
     }
 
     /**
@@ -1260,40 +1262,6 @@ class PaymentGatewayService
             
             // Re-throw to be caught by calling method
             throw $e;
-        }
-    }
-
-    /**
-     * Schedule auto-verification for simulator payments
-     */
-    private function scheduleAutoVerification(PaymentTransaction $transaction)
-    {
-        // For simulator, we'll create a simple delayed verification
-        // In production, this would be handled by actual webhook from payment gateway
-        
-        try {
-            // Simulate successful payment after a short delay
-            $simulatedWebhookData = [
-                'order_id' => $transaction->transaction_code,
-                'transaction_status' => 'settlement',
-                'status_code' => '200',
-                'gross_amount' => $transaction->total_amount,
-                'payment_type' => 'bank_transfer',
-                'transaction_time' => now()->toISOString(),
-                'signature_key' => 'simulated_signature',
-                'fraud_status' => 'accept'
-            ];
-            
-            // Process the simulated webhook immediately for testing
-            // In real scenario, this would come from external webhook
-            $this->handleWebhook($simulatedWebhookData);
-            
-            Log::info('Auto-verification scheduled for simulator payment', [
-                'transaction_code' => $transaction->transaction_code
-            ]);
-            
-        } catch (Exception $e) {
-            Log::error('Auto-verification scheduling failed: ' . $e->getMessage());
         }
     }
 }

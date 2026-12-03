@@ -153,7 +153,7 @@ class PaymentReminderService
             $data = [
                 'mahasiswa_name' => $mahasiswa->name,
                 'tagihan_code' => $tagihan->code,
-                'tagihan_name' => $tagihan->group->name ?? 'Tagihan Kuliah',
+                'tagihan_name' => $tagihan->judul,
                 'amount' => number_format($tagihan->amount, 0, ',', '.'),
                 'due_date' => $tagihan->due_date->format('d/m/Y'),
                 'days_until_due' => $daysUntilDue,
@@ -199,7 +199,7 @@ class PaymentReminderService
             $data = [
                 'mahasiswa_name' => $mahasiswa->name,
                 'tagihan_code' => $tagihan->code,
-                'tagihan_name' => $tagihan->group->name ?? 'Tagihan Kuliah',
+                'tagihan_name' => $tagihan->judul,
                 'amount' => number_format($tagihan->amount, 0, ',', '.'),
                 'due_date' => $tagihan->due_date->format('d/m/Y'),
                 'days_overdue' => $daysOverdue,
@@ -242,7 +242,7 @@ class PaymentReminderService
             $data = [
                 'mahasiswa_name' => $mahasiswa->name,
                 'tagihan_code' => $tagihan->code,
-                'tagihan_name' => $tagihan->group->name ?? 'Tagihan Kuliah',
+                'tagihan_name' => $tagihan->judul,
                 'amount' => number_format($tagihan->amount, 0, ',', '.'),
                 'due_date' => $tagihan->due_date->format('d/m/Y'),
                 'days_overdue' => $daysOverdue,
@@ -324,7 +324,7 @@ class PaymentReminderService
             'mahasiswa_name' => $tagihan->mahasiswa->name,
             'mahasiswa_nim' => $tagihan->mahasiswa->nim,
             'tagihan_code' => $tagihan->code,
-            'tagihan_name' => $tagihan->group->name ?? 'Tagihan Kuliah',
+            'tagihan_name' => $tagihan->judul,
             'amount' => number_format($tagihan->amount, 0, ',', '.'),
             'days_overdue' => $tagihan->getDaysOverdue(),
         ];
@@ -384,7 +384,7 @@ class PaymentReminderService
             $data = [
                 'mahasiswa_name' => $mahasiswa->name,
                 'tagihan_code' => $tagihan->code,
-                'tagihan_name' => $tagihan->group->name ?? 'Tagihan Kuliah',
+                'tagihan_name' => $tagihan->judul,
                 'amount' => number_format($tagihan->amount, 0, ',', '.'),
                 'due_date' => $tagihan->due_date ? $tagihan->due_date->format('d/m/Y') : 'Tidak ada tempo',
                 'custom_message' => $message,

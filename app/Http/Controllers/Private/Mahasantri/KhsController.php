@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Private\Mahasantri;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use App\Models\NilaiMahasiswa;
@@ -17,11 +18,25 @@ use RealRashid\SweetAlert\Facades\Alert;
 class KhsController extends Controller
 {
     /**
+     * Cached check for krs_mahasiswa table existence.
+     */
+    private function hasKrsTable(): bool
+    {
+        static $exists = null;
+        if ($exists === null) {
+            $exists = Cache::remember('schema_has_krs_mahasiswa_table', 3600, function () {
+                return Schema::hasTable('krs_mahasiswa');
+            });
+        }
+        return (bool) $exists;
+    }
+
+    /**
      * Check if mahasiswa has any approved KRS.
      */
     private function hasApprovedKrs($mahasiswaId)
     {
-        if (!Schema::hasTable('krs_mahasiswa')) {
+        if (!$this->hasKrsTable()) {
             return false;
         }
 
@@ -36,7 +51,7 @@ class KhsController extends Controller
      */
     private function getApprovedKrsSemesters($mahasiswaId)
     {
-        if (!Schema::hasTable('krs_mahasiswa')) {
+        if (!$this->hasKrsTable()) {
             return collect();
         }
 
@@ -70,7 +85,7 @@ class KhsController extends Controller
      */
     private function getAllStudentSemesters($mahasiswaId, $currentSemester)
     {
-        if (!Schema::hasTable('krs_mahasiswa')) {
+        if (!$this->hasKrsTable()) {
             return collect();
         }
 
@@ -107,17 +122,17 @@ class KhsController extends Controller
         // Check if student is in terminal status
         if ($mahasiswa->isTerminal()) {
             $terminalInfo = $mahasiswa->getTerminalInfo();
-            $message = 'Akses KHS tidak tersedia. Anda sedang dalam status terminal.';
+            $message = 'Akses KHS tidak tersedia karena akun Anda sedang dibekukan.';
             if ($terminalInfo && $terminalInfo['reason']) {
                 $message .= ' Alasan: ' . $terminalInfo['reason'];
             }
             return redirect()->route('mahasiswa.dashboard-render')
                 ->with('error', $message)
                 ->with('alert-type', 'error')
-                ->with('alert-title', 'Akses Ditolak');
+                ->with('alert-title', 'Akun Dibekukan');
         }
         
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = 'mahasiswa.';
         $data['menus'] = "KHS";
         $data['pages'] = "Kartu Hasil Studi";
@@ -156,7 +171,7 @@ class KhsController extends Controller
         // Jika KRS sudah di-ACC, tarik nilai. Jika belum, biarkan kosong agar view menampilkan pesan.
         if ($isKrsFilled) {
             $data['grades'] = NilaiMahasiswa::getSemesterGrades($mahasiswa->id, $selectedSemester, $data['bobotNilaiSettings']);
-            $data['semesterGPA'] = NilaiMahasiswa::calculateGPA($mahasiswa->id, $selectedSemester, $data['bobotNilaiSettings']);
+            $data['semesterGPA'] = NilaiMahasiswa::calculateGPAFromGrades($data['grades']);
         } else {
             $data['grades'] = collect(); // Kosongkan collection
             $data['semesterGPA'] = 0;
@@ -190,7 +205,7 @@ class KhsController extends Controller
                 ->with('error', 'KHS semester yang dipilih belum dapat dicetak karena KRS belum di-ACC admin.');
         }
         
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['mahasiswa'] = $mahasiswa;
         
         // Get active grade components
@@ -201,8 +216,8 @@ class KhsController extends Controller
         // Get grades for the selected semester
         $data['grades'] = NilaiMahasiswa::getSemesterGrades($mahasiswa->id, $selectedSemester, $data['bobotNilaiSettings']);
         
-        // Calculate GPA with current weights
-        $data['semesterGPA'] = NilaiMahasiswa::calculateGPA($mahasiswa->id, $selectedSemester, $data['bobotNilaiSettings']);
+        // Calculate GPA with current weights from loaded grades
+        $data['semesterGPA'] = NilaiMahasiswa::calculateGPAFromGrades($data['grades']);
         
         // Calculate cumulative GPA
         $data['cumulativeGPA'] = NilaiMahasiswa::calculateGPA($mahasiswa->id, null, $data['bobotNilaiSettings']);
@@ -211,7 +226,7 @@ class KhsController extends Controller
         $tahunAkademikName = 'Semua Semester';
         $semesterInfo = '';
         
-        if ($selectedSemester && Schema::hasTable('krs_mahasiswa')) {
+        if ($selectedSemester && $this->hasKrsTable()) {
             $krsData = DB::table('krs_mahasiswa')
                 ->leftJoin('tahun_akademiks', 'krs_mahasiswa.tahun_akademik_id', '=', 'tahun_akademiks.id')
                 ->where('krs_mahasiswa.mahasiswa_id', $mahasiswa->id)
@@ -258,7 +273,7 @@ class KhsController extends Controller
                 ->with('error', 'KHS semester yang dipilih belum dapat didownload karena KRS belum di-ACC admin.');
         }
         
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['mahasiswa'] = $mahasiswa;
         
         // Get active grade components
@@ -269,8 +284,8 @@ class KhsController extends Controller
         // Get grades for the selected semester
         $data['grades'] = NilaiMahasiswa::getSemesterGrades($mahasiswa->id, $selectedSemester, $data['bobotNilaiSettings']);
         
-        // Calculate GPA with current weights
-        $data['semesterGPA'] = NilaiMahasiswa::calculateGPA($mahasiswa->id, $selectedSemester, $data['bobotNilaiSettings']);
+        // Calculate GPA with current weights from loaded grades
+        $data['semesterGPA'] = NilaiMahasiswa::calculateGPAFromGrades($data['grades']);
         
         // Calculate cumulative GPA
         $data['cumulativeGPA'] = NilaiMahasiswa::calculateGPA($mahasiswa->id, null, $data['bobotNilaiSettings']);
@@ -279,7 +294,7 @@ class KhsController extends Controller
         $tahunAkademikName = 'Semua Semester';
         $semesterInfo = '';
         
-        if ($selectedSemester && Schema::hasTable('krs_mahasiswa')) {
+        if ($selectedSemester && $this->hasKrsTable()) {
             $krsData = DB::table('krs_mahasiswa')
                 ->leftJoin('tahun_akademiks', 'krs_mahasiswa.tahun_akademik_id', '=', 'tahun_akademiks.id')
                 ->where('krs_mahasiswa.mahasiswa_id', $mahasiswa->id)
@@ -336,7 +351,7 @@ class KhsController extends Controller
                 ->with('info', 'KRS (Kartu Rencana Studi) diperlukan untuk dapat mengakses transkrip nilai.');
         }
         
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = 'mahasiswa.';
         $data['menus'] = "Transkrip";
         $data['pages'] = "Transkrip Nilai";
@@ -347,11 +362,17 @@ class KhsController extends Controller
             ->orderBy('order')
             ->get();
             
-        // Get all grades (transcript)
-        $data['grades'] = NilaiMahasiswa::getTranscript($mahasiswa->id, $data['bobotNilaiSettings']);
+        // Get all grades (transcript), sorted by semester and code
+        $data['grades'] = NilaiMahasiswa::getTranscript($mahasiswa->id, $data['bobotNilaiSettings'])
+            ->sortBy([
+                ['mataKuliah.semester', 'asc'],
+                ['mataKuliah.code', 'asc'],
+                ['mataKuliah.name', 'asc']
+            ])
+            ->values();
         
-        // Calculate cumulative GPA with current weights
-        $data['cumulativeGPA'] = NilaiMahasiswa::calculateGPA($mahasiswa->id, null, $data['bobotNilaiSettings']);
+        // Calculate cumulative GPA directly from loaded transcript grades
+        $data['cumulativeGPA'] = NilaiMahasiswa::calculateGPAFromGrades($data['grades']);
         
         // Calculate total credits
         $data['totalCredits'] = $data['grades']->sum(function($grade) {
@@ -374,7 +395,10 @@ class KhsController extends Controller
                 ->with('info', 'KRS (Kartu Rencana Studi) diperlukan untuk dapat mendownload transkrip nilai.');
         }
         
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
+        if (isset($data['webs']) && $data['webs']) {
+            $data['webs']->signature_name = str_replace(["\xE2\x80\x99", "\xE2\x80\x98", "’", "‘", "ʻ", "ʼ", "`", "´"], "'", $data['webs']->signature_name);
+        }
         $data['mahasiswa'] = $mahasiswa;
         
         // Get active grade components
@@ -382,11 +406,17 @@ class KhsController extends Controller
             ->orderBy('order')
             ->get();
             
-        // Get all grades (transcript)
-        $data['grades'] = NilaiMahasiswa::getTranscript($mahasiswa->id, $data['bobotNilaiSettings']);
+        // Get all grades (transcript), sorted by semester and code
+        $data['grades'] = NilaiMahasiswa::getTranscript($mahasiswa->id, $data['bobotNilaiSettings'])
+            ->sortBy([
+                ['mataKuliah.semester', 'asc'],
+                ['mataKuliah.code', 'asc'],
+                ['mataKuliah.name', 'asc']
+            ])
+            ->values();
         
-        // Calculate cumulative GPA with current weights
-        $data['cumulativeGPA'] = NilaiMahasiswa::calculateGPA($mahasiswa->id, null, $data['bobotNilaiSettings']);
+        // Calculate cumulative GPA directly from loaded transcript grades
+        $data['cumulativeGPA'] = NilaiMahasiswa::calculateGPAFromGrades($data['grades']);
         
         // Calculate total credits
         $data['totalCredits'] = $data['grades']->sum(function($grade) {
@@ -396,7 +426,7 @@ class KhsController extends Controller
         $data['printDate'] = now()->format('d/m/Y H:i:s');
         $data['isPdf'] = true;
 
-        // Generate PDF using the new print template
+        // Generate PDF using the print template
         $pdf = Pdf::loadView('central.backpage.mahasiswa-transkrip-print', $data);
         $pdf->setPaper('A4', 'portrait');
         
@@ -430,7 +460,7 @@ class KhsController extends Controller
                 ->with('info', 'KRS (Kartu Rencana Studi) diperlukan untuk dapat mengakses informasi status kelulusan.');
         }
         
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = 'mahasiswa.';
         $data['menus'] = "Status Kelulusan";
         $data['pages'] = "Cek Status Kelulusan";
@@ -444,8 +474,8 @@ class KhsController extends Controller
         // Get all grades
         $grades = NilaiMahasiswa::getTranscript($mahasiswa->id, $bobotNilaiSettings);
         
-        // Calculate cumulative GPA with current weights
-        $data['cumulativeGPA'] = NilaiMahasiswa::calculateGPA($mahasiswa->id, null, $bobotNilaiSettings);
+        // Calculate cumulative GPA directly from loaded transcript grades
+        $data['cumulativeGPA'] = NilaiMahasiswa::calculateGPAFromGrades($grades);
         
         // Calculate total credits
         $data['totalCredits'] = $grades->sum(function($grade) {
@@ -453,7 +483,7 @@ class KhsController extends Controller
         });
         
         // Get graduation requirements from web settings
-        $webSettings = WebSetting::first();
+        $webSettings = WebSetting::getSettings();
         $data['minGPA'] = $webSettings->min_gpa_graduation ?? 2.75;
         $data['minCredits'] = $webSettings->min_credits_graduation ?? 144;
         

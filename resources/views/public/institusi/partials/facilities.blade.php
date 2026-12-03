@@ -17,7 +17,7 @@
                             
                             @if($data['page']->image)
                                 <div class="text-center mb-4">
-                                    <img src="{{ asset($data['page']->image) }}" 
+                                    <img loading="lazy" decoding="async" src="{{ asset($data['page']->image) }}" 
                                          alt="{{ $data['page']->title }}" 
                                          class="img-fluid rounded-4">
                                 </div>
@@ -37,7 +37,7 @@
                                                 <div class="col-md-6">
                                                     <div class="card facility-card">
                                                         @if(isset($fasilitas['image']) && $fasilitas['image'])
-                                                            <img src="{{ asset('storage/images/institusi/facilities/' . $fasilitas['image']) }}"
+                                                            <img loading="lazy" decoding="async" src="{{ asset('storage/images/institusi/facilities/' . $fasilitas['image']) }}"
                                                                  class="card-img-top facility-image"
                                                                  alt="{{ $fasilitas['name'] ?? '' }}">
                                                         @endif

@@ -63,5 +63,9 @@ class ProgramStudi extends Model
                 $model->code = 'PS-' . strtoupper(Str::random(8));
             }
         });
+
+        $clear = fn () => \Illuminate\Support\Facades\Cache::forget('homepage_public_data');
+        static::saved($clear);
+        static::deleted($clear);
     }
 }

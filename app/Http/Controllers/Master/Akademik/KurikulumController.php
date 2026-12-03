@@ -17,7 +17,7 @@ class KurikulumController extends Controller
     public function renderKurikulum()
     {
         $user = Auth::user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Master";
         $data['pages'] = "Kurikulum";

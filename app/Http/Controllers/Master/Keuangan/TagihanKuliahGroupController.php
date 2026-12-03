@@ -26,7 +26,7 @@ class TagihanKuliahGroupController extends Controller
     public function renderTagihanKuliahGroup()
     {
         $user = Auth::user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Master";
         $data['pages'] = "Tagihan Kuliah Group";
@@ -37,6 +37,8 @@ class TagihanKuliahGroupController extends Controller
         $data['prodis'] = ProgramStudi::all();
         $data['kelas'] = Kelas::all();
         $data['groups'] = TagihanKuliahGroup::with(['prodi', 'kelas', 'gelombang', 'jalur', 'tahunAkademik'])
+            ->withCount(['tagihanKuliahs as actual_tagihan_count'])
+            ->withSum(['tagihanKuliahs as actual_tagihan_sum'], 'amount')
             ->latest()
             ->get();
         
@@ -198,8 +200,15 @@ class TagihanKuliahGroupController extends Controller
                 'updated_by' => Auth::id(),
             ]);
 
-            // Buat tagihan untuk setiap mahasiswa yang memenuhi kriteria
-            $this->createTagihanForGroup($group);
+            // Buat tagihan untuk setiap mahasiswa yang memenuhi kriteria jika belum ada tagihan
+            if ($group->tagihanKuliahs()->count() === 0) {
+                if ($group->template_id) {
+                    $smartBillingService = app(\App\Services\SmartBillingService::class);
+                    $smartBillingService->syncUnbilledStudents($group->template_id);
+                } else {
+                    $this->createTagihanForGroup($group);
+                }
+            }
             
             // Recalculate amounts after creating tagihan
             $group->recalculateAmounts();
@@ -234,7 +243,7 @@ class TagihanKuliahGroupController extends Controller
     {
         try {
             $user = Auth::user();
-            $data['webs'] = WebSetting::first();
+            $data['webs'] = WebSetting::getSettings();
             $data['spref'] = $user ? $user->prefix : '';
             $data['menus'] = "Master";
             $data['pages'] = "Detail Tagihan Kuliah Group";
@@ -457,7 +466,7 @@ class TagihanKuliahGroupController extends Controller
     {
         try {
             $user = Auth::user();
-            $data['webs'] = WebSetting::first();
+            $data['webs'] = WebSetting::getSettings();
             $data['spref'] = $user ? $user->prefix : '';
             $data['menus'] = "Master";
             $data['pages'] = "Bulk Operations - Tagihan Kuliah Group";
@@ -739,17 +748,19 @@ class TagihanKuliahGroupController extends Controller
                     // Generate unique code
                     $code = 'TGH-' . str_pad($mahasiswa->id, 4, '0', STR_PAD_LEFT) . '-' . strtoupper(Str::random(4));
 
-                    TagihanKuliah::create([
-                        'code' => $code,
-                        'taka_id' => $group->taka_id,
-                        'mahasiswa_id' => $mahasiswa->id,
-                        'group_id' => $group->id,
-                        'amount' => $group->getAmountPerStudent(), // Use the proper per-student amount
-                        'due_date' => $group->due_date,
-                        'status' => 'Pending',
-                        'desc' => $group->desc ?: $group->name,
-                        'created_by' => Auth::id(),
-                    ]);
+                    \App\Services\LogAktivitasService::withoutActivityLog(function () use ($code, $group, $mahasiswa) {
+                        TagihanKuliah::create([
+                            'code' => $code,
+                            'taka_id' => $group->taka_id,
+                            'mahasiswa_id' => $mahasiswa->id,
+                            'group_id' => $group->id,
+                            'amount' => $group->getAmountPerStudent(), // Use the proper per-student amount
+                            'due_date' => $group->due_date,
+                            'status' => 'Pending',
+                            'desc' => $group->desc ?: $group->name,
+                            'created_by' => Auth::id(),
+                        ]);
+                    });
 
                     $createdCount++;
                 }

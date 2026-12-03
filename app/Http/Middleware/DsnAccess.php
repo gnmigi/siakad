@@ -12,13 +12,24 @@ class DsnAccess
      * Handle an incoming request.
      *
      * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
+     * @param  mixed ...$DosenDsnStat
      */
-    public function handle(Request $request, Closure $next, $DosenDsnStat): Response
+    public function handle(Request $request, Closure $next, ...$DosenDsnStat): Response
     {
         // Cek apakah pengguna sudah login
         if (auth()->guard('dosen')->check()) {
-            // Jika sudah login, cek tipe pengguna
-            if(auth()->guard('dosen')->user()->raw_type == (int)$DosenDsnStat){
+            $user = auth()->guard('dosen')->user();
+            
+            // Flatten and convert any arguments (handles both multiple params and comma-separated)
+            $allowedTypes = [];
+            foreach ($DosenDsnStat as $stat) {
+                foreach (explode(',', (string)$stat) as $val) {
+                    $allowedTypes[] = (int)trim($val);
+                }
+            }
+
+            // Jika tipe pengguna cocok, izinkan lewat
+            if (in_array((int)$user->raw_type, $allowedTypes)) {
                 return $next($request);
             }
 

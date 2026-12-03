@@ -23,7 +23,82 @@ Route::get('/', [App\Http\Controllers\RootController::class, 'renderHomePage'])-
 Route::get('/welcome', [App\Http\Controllers\RootController::class, 'renderWelcome'])->middleware('prevent.multiple.setup')->name('root.welcome');
 Route::post('/api/setup', [App\Http\Controllers\SetupController::class, 'processSetup'])->middleware('prevent.multiple.setup')->name('setup.process');
 
+// --- SECURE PAYMENT PROOF ROUTES (Protected from unauthorized/public access) ---
+Route::get('/storage/payment_proofs/{filename}', [App\Http\Controllers\ProofSecurityController::class, 'show'])
+    ->where('filename', '[A-Za-z0-9_\-\.]+')
+    ->name('secure.payment-proof');
+Route::get('/keuangan/pembayaran/bukti/{filename}', [App\Http\Controllers\ProofSecurityController::class, 'show'])
+    ->where('filename', '[A-Za-z0-9_\-\.]+')
+    ->name('pembayaran.proof.show');
+
 Route::get('/portal', \App\Http\Controllers\PortalController::class)->name('portal');
+Route::redirect('/mahasiswa', '/mahasiswa/dashboard');
+Route::get('/dosen', function() {
+    if (Auth::guard('dosen')->check()) {
+        $u = Auth::guard('dosen')->user();
+        if ($u && (int)($u->raw_type ?? 0) === 2) {
+            return redirect()->route('asdos.dashboard-render');
+        }
+    }
+    return redirect()->route('dosen.dashboard-render');
+});
+Route::redirect('/asdos', '/asdos/dashboard');
+Route::get('/dashboard', function() {
+    return redirect()->route('portal');
+});
+
+// Modul Aplikasi Kampus Shortcuts & Under Development
+Route::get('/siakad', function () {
+    return redirect()->route('portal');
+});
+Route::get('/e-learning', function () {
+    \RealRashid\SweetAlert\Facades\Alert::info('E-Learning', 'Layanan E-Learning saat ini masih dalam tahap pengembangan.');
+    return redirect()->route('portal');
+});
+Route::get('/perpustakaan', function () {
+    \RealRashid\SweetAlert\Facades\Alert::info('Perpustakaan Digital', 'Layanan Perpustakaan Digital saat ini masih dalam tahap pengembangan.');
+    return redirect()->route('portal');
+});
+Route::get('/laboratorium', function () {
+    \RealRashid\SweetAlert\Facades\Alert::info('Laboratorium', 'Layanan Laboratorium saat ini masih dalam tahap pengembangan.');
+    return redirect()->route('portal');
+});
+Route::get('/kemahasiswaan', function () {
+    if (Auth::guard('web')->check()) {
+        $user = Auth::guard('web')->user();
+        if (($user->raw_type == 3 || $user->raw_type == 0 || $user->type === 'Web Administrator') && \Illuminate\Support\Facades\Route::has('kemahasiswaan.dashboard-render')) {
+            return redirect()->route('kemahasiswaan.dashboard-render');
+        }
+    }
+    \RealRashid\SweetAlert\Facades\Alert::info('Portal Kemahasiswaan', 'Layanan Portal Kemahasiswaan saat ini masih dalam tahap pengembangan.');
+    return redirect()->route('portal');
+});
+Route::get('/keuangan', function () {
+    if (Auth::guard('web')->check()) {
+        $user = Auth::guard('web')->user();
+        if ($user->raw_type == 2 && \Illuminate\Support\Facades\Route::has('finance.dashboard-render')) {
+            return redirect()->route('finance.dashboard-render');
+        }
+        $prefRoute = ($user->prefix ?? '') . 'keuangan.saldo-render';
+        if (\Illuminate\Support\Facades\Route::has($prefRoute)) {
+            return redirect()->route($prefRoute);
+        }
+        if (\Illuminate\Support\Facades\Route::has('keuangan.saldo-render')) {
+            return redirect()->route('keuangan.saldo-render');
+        }
+    } elseif (Auth::guard('mahasiswa')->check() && \Illuminate\Support\Facades\Route::has('mahasiswa.payment.index')) {
+        return redirect()->route('mahasiswa.payment.index');
+    }
+    \RealRashid\SweetAlert\Facades\Alert::info('Portal Keuangan', 'Layanan Portal Keuangan saat ini masih dalam tahap pengembangan.');
+    return redirect()->route('portal');
+});
+
+// In-App Notification Routes (Shared for Admin, Dosen, Mahasiswa)
+Route::get('/notifications/fetch', [App\Http\Controllers\NotificationController::class, 'fetch'])->name('notifications.fetch');
+Route::post('/notifications/{id}/read', [App\Http\Controllers\NotificationController::class, 'markAsRead'])->name('notifications.read');
+Route::post('/notifications/{id}/clear', [App\Http\Controllers\NotificationController::class, 'clear'])->name('notifications.clear');
+Route::post('/notifications/mark-all-read', [App\Http\Controllers\NotificationController::class, 'markAllRead'])->name('notifications.mark-all-read');
+Route::post('/notifications/clear-all', [App\Http\Controllers\NotificationController::class, 'clearAll'])->name('notifications.clear-all');
 
 // SEO and Sitemap Routes
 Route::get('/sitemap.xml', [App\Http\Controllers\SitemapController::class, 'main'])->name('sitemap.main');
@@ -84,8 +159,8 @@ Route::get('/api/pmb/jalurs/{periode_id}', [App\Http\Controllers\PMBController::
 
 // PMB Email Verification routes
 Route::get('/pmb/verifikasi-email', [App\Http\Controllers\PMBController::class, 'showEmailVerification'])->name('pmb.email.verification');
-Route::post('/pmb/verifikasi-email', [App\Http\Controllers\PMBController::class, 'verifyEmail'])->name('pmb.email.verify');
-Route::post('/pmb/kirim-ulang-kode', [App\Http\Controllers\PMBController::class, 'resendVerificationCode'])->name('pmb.email.resend');
+Route::post('/pmb/verifikasi-email', [App\Http\Controllers\PMBController::class, 'verifyEmail'])->middleware('throttle:10,1')->name('pmb.email.verify');
+Route::post('/pmb/kirim-ulang-kode', [App\Http\Controllers\PMBController::class, 'resendVerificationCode'])->middleware('throttle:5,1')->name('pmb.email.resend');
 
 // Calon Mahasiswa (Camaba) routes - protected by pendaftar guard
 Route::middleware(['auth.pendaftar'])->prefix('camaba')->name('camaba.')->group(function () {
@@ -102,17 +177,24 @@ Route::middleware(['guest', 'first.setup'])->group(function () {
 
     // AUTH - SIGNIN
     Route::get('/signin', [App\Http\Controllers\AuthController::class, 'renderSignin'])->middleware('prevent.back.cache')->name('auth.render-signin');
-    Route::post('/signin', [App\Http\Controllers\AuthController::class, 'handleSignin'])->name('auth.handle-signin');
+    Route::post('/signin', [App\Http\Controllers\AuthController::class, 'handleSignin'])->middleware('throttle:10,1')->name('auth.handle-signin');
+    Route::get('/auth/ping', function () {
+        return response()->json([
+            'status' => 'ok',
+            'csrf_token' => csrf_token(),
+            'timestamp' => now()->timestamp,
+        ]);
+    })->name('auth.ping');
     // AUTH - SIGNUP
     // Route::get('/signup', [App\Http\Controllers\AuthController::class, 'renderSignup'])->name('auth.render-signup');
     // Route::post('/signup', [App\Http\Controllers\AuthController::class, 'handleSignup'])->name('auth.handle-signup');
     // AUTH - FORGOT PASSWORD
     // Unified Forgot Password System (for Dosen & Mahasiswa)
     Route::get('/forgot-password', [App\Http\Controllers\AuthController::class, 'showForgotPasswordForm'])->middleware('prevent.back.cache')->name('auth.forgot-password');
-    Route::post('/forgot-password', [App\Http\Controllers\AuthController::class, 'handleForgotPassword'])->name('auth.handle-forgot-password');
+    Route::post('/forgot-password', [App\Http\Controllers\AuthController::class, 'handleForgotPassword'])->middleware('throttle:5,1')->name('auth.handle-forgot-password');
     Route::get('/verify-reset-password', [App\Http\Controllers\AuthController::class, 'showVerifyResetForm'])->middleware('prevent.back.cache')->name('auth.verify-reset-password');
-    Route::post('/verify-reset-password', [App\Http\Controllers\AuthController::class, 'verifyAndResetPassword'])->name('auth.verify-reset-password');
-    Route::post('/resend-reset-code', [App\Http\Controllers\AuthController::class, 'resendResetCode'])->name('auth.resend-reset-code');
+    Route::post('/verify-reset-password', [App\Http\Controllers\AuthController::class, 'verifyAndResetPassword'])->middleware('throttle:10,1')->name('auth.handle-verify-reset-password');
+    Route::post('/resend-reset-code', [App\Http\Controllers\AuthController::class, 'resendResetCode'])->middleware('throttle:5,1')->name('auth.resend-reset-code');
     // AUTH - LOGOUT
     // Route::get('/logout', [App\Http\Controllers\AuthController::class, 'handleLogout'])->name('auth.handle-logout');
 
@@ -157,6 +239,8 @@ require __DIR__.'/users/route-umum.php';
 require __DIR__.'/users/route-admisi.php';
 // HAK AKSES DOSEN
 require __DIR__.'/lectures/route-dosen.php';
+// HAK AKSES ASISTEN DOSEN
+require __DIR__.'/lectures/route-asdos.php';
 // HAK AKSES MAHASISWA
 require __DIR__.'/students/route-mahasiswa.php';
 
@@ -183,20 +267,6 @@ Route::match(['GET', 'POST'], '/logout', function() {
     
     return redirect()->route('auth.render-signin');
 })->name('auth.handle-logout');
-// Debug routes for 422 error troubleshooting
-Route::get('/debug/payment-test', [App\Http\Controllers\DebugController::class, 'testPaymentEndpoint']);
-Route::post('/debug/payment-test', [App\Http\Controllers\DebugController::class, 'testPaymentEndpoint']);
-Route::get('/debug/session-info', [App\Http\Controllers\DebugController::class, 'getSessionInfo']);
-// DEBUG: Test payment endpoint
-Route::post('/debug-payment', function(Request $request) {
-    return response()->json([
-        'success' => true,
-        'message' => 'Debug endpoint working',
-        'data' => $request->all(),
-        'csrf_token' => csrf_token()
-    ]);
-})->name('debug.payment');
-
 // API endpoint to get Midtrans Snap payment method ID dynamically
 Route::middleware(['auth:mahasiswa'])->get('/api/payment-methods/midtrans-snap', function() {
     try {
@@ -332,7 +402,7 @@ Route::middleware(['auth:mahasiswa'])->get('/test-snap-token/{transaction}', fun
 })->name('test.snap-token');
 
 // DIRECT TEST ROUTE FOR LAPORAN KEUANGAN
-Route::middleware(['auth'])->group(function () {
+Route::middleware(['checkUser:Departement Keuangan'])->group(function () {
     Route::get('/finance/laporan-test', function() {
         return view('master.keuangan.laporan-keuangan-index');
     })->name('finance.laporan-test');
@@ -343,7 +413,7 @@ Route::middleware(['auth'])->group(function () {
 });
 
 // ULTRA SIMPLE FINANCE ROUTES - NO COMPLEX VIEWS
-Route::middleware(['auth'])->group(function () {
+Route::middleware(['checkUser:Departement Keuangan'])->group(function () {
     Route::get('/finance/laporan-simple', function() {
         return '
         <!DOCTYPE html>
@@ -545,3 +615,16 @@ Route::middleware(['auth'])->group(function () {
         </html>';
     })->name('finance.analisis-simple');
 });
+
+// VERIFIKASI KEABSAHAN DOKUMEN VIA QR CODE (PUBLIC)
+Route::get('/verifikasi-surat/{token}', [App\Http\Controllers\PublicSuratController::class, 'verify'])->name('verifikasi-surat.show');
+
+// FALLBACK ROUTE FOR PUBLIC STORAGE (IN CASE SYMLINK IS NOT SERVED DIRECTLY)
+Route::get('/storage/{path}', function ($path) {
+    if (\Illuminate\Support\Facades\Storage::disk('public')->exists($path)) {
+        return \Illuminate\Support\Facades\Storage::disk('public')->response($path);
+    }
+    abort(404);
+})->where('path', '.*')->name('storage.fallback');
+
+

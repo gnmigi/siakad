@@ -106,17 +106,72 @@
         .alert {
             transition: all 0.3s ease;
         }
+
+        @media (max-width: 767.98px) {
+            .profile-tabs-card-body {
+                padding: 12px 14px 12px 14px !important;
+                background: rgba(0, 0, 0, 0.12);
+                border-bottom: 1px solid var(--tblr-border-color, rgba(255, 255, 255, 0.08));
+                overflow: hidden;
+            }
+            #profileTabs {
+                display: flex !important;
+                flex-direction: row !important;
+                flex-wrap: nowrap !important;
+                overflow-x: auto !important;
+                -webkit-overflow-scrolling: touch !important;
+                scrollbar-width: none !important;
+                -ms-overflow-style: none !important;
+                padding: 2px 0 4px 0 !important;
+                margin: 0 !important;
+                gap: 8px;
+                border-bottom: none !important;
+                width: 100% !important;
+            }
+            #profileTabs::-webkit-scrollbar {
+                display: none !important;
+                width: 0 !important;
+                height: 0 !important;
+            }
+            #profileTabs .list-group-item {
+                display: inline-flex !important;
+                align-items: center !important;
+                width: auto !important;
+                max-width: max-content !important;
+                flex: 0 0 auto !important;
+                border: 1px solid rgba(255, 255, 255, 0.15) !important;
+                border-radius: 9999px !important;
+                margin: 0 !important;
+                padding: 6px 14px !important;
+                white-space: nowrap !important;
+                font-size: 0.85rem !important;
+                background-color: rgba(255, 255, 255, 0.04) !important;
+                color: #94a3b8 !important;
+                text-decoration: none !important;
+                transition: all 0.2s ease !important;
+            }
+            #profileTabs .list-group-item.active {
+                background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%) !important;
+                color: #ffffff !important;
+                font-weight: 600 !important;
+                border-color: #14b8a6 !important;
+                box-shadow: 0 4px 12px rgba(15, 118, 110, 0.35) !important;
+            }
+            #profileTabs .list-group-item i {
+                margin-right: 6px !important;
+            }
+        }
     </style>
 @endsection
 
 @section('content')
     <div class="profile-form-container">
-        <div class="card">
+        <div class="card overflow-hidden">
             <div class="row g-0">
                 <div class="col-12 col-md-3 border-end">
-                    <div class="card-body">
-                        <h4 class="subheader">Profile Settings</h4>
-                        <div class="list-group list-group-transparent" id="profileTabs" role="tablist">
+                    <div class="card-body p-3 p-md-3 profile-tabs-card-body">
+                        <h4 class="subheader d-none d-md-block mb-3">Profile Settings</h4>
+                        <div class="list-group list-group-transparent flex-row flex-md-column overflow-auto flex-nowrap mb-0" id="profileTabs" role="tablist">
                             <a class="list-group-item list-group-item-action d-flex align-items-center active" id="personal-tab" data-bs-toggle="tab" href="#personal" role="tab">
                                 <i class="fas fa-user me-2"></i> Personal Info
                             </a>
@@ -219,7 +274,7 @@
                                 <h3 class="card-title">Profile Details</h3>
                                 <div class="row align-items-center mb-4">
                                     <div class="col-auto">
-                                        <img src="{{ $user && $user->photo ? $user->photo : asset('storage/images/profile/default.jpg') }}" alt="Profile Photo" class="avatars" id="preview-image">
+                                        <img src="{{ $user && $user->photo ? $user->photo : asset('storage/images/profile/default.jpg') }}" alt="Profile Photo" class="avatars" id="preview-image" width="150" height="150" fetchpriority="high" decoding="async">
                                     </div>
                                     <div class="col-auto">
                                         <input type="file" class="form-control @error('photo') is-invalid @enderror" name="photo" id="photo-input" accept="image/*">

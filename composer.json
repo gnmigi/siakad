@@ -10,6 +10,7 @@
     "require": {
         "php": "^8.2",
         "barryvdh/laravel-dompdf": "^3.0",
+        "chillerlan/php-qrcode": "^5.0",
         "coderflex/laravel-turnstile": "^2.0",
         "czproject/git-php": "^4.2",
         "erag/laravel-pwa": "^1.7",

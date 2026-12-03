@@ -137,9 +137,9 @@
           <div class="card-body">
             <div class="row">
               @php
-                // Get active grade scales to build distribution dynamically
-                $activeGrades = \App\Models\Akademik\GradeScaleSetting::where('is_active', true)
-                    ->orderBy('min_score', 'desc')
+                // Get active grade scales from cached settings to build distribution dynamically
+                $activeGrades = \App\Models\Akademik\GradeScaleSetting::getActiveGradeScales()
+                    ->sortByDesc('min_score')
                     ->pluck('grade_letter')
                     ->toArray();
                 

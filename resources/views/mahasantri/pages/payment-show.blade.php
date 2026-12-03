@@ -6,7 +6,6 @@
 
 @section('custom-css')
     <!-- SweetAlert2 CSS -->
-    <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css" rel="stylesheet">
     <style>
         :root {
             --primary-color: #667eea;
@@ -26,34 +25,35 @@
             --gray-900: #111827;
         }
 
-        /* Modern Container */
+        /* Modern Container - seamlessly inherit portal surface */
         .modern-container {
-            max-width: 1200px;
+            max-width: 1120px;
             margin: 0 auto;
-            padding: 2rem;
-            min-height: 100vh;
-            background: var(--gray-50);
+            padding: 1.5rem 1.25rem;
+            background: transparent;
         }
 
-        /* Modern Card */
+        /* Modern Card - aligned with Tabler surfaces */
         .modern-card {
-            background: white;
+            background: var(--tblr-card-bg, #ffffff);
             border-radius: 16px;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.07);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
             padding: 2rem;
-            margin-bottom: 2rem;
-            border: 1px solid var(--gray-200);
+            margin-bottom: 1.5rem;
+            border: 1px solid var(--tblr-border-color, #e2e8f0);
         }
 
         /* Dark mode support */
-        [data-bs-theme="dark"] .modern-container {
-            background: var(--gray-900);
+        [data-bs-theme="dark"] .modern-container,
+        body.theme-dark .modern-container {
+            background: transparent;
         }
 
-        [data-bs-theme="dark"] .modern-card {
-            background: var(--gray-800);
-            border-color: var(--gray-700);
-            color: #f1f5f9;
+        [data-bs-theme="dark"] .modern-card,
+        body.theme-dark .modern-card {
+            background: var(--tblr-bg-surface, #1b2434);
+            border-color: var(--tblr-border-color-dark, rgba(255, 255, 255, 0.1));
+            color: var(--tblr-body-color, #f1f5f9);
         }
 
         /* Header Section */
@@ -144,16 +144,18 @@
 
         /* Detail Cards */
         .detail-card {
-            background: rgba(255, 255, 255, 0.8);
-            border-radius: 16px;
+            background: rgba(148, 163, 184, 0.04);
+            border-radius: 14px;
             padding: 1.5rem;
-            margin-bottom: 1.5rem;
-            border: 1px solid rgba(102, 126, 234, 0.1);
+            margin-bottom: 1.25rem;
+            border: 1px solid var(--tblr-border-color, #e2e8f0);
+            height: calc(100% - 1.25rem);
         }
 
-        [data-bs-theme="dark"] .detail-card {
-            background: rgba(51, 65, 85, 0.8);
-            border-color: rgba(255, 255, 255, 0.1);
+        [data-bs-theme="dark"] .detail-card,
+        body.theme-dark .detail-card {
+            background: rgba(255, 255, 255, 0.03);
+            border-color: rgba(255, 255, 255, 0.09);
         }
 
         .detail-header {
@@ -219,171 +221,181 @@
         }
 
         .detail-value.amount {
-            color: var(--danger-color);
-            font-size: 1.1rem;
+            font-size: 1.05rem;
+            font-weight: 700;
         }
 
         /* Action Buttons */
         .action-buttons {
             display: flex;
-            gap: 1rem;
+            gap: 0.75rem;
             justify-content: center;
-            margin-top: 2rem;
+            margin-top: 1.5rem;
             flex-wrap: wrap;
         }
 
+        @media (max-width: 576px) {
+            .action-buttons {
+                flex-direction: column !important;
+                width: 100% !important;
+                gap: 0.65rem !important;
+            }
+            .action-buttons .btn-modern {
+                width: 100% !important;
+                min-width: 100% !important;
+                padding: 0.7rem 1rem !important;
+                text-align: center !important;
+                justify-content: center !important;
+            }
+        }
+
         .btn-modern {
-            padding: 0.875rem 2rem;
-            border-radius: 12px;
+            padding: 0.65rem 1.35rem;
+            border-radius: 10px;
             font-weight: 600;
-            font-size: 1rem;
-            border: none;
+            font-size: 0.9rem;
+            border: 1px solid transparent;
             cursor: pointer;
-            transition: all 0.3s ease;
+            transition: all 0.2s ease;
             display: inline-flex;
             align-items: center;
             gap: 0.5rem;
             text-decoration: none;
-            min-width: 140px;
+            min-width: 145px;
             justify-content: center;
         }
 
         .btn-success-modern {
-            background: linear-gradient(135deg, #10b981, #059669) !important;
-            color: white !important;
-            box-shadow: 0 4px 15px rgba(16, 185, 129, 0.3) !important;
-            border: 2px solid #059669 !important;
-            font-weight: 700 !important;
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2) !important;
+            background: #0f766e !important;
+            color: #ffffff !important;
+            border: 1px solid #0d9488 !important;
+            box-shadow: 0 2px 8px rgba(15, 118, 110, 0.25) !important;
         }
 
         .btn-success-modern:hover {
-            transform: translateY(-2px) !important;
-            box-shadow: 0 8px 25px rgba(16, 185, 129, 0.4) !important;
-            color: white !important;
-            background: linear-gradient(135deg, #059669, #047857) !important;
-            border-color: #047857 !important;
+            transform: translateY(-1px) !important;
+            background: #0d9488 !important;
+            border-color: #14b8a6 !important;
+            color: #ffffff !important;
+            box-shadow: 0 4px 12px rgba(15, 118, 110, 0.35) !important;
         }
 
-        /* Force visibility for Cek Status button in all states */
         .btn-success-modern:focus,
         .btn-success-modern:active,
         .btn-success-modern:visited {
-            background: linear-gradient(135deg, #047857, #065f46) !important;
-            color: white !important;
-            border-color: #047857 !important;
+            background: #0f766e !important;
+            color: #ffffff !important;
+            border-color: #0d9488 !important;
             outline: none !important;
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3) !important;
         }
 
-        /* Ensure button is always visible and clickable */
         .btn-success-modern:disabled {
-            background: linear-gradient(135deg, #9ca3af, #6b7280) !important;
-            color: white !important;
-            border-color: #9ca3af !important;
+            background: #64748b !important;
+            color: #ffffff !important;
+            border-color: #64748b !important;
             opacity: 0.7 !important;
         }
 
-        /* Dark mode support for success buttons */
-        [data-bs-theme="dark"] .btn-success-modern {
-            background: linear-gradient(135deg, #10b981, #059669) !important;
-            color: white !important;
-            border: 2px solid #10b981 !important;
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3) !important;
+        [data-bs-theme="dark"] .btn-success-modern,
+        body.theme-dark .btn-success-modern {
+            background: #0f766e !important;
+            color: #ffffff !important;
+            border-color: #14b8a6 !important;
         }
 
-        [data-bs-theme="dark"] .btn-success-modern:hover {
-            background: linear-gradient(135deg, #34d399, #10b981) !important;
-            border-color: #34d399 !important;
-            color: white !important;
+        [data-bs-theme="dark"] .btn-success-modern:hover,
+        body.theme-dark .btn-success-modern:hover {
+            background: #0d9488 !important;
+            border-color: #2dd4bf !important;
         }
 
         [data-bs-theme="dark"] .btn-success-modern:focus,
         [data-bs-theme="dark"] .btn-success-modern:active {
-            background: linear-gradient(135deg, #059669, #047857) !important;
-            color: white !important;
-            border-color: #059669 !important;
+            background: #0f766e !important;
+            color: #ffffff !important;
         }
 
         .btn-danger-modern {
-            background: linear-gradient(135deg, #ef4444, #dc2626);
-            color: white;
-            box-shadow: 0 4px 15px rgba(239, 68, 68, 0.3);
+            background: #dc2626;
+            color: #ffffff;
+            border: 1px solid #ef4444;
         }
 
         .btn-danger-modern:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 25px rgba(239, 68, 68, 0.4);
-            color: white;
+            transform: translateY(-1px);
+            background: #b91c1c;
+            color: #ffffff;
         }
 
         .btn-primary-modern {
-            background: linear-gradient(135deg, #3b82f6, #2563eb) !important;
-            color: white !important;
-            box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3) !important;
-            border: 2px solid #2563eb !important;
-            font-weight: 700 !important;
+            background: #2563eb !important;
+            color: #ffffff !important;
+            border: 1px solid #3b82f6 !important;
+            box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25) !important;
         }
 
         .btn-primary-modern:hover {
-            transform: translateY(-2px) !important;
-            box-shadow: 0 8px 25px rgba(59, 130, 246, 0.4) !important;
-            color: white !important;
-            background: linear-gradient(135deg, #2563eb, #1d4ed8) !important;
+            transform: translateY(-1px) !important;
+            background: #1d4ed8 !important;
+            border-color: #2563eb !important;
+            color: #ffffff !important;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35) !important;
         }
 
-        /* Force visibility for primary buttons in light mode */
         .btn-primary-modern:focus,
         .btn-primary-modern:active {
-            background: linear-gradient(135deg, #1d4ed8, #1e40af) !important;
-            color: white !important;
-            border-color: #1d4ed8 !important;
+            background: #1d4ed8 !important;
+            color: #ffffff !important;
+            border-color: #1e40af !important;
             outline: none !important;
         }
 
-        /* Dark mode support for primary buttons */
-        [data-bs-theme="dark"] .btn-primary-modern {
-            background: linear-gradient(135deg, #3b82f6, #2563eb) !important;
-            color: white !important;
-            border: 2px solid #3b82f6 !important;
+        [data-bs-theme="dark"] .btn-primary-modern,
+        body.theme-dark .btn-primary-modern {
+            background: #2563eb !important;
+            color: #ffffff !important;
+            border-color: #3b82f6 !important;
         }
 
-        [data-bs-theme="dark"] .btn-primary-modern:hover {
-            background: linear-gradient(135deg, #60a5fa, #3b82f6) !important;
+        [data-bs-theme="dark"] .btn-primary-modern:hover,
+        body.theme-dark .btn-primary-modern:hover {
+            background: #3b82f6 !important;
             border-color: #60a5fa !important;
         }
 
         .btn-secondary-modern {
-            background: rgba(255, 255, 255, 0.9);
-            color: var(--gray-700);
-            border: 2px solid rgba(102, 126, 234, 0.2);
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            background: transparent;
+            color: var(--tblr-body-color, #334155);
+            border: 1px solid var(--tblr-border-color, #cbd5e1);
         }
 
         .btn-secondary-modern:hover {
-            transform: translateY(-2px);
-            background: white;
-            border-color: var(--primary-color);
-            color: var(--primary-color);
+            transform: translateY(-1px);
+            background: rgba(148, 163, 184, 0.12);
+            border-color: #94a3b8;
+            color: var(--tblr-body-color, #1e293b);
         }
 
-        [data-bs-theme="dark"] .btn-secondary-modern {
-            background: rgba(51, 65, 85, 0.9);
-            color: #f1f5f9;
-            border-color: rgba(255, 255, 255, 0.2);
+        [data-bs-theme="dark"] .btn-secondary-modern,
+        body.theme-dark .btn-secondary-modern {
+            background: rgba(255, 255, 255, 0.05);
+            color: #e2e8f0;
+            border-color: rgba(255, 255, 255, 0.18);
         }
 
         /* Payment Instructions */
         .payment-instructions {
-            background: linear-gradient(135deg, rgba(102, 126, 234, 0.1), rgba(118, 75, 162, 0.1));
-            border-radius: 16px;
-            padding: 1.5rem;
-            margin-top: 1.5rem;
-            border-left: 4px solid var(--primary-color);
+            background: rgba(15, 118, 110, 0.07);
+            border-radius: 12px;
+            padding: 1.25rem;
+            margin-top: 0.75rem;
+            border-left: 4px solid #0f766e;
         }
 
-        [data-bs-theme="dark"] .payment-instructions {
-            background: linear-gradient(135deg, rgba(102, 126, 234, 0.2), rgba(118, 75, 162, 0.2));
+        [data-bs-theme="dark"] .payment-instructions,
+        body.theme-dark .payment-instructions {
+            background: rgba(20, 184, 166, 0.1);
+            border-left-color: #14b8a6;
         }
 
         /* Copy Button */
@@ -761,7 +773,9 @@
                     
                     <div class="detail-row">
                         <span class="detail-label">Jumlah:</span>
-                        <span class="detail-value amount">Rp {{ number_format($transaction->total_amount, 0, ',', '.') }}</span>
+                        <span class="detail-value amount {{ $transaction->status === 'verified' ? 'text-success' : (in_array($transaction->status, ['failed', 'cancelled']) ? 'text-danger' : 'text-primary') }}">
+                            Rp {{ number_format($transaction->total_amount, 0, ',', '.') }}
+                        </span>
                     </div>
                     
                     <div class="detail-row">
@@ -964,12 +978,24 @@
             </div>
         </div>
 
+        @if($transaction->status === 'verified')
+            <div class="alert alert-success d-flex align-items-center my-4 p-3 shadow-sm" style="border-radius: 12px; border-left: 5px solid #10b981; background: rgba(16, 185, 129, 0.1);">
+                <i class="fas fa-check-circle fa-2x text-success me-3 flex-shrink-0"></i>
+                <div class="flex-grow-1">
+                    <h5 class="alert-heading mb-1 fw-bold text-success">Pembayaran Berhasil Terverifikasi!</h5>
+                    <p class="mb-0 text-muted" style="font-size: 0.9rem;">
+                        Status pembayaran Anda telah sah dan lunas. Anda dapat mencetak kwitansi resmi sekarang dengan menekan tombol <strong>Cetak Kwitansi</strong> di bawah.
+                    </p>
+                </div>
+            </div>
+        @endif
+
         <!-- Action Buttons -->
         <div class="action-buttons">
             @if($transaction->status === 'verified')
                 <a href="{{ route('mahasiswa.payment.view-receipt', $transaction->id) }}" class="btn-modern btn-success-modern">
-                    <i class="fas fa-eye"></i>
-                    Lihat Kwitansi
+                    <i class="fas fa-receipt"></i>
+                    Cetak Kwitansi
                 </a>
                 <a href="{{ route('mahasiswa.payment.receipt', $transaction->id) }}" class="btn-modern btn-primary-modern">
                     <i class="fas fa-download"></i>
@@ -1017,17 +1043,17 @@
                 @endif
             @endif
             
-            <!-- Tombol untuk akses ke halaman status pembayaran - hanya untuk transaksi yang tidak dibatalkan -->
+            <!-- Tombol status pembayaran hanya mendampingi saat masih pending/processing, atau jadi sekunder bila sudah selesai -->
             @if($transaction->status !== 'cancelled')
-                <a href="{{ route('mahasiswa.payment.status-modern', $transaction->id) }}" class="btn-modern btn-primary-modern">
+                <a href="{{ route('mahasiswa.payment.status-modern', $transaction->id) }}" class="btn-modern btn-secondary-modern">
                     <i class="fas fa-chart-line"></i>
                     Status Pembayaran
                 </a>
             @endif
-            
-            <a href="{{ route('mahasiswa.payment.index') }}" class="btn-modern btn-secondary-modern">
+
+            <a href="{{ route('mahasiswa.payment.history') }}" class="btn-modern btn-secondary-modern">
                 <i class="fas fa-arrow-left"></i>
-                Kembali
+                Riwayat Pembayaran
             </a>
         </div>
     </div>
@@ -1080,7 +1106,6 @@
 
 @section('custom-js')
     <!-- SweetAlert2 JS -->
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.js"></script>
     
     <!-- Enhanced Auto-Check for Payment Status -->
     <script src="{{ asset('js/payment-auto-check-enhancement.js') }}"></script>
@@ -1145,7 +1170,7 @@
         // Check payment status function
         function checkPaymentStatusModern() {
             Swal.fire({
-                title: '🔄 Mengecek Status Pembayaran',
+                title: 'Mengecek Status Pembayaran',
                 text: 'Sedang menghubungi server...',
                 icon: 'info',
                 allowOutsideClick: false,
@@ -1179,17 +1204,24 @@
                         if (data.success) {
                             if (data.status === 'verified') {
                                 Swal.fire({
-                                    title: '🎉 Pembayaran Berhasil!',
-                                    html: 'Pembayaran Anda telah berhasil diverifikasi!<br><br>Halaman akan dimuat ulang...',
+                                    title: 'Pembayaran Berhasil!',
+                                    html: 'Pembayaran Anda telah berhasil diverifikasi!<br><br>Silakan klik <strong>Cetak Kwitansi</strong> untuk melihat dan mencetak kwitansi pembayaran resmi.',
                                     icon: 'success',
-                                    timer: 3000,
-                                    showConfirmButton: false
-                                }).then(() => {
-                                    window.location.reload();
+                                    showCancelButton: true,
+                                    confirmButtonText: '<i class="fas fa-receipt me-1"></i> Cetak Kwitansi',
+                                    cancelButtonText: 'Tutup',
+                                    confirmButtonColor: '#10b981',
+                                    cancelButtonColor: '#6b7280'
+                                }).then((result) => {
+                                    if (result.isConfirmed) {
+                                        window.location.href = `/mahasiswa/payment/${window.transactionId}/view-receipt`;
+                                    } else {
+                                        window.location.reload();
+                                    }
                                 });
                             } else {
                                 Swal.fire({
-                                    title: 'ℹ️ Status Pembayaran',
+                                    title: 'Status Pembayaran',
                                     html: `Status: ${data.status}<br>Pesan: ${data.message}`,
                                     icon: 'info',
                                     confirmButtonText: 'OK'
@@ -1197,7 +1229,7 @@
                             }
                         } else {
                             Swal.fire({
-                                title: '❌ Gagal Mengecek Status',
+                                title: 'Gagal Mengecek Status',
                                 text: data.message || 'Terjadi kesalahan saat mengecek status pembayaran',
                                 icon: 'error',
                                 confirmButtonText: 'OK'
@@ -1210,7 +1242,7 @@
                         // Handle session expiry
                         if (error.message.includes('HTML instead of JSON')) {
                             Swal.fire({
-                                title: '⚠️ Session Expired',
+                                title: 'Session Expired',
                                 text: 'Your session has expired. Please refresh the page and try again.',
                                 icon: 'warning',
                                 confirmButtonText: 'Refresh Page'
@@ -1219,7 +1251,7 @@
                             });
                         } else {
                             Swal.fire({
-                                title: '❌ Kesalahan Jaringan',
+                                title: 'Kesalahan Jaringan',
                                 text: 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.',
                                 icon: 'error',
                                 confirmButtonText: 'OK'
@@ -1448,12 +1480,20 @@
                     onSuccess: function(result) {
                         console.log('Payment success:', result);
                         Swal.fire({
-                            title: '🎉 Pembayaran Berhasil!',
-                            text: 'Pembayaran Anda telah berhasil diproses',
+                            title: 'Pembayaran Berhasil!',
+                            html: 'Pembayaran Anda telah berhasil diproses.<br><br>Silakan klik <strong>Cetak Kwitansi</strong> untuk mencetak bukti pembayaran resmi.',
                             icon: 'success',
-                            confirmButtonText: 'OK'
-                        }).then(() => {
-                            window.location.reload();
+                            showCancelButton: true,
+                            confirmButtonText: '<i class="fas fa-receipt me-1"></i> Cetak Kwitansi',
+                            cancelButtonText: 'Tutup',
+                            confirmButtonColor: '#10b981',
+                            cancelButtonColor: '#6b7280'
+                        }).then((result) => {
+                            if (result.isConfirmed) {
+                                window.location.href = `/mahasiswa/payment/${window.transactionId}/view-receipt`;
+                            } else {
+                                window.location.reload();
+                            }
                         });
                     },
                     onPending: function(result) {
@@ -1530,13 +1570,20 @@
                         
                         // Show success notification
                         Swal.fire({
-                            title: '🎉 Pembayaran Berhasil!',
-                            html: 'Pembayaran Anda telah berhasil diverifikasi secara otomatis!<br><br>Halaman akan dimuat ulang...',
+                            title: 'Pembayaran Berhasil!',
+                            html: 'Pembayaran Anda telah berhasil diverifikasi secara otomatis!<br><br>Silakan klik <strong>Cetak Kwitansi</strong> untuk mencetak bukti pembayaran resmi.',
                             icon: 'success',
-                            timer: 3000,
-                            showConfirmButton: false
-                        }).then(() => {
-                            window.location.reload();
+                            showCancelButton: true,
+                            confirmButtonText: '<i class="fas fa-receipt me-1"></i> Cetak Kwitansi',
+                            cancelButtonText: 'Tutup',
+                            confirmButtonColor: '#10b981',
+                            cancelButtonColor: '#6b7280'
+                        }).then((result) => {
+                            if (result.isConfirmed) {
+                                window.location.href = `/mahasiswa/payment/${window.transactionId}/view-receipt`;
+                            } else {
+                                window.location.reload();
+                            }
                         });
                     } else if (data.success && data.status !== window.transactionStatus) {
                         console.log('📊 Status changed from', window.transactionStatus, 'to', data.status);

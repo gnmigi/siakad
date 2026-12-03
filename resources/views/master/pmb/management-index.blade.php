@@ -1,61 +1,22 @@
 @extends('core-themes.core-backpage')
 
 @section('custom-css')
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.7/css/dataTables.bootstrap5.min.css">
+    <link rel="stylesheet" href="{{ asset('dist/assets/extensions/datatables.net-bs5/css/dataTables.bootstrap5.min.css') }}">
     <style>
-        .nav-tabs .nav-link {
-            border: none;
-            border-radius: 0;
-            color: #6c757d;
-            font-weight: 500;
-        }
-        
-        .nav-tabs .nav-link.active {
-            background-color: #435ebe;
-            color: white;
-            border-color: #435ebe;
-        }
-        
-        .card {
-            border: none;
-            box-shadow: 0 0 10px rgba(0,0,0,0.05);
-            border-radius: 10px;
-        }
-        
-        .stats-card {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            border-radius: 15px;
-            padding: 1.5rem;
-            margin-bottom: 1rem;
-        }
-        
-        .stats-card h3 {
-            font-size: 2rem;
-            font-weight: bold;
-            margin-bottom: 0.5rem;
-        }
-        
-        .stats-card p {
-            margin: 0;
-            opacity: 0.9;
-        }
-        
         .quick-action-btn {
-            border-radius: 10px;
-            padding: 0.75rem 1.5rem;
+            border-radius: var(--tblr-border-radius, 8px);
+            padding: 0.75rem 1.25rem;
             font-weight: 500;
-            transition: all 0.3s ease;
+            transition: all 0.2s ease;
         }
         
         .quick-action-btn:hover {
             transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
         }
         
         .table-responsive {
-            border-radius: 10px;
+            border-radius: 8px;
             overflow-x: auto;
             -webkit-overflow-scrolling: touch;
         }
@@ -83,61 +44,128 @@
                 font-size: 0.75rem;
             }
         }
-        
-        .badge {
-            padding: 0.5em 0.75em;
-            font-weight: 500;
-        }
-        
-        .form-control, .form-select {
-            border-radius: 8px;
-            border: 1px solid #e0e6ed;
-        }
-        
-        .form-control:focus, .form-select:focus {
-            border-color: #435ebe;
-            box-shadow: 0 0 0 0.2rem rgba(67, 94, 190, 0.25);
-        }
     </style>
 @endsection
 
 @section('content')
-    <!-- Statistics Dashboard -->
-    <div class="row mb-4">
-        <div class="col-lg-2 col-md-4 col-sm-6 mb-3">
-            <div class="stats-card text-center">
-                <h3>{{ $stats['total_periode'] }}</h3>
-                <p>Total Periode</p>
+    <!-- Page Header (Tabler Standard) -->
+    <div class="page-header d-print-none mb-3">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col">
+                    <div class="page-pretitle">MASTER PMB</div>
+                    <h2 class="page-title d-flex align-items-center gap-2">
+                        <i class="fas fa-user-graduate text-primary"></i>
+                        Manajemen PMB
+                    </h2>
+                    <div class="text-muted mt-1">Kelola seluruh aspek PMB dalam satu dashboard terpadu</div>
+                </div>
             </div>
         </div>
-        <div class="col-lg-2 col-md-4 col-sm-6 mb-3">
-            <div class="stats-card text-center" style="background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);">
-                <h3>{{ $stats['periode_aktif'] }}</h3>
-                <p>Periode Aktif</p>
+    </div>
+
+    <!-- Statistics Dashboard (Tabler Standard) -->
+    <div class="row row-cards mb-3">
+        <div class="col-sm-6 col-lg-2">
+            <div class="card card-sm">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-auto">
+                            <span class="bg-primary text-white avatar">
+                                <i class="fas fa-calendar-alt"></i>
+                            </span>
+                        </div>
+                        <div class="col">
+                            <div class="font-weight-medium">Total Periode</div>
+                            <div class="text-muted h3 m-0">{{ $stats['total_periode'] }}</div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
-        <div class="col-lg-2 col-md-4 col-sm-6 mb-3">
-            <div class="stats-card text-center" style="background: linear-gradient(135deg, #fc466b 0%, #3f5efb 100%);">
-                <h3>{{ $stats['total_pendaftar'] }}</h3>
-                <p>Total Pendaftar</p>
+        <div class="col-sm-6 col-lg-2">
+            <div class="card card-sm">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-auto">
+                            <span class="bg-success text-white avatar">
+                                <i class="fas fa-calendar-check"></i>
+                            </span>
+                        </div>
+                        <div class="col">
+                            <div class="font-weight-medium">Periode Aktif</div>
+                            <div class="text-muted h3 m-0 text-success fw-bold">{{ $stats['periode_aktif'] }}</div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
-        <div class="col-lg-2 col-md-4 col-sm-6 mb-3">
-            <div class="stats-card text-center" style="background: linear-gradient(135deg, #fdbb2d 0%, #22c1c3 100%);">
-                <h3>{{ $stats['pendaftar_validated'] }}</h3>
-                <p>Tervalidasi</p>
+        <div class="col-sm-6 col-lg-2">
+            <div class="card card-sm">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-auto">
+                            <span class="bg-info text-white avatar">
+                                <i class="fas fa-users"></i>
+                            </span>
+                        </div>
+                        <div class="col">
+                            <div class="font-weight-medium">Total Pendaftar</div>
+                            <div class="text-muted h3 m-0">{{ $stats['total_pendaftar'] }}</div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
-        <div class="col-lg-2 col-md-4 col-sm-6 mb-3">
-            <div class="stats-card text-center" style="background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%); color: #333;">
-                <h3>{{ $stats['total_jalur'] }}</h3>
-                <p>Total Jalur</p>
+        <div class="col-sm-6 col-lg-2">
+            <div class="card card-sm">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-auto">
+                            <span class="bg-teal text-white avatar">
+                                <i class="fas fa-user-check"></i>
+                            </span>
+                        </div>
+                        <div class="col">
+                            <div class="font-weight-medium">Tervalidasi</div>
+                            <div class="text-muted h3 m-0 text-teal fw-bold">{{ $stats['pendaftar_validated'] }}</div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
-        <div class="col-lg-2 col-md-4 col-sm-6 mb-3">
-            <div class="stats-card text-center" style="background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%); color: #333;">
-                <h3>{{ $stats['total_gelombang'] }}</h3>
-                <p>Total Gelombang</p>
+        <div class="col-sm-6 col-lg-2">
+            <div class="card card-sm">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-auto">
+                            <span class="bg-azure text-white avatar">
+                                <i class="fas fa-route"></i>
+                            </span>
+                        </div>
+                        <div class="col">
+                            <div class="font-weight-medium">Total Jalur</div>
+                            <div class="text-muted h3 m-0">{{ $stats['total_jalur'] }}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-2">
+            <div class="card card-sm">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-auto">
+                            <span class="bg-purple text-white avatar">
+                                <i class="fas fa-layer-group"></i>
+                            </span>
+                        </div>
+                        <div class="col">
+                            <div class="font-weight-medium">Total Gelombang</div>
+                            <div class="text-muted h3 m-0">{{ $stats['total_gelombang'] }}</div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -145,12 +173,7 @@
     <!-- Main PMB Management Interface -->
     <div class="card">
         <div class="card-header">
-            <h4 class="card-title mb-0">{{ $pages }}</h4>
-            <p class="text-muted mb-0">Kelola seluruh aspek PMB dalam satu dashboard terpadu</p>
-        </div>
-        <div class="card-body">
-            <!-- Navigation Tabs -->
-            <ul class="nav nav-tabs mb-4" id="pmbTabs" role="tablist">
+            <ul class="nav nav-tabs card-header-tabs" id="pmbTabs" role="tablist">
                 <li class="nav-item" role="presentation">
                     <button class="nav-link active" id="periode-tab" data-bs-toggle="tab" data-bs-target="#periode" type="button" role="tab">
                         <i class="fas fa-calendar-alt me-2"></i>Periode Pendaftaran
@@ -172,7 +195,8 @@
                     </button>
                 </li>
             </ul>
-
+        </div>
+        <div class="card-body">
             <!-- Tab Content -->
             <div class="tab-content" id="pmbTabContent">
                 <!-- Periode Pendaftaran Tab -->
@@ -186,7 +210,7 @@
                     
                     <div class="table-responsive">
                         <table class="table table-hover" id="periodeTable">
-                            <thead class="table-light">
+                            <thead>
                                 <tr>
                                     <th>No</th>
                                     <th>Nama Periode</th>
@@ -252,7 +276,7 @@
                     
                     <div class="table-responsive">
                         <table class="table table-hover" id="jalurTable">
-                            <thead class="table-light">
+                            <thead>
                                 <tr>
                                     <th>No</th>
                                     <th>Nama Jalur</th>
@@ -332,7 +356,7 @@
                     
                     <div class="table-responsive">
                         <table class="table table-hover" id="pendaftarTable">
-                            <thead class="table-light">
+                            <thead>
                                 <tr>
                                     <th>
                                         <input type="checkbox" id="selectAll" class="form-check-input">
@@ -613,10 +637,10 @@
 @endsection
 
 @section('custom-js')
-    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <script src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js"></script>
-    <script src="https://cdn.datatables.net/1.13.7/js/dataTables.bootstrap5.min.js"></script>
+    <script src="{{ asset('dist') }}/assets/extensions/jquery/jquery.min.js"></script>
+    <script src="{{ asset('dist/assets/extensions/sweetalert2/sweetalert2.all.min.js') }}"></script>
+    <script src="{{ asset('dist/assets/extensions/datatables.net/js/jquery.dataTables.min.js') }}"></script>
+    <script src="{{ asset('dist/assets/extensions/datatables.net-bs5/js/dataTables.bootstrap5.min.js') }}"></script>
 
     <script>
         $(document).ready(function() {

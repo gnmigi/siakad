@@ -24,7 +24,7 @@ class RootController extends Controller
     public function renderDashboard()
     {
         $user = Auth::user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Dashboard";
         $data['pages'] = "Home";
@@ -66,110 +66,170 @@ class RootController extends Controller
     private function getFinanceDashboardData($data)
     {
         try {
-            $now = Carbon::now();
+            $cachedMetrics = \Illuminate\Support\Facades\Cache::remember('finance_dashboard_metrics', 60, function () {
+                $now = Carbon::now();
 
-            $paymentModel = \App\Models\Keuangan\PaymentTransaction::query();
-            $tagihanModel = \App\Models\Keuangan\TagihanKuliah::query();
-            $mahasiswaModel = \App\Models\Mahasantri::query();
+                $paymentModel = \App\Models\Keuangan\PaymentTransaction::query();
+                $tagihanModel = \App\Models\Keuangan\TagihanKuliah::query();
+                $mahasiswaModel = \App\Models\Mahasantri::query();
 
-            $data['totalMahasiswa'] = $mahasiswaModel->count();
-            $data['totalTagihan'] = (clone $tagihanModel)->count();
-            $data['totalPembayaran'] = (clone $paymentModel)->count();
-            $data['totalSaldo'] = \App\Models\Keuangan\Saldo::query()->sum('amount');
+                $totalMahasiswa = $mahasiswaModel->count();
+                $totalTagihan = (clone $tagihanModel)->count();
+                $totalBilled = (clone $tagihanModel)->sum('amount');
 
-            $paidStatuses = ['paid', 'verified', 'success', 'sukses'];
+                // Primary transaction table in this system is Saldo
+                $totalPembayaran = \App\Models\Keuangan\Saldo::where('type', 'Pemasukan')
+                    ->where('status', 'Sukses')
+                    ->count();
 
-            $data['pendingPayments'] = (clone $paymentModel)
-                ->whereIn('status', ['pending', 'waiting', 'menunggu'])
-                ->count();
+                $totalSaldo = \App\Models\Keuangan\Saldo::where('type', 'Pemasukan')
+                    ->where('status', 'Sukses')
+                    ->sum('amount');
 
-            $data['monthlyRevenue'] = (clone $paymentModel)
-                ->whereIn('status', $paidStatuses)
-                ->whereMonth('paid_at', $now->month)
-                ->whereYear('paid_at', $now->year)
-                ->sum('paid_amount');
+                $pendingPayments = \App\Models\Keuangan\Saldo::where('status', 'Pending')->count();
 
-            $data['outstandingBalance'] = (clone $tagihanModel)
-                ->sum(\Illuminate\Support\Facades\DB::raw('GREATEST(COALESCE(amount,0) - COALESCE(paid_amount,0), 0)'));
+                // Monthly revenue for current month (or fallback to latest active month if current month is empty)
+                $monthlyRevenue = \App\Models\Keuangan\Saldo::where('type', 'Pemasukan')
+                    ->where('status', 'Sukses')
+                    ->whereMonth('created_at', $now->month)
+                    ->whereYear('created_at', $now->year)
+                    ->sum('amount');
 
-            $data['completedPayments'] = (clone $paymentModel)
-                ->whereIn('status', $paidStatuses)
-                ->whereMonth('paid_at', $now->month)
-                ->whereYear('paid_at', $now->year)
-                ->count();
+                if ($monthlyRevenue == 0) {
+                    $latestMonth = \App\Models\Keuangan\Saldo::where('type', 'Pemasukan')
+                        ->where('status', 'Sukses')
+                        ->latest('created_at')
+                        ->first();
+                    if ($latestMonth && $latestMonth->created_at) {
+                        $monthlyRevenue = \App\Models\Keuangan\Saldo::where('type', 'Pemasukan')
+                            ->where('status', 'Sukses')
+                            ->whereMonth('created_at', $latestMonth->created_at->month)
+                            ->whereYear('created_at', $latestMonth->created_at->year)
+                            ->sum('amount');
+                    }
+                }
 
-            $data['recentPayments'] = \App\Models\Keuangan\PaymentTransaction::query()
-                ->with(['mahasiswa:id,name', 'paymentMethod:id,name'])
-                ->orderByRaw('COALESCE(paid_at, created_at) DESC')
-                ->take(8)
-                ->get()
-                ->map(function ($payment) {
-                    $payment->description = ($payment->mahasiswa->name ?? 'Mahasantri') . ' • ' . ($payment->paymentMethod->name ?? 'Metode tidak diketahui');
-                    $payment->amount = (float) ($payment->paid_amount ?? $payment->total_amount ?? 0);
-                    return $payment;
-                });
+                // Tunggakan tagihan mahasiswa riil (status Pending & Cicilan)
+                $outstandingBalance = (clone $tagihanModel)->where('status', '!=', 'Sukses')->sum('amount') ?? 0;
 
-            $data['recentTagihan'] = \App\Models\Keuangan\TagihanKuliah::query()
-                ->with('mahasiswa:id,name')
-                ->latest('created_at')
-                ->take(8)
-                ->get()
-                ->map(function ($tagihan) {
-                    $tagihan->name = ($tagihan->mahasiswa->name ?? 'Mahasantri') . ' • ' . ($tagihan->desc ?? 'Tagihan');
-                    $tagihan->amount = (float) ($tagihan->amount ?? 0);
-                    return $tagihan;
-                });
+                $completedPayments = \App\Models\Keuangan\Saldo::where('type', 'Pemasukan')
+                    ->where('status', 'Sukses')
+                    ->count();
 
-            $sixMonthsAgo = Carbon::now()->subMonths(5)->startOfMonth();
-            $monthlySummaries = \App\Models\Keuangan\PaymentTransaction::query()
-                ->selectRaw('YEAR(paid_at) as year, MONTH(paid_at) as month, SUM(paid_amount) as amount')
-                ->whereIn('status', $paidStatuses)
-                ->where('paid_at', '>=', $sixMonthsAgo)
-                ->groupByRaw('YEAR(paid_at), MONTH(paid_at)')
-                ->get()
-                ->keyBy(function ($item) {
-                    return $item->year . '-' . str_pad($item->month, 2, '0', STR_PAD_LEFT);
-                });
+                $recentPayments = \App\Models\Keuangan\Saldo::query()
+                    ->where('type', 'Pemasukan')
+                    ->where('status', 'Sukses')
+                    ->with(['tagihan.mahasiswa:id,name'])
+                    ->latest('created_at')
+                    ->take(8)
+                    ->get()
+                    ->map(function ($s) {
+                        $item = new \stdClass();
+                        $item->description = ($s->tagihan->mahasiswa->name ?? $s->desc ?? 'Pembayaran Mahasantri') . ' • ' . ($s->source ?? 'Transfer Bank');
+                        $item->amount = (float) $s->amount;
+                        $item->created_at = $s->created_at;
+                        return $item;
+                    });
 
-            $trendLabels = [];
-            $trendValues = [];
-            for ($i = 5; $i >= 0; $i--) {
-                $month = Carbon::now()->subMonths($i);
-                $key = $month->format('Y-m');
-                $summary = $monthlySummaries->get($key);
+                $recentTagihan = \App\Models\Keuangan\TagihanKuliah::query()
+                    ->with('mahasiswa:id,name')
+                    ->latest('created_at')
+                    ->take(8)
+                    ->get()
+                    ->map(function ($tagihan) {
+                        $tagihan->name = ($tagihan->mahasiswa->name ?? 'Mahasantri') . ' • ' . ($tagihan->desc ?? 'Tagihan');
+                        $tagihan->amount = (float) ($tagihan->amount ?? 0);
+                        return $tagihan;
+                    });
 
-                $trendLabels[] = $month->translatedFormat('M');
-                $trendValues[] = $summary ? (float)$summary->amount : 0.0;
-            }
+                // 6 months dynamic trend
+                $sixMonthsAgo = Carbon::now()->subMonths(5)->startOfMonth();
+                $monthlySummaries = \App\Models\Keuangan\Saldo::query()
+                    ->selectRaw('YEAR(created_at) as year, MONTH(created_at) as month, SUM(amount) as amount')
+                    ->where('type', 'Pemasukan')
+                    ->where('status', 'Sukses')
+                    ->where('created_at', '>=', $sixMonthsAgo)
+                    ->groupByRaw('YEAR(created_at), MONTH(created_at)')
+                    ->get()
+                    ->keyBy(function ($item) {
+                        return $item->year . '-' . str_pad($item->month, 2, '0', STR_PAD_LEFT);
+                    });
 
-            $methodRows = \App\Models\Keuangan\PaymentTransaction::query()
-                ->selectRaw('payment_method_id, COUNT(*) as total')
-                ->groupBy('payment_method_id')
-                ->with('paymentMethod:id,name')
-                ->get();
+                $trendLabels = [];
+                $trendValues = [];
+                for ($i = 5; $i >= 0; $i--) {
+                    $month = Carbon::now()->subMonths($i);
+                    $key = $month->format('Y-m');
+                    $summary = $monthlySummaries->get($key);
 
-            $methodLabels = [];
-            $methodValues = [];
-            foreach ($methodRows as $row) {
-                $methodLabels[] = $row->paymentMethod->name ?? 'Tidak diketahui';
-                $methodValues[] = (int) $row->total;
-            }
+                    $trendLabels[] = $month->translatedFormat('M Y');
+                    $trendValues[] = $summary ? (float)$summary->amount : 0.0;
+                }
 
-            if (empty($methodLabels)) {
-                $methodLabels = ['Belum ada data'];
-                $methodValues = [1];
-            }
+                // Payment Methods from Saldo source
+                // Payment Methods from joined payment_transactions and payment_methods
+                $methodRows = \App\Models\Keuangan\Saldo::query()
+                    ->leftJoin('payment_transactions', 'saldos.transaction_code', '=', 'payment_transactions.transaction_code')
+                    ->leftJoin('payment_methods', 'payment_transactions.payment_method_id', '=', 'payment_methods.id')
+                    ->select(
+                        \Illuminate\Support\Facades\DB::raw("COALESCE(payment_methods.name, 'Tunai') as method_name"),
+                        \Illuminate\Support\Facades\DB::raw('SUM(saldos.amount) as total_amount'),
+                        \Illuminate\Support\Facades\DB::raw('COUNT(saldos.id) as count')
+                    )
+                    ->where('saldos.type', 'Pemasukan')
+                    ->where('saldos.status', 'Sukses')
+                    ->groupBy(\Illuminate\Support\Facades\DB::raw("COALESCE(payment_methods.name, 'Tunai')"))
+                    ->get();
 
-            $data['paymentTrends'] = [
-                'labels' => $trendLabels,
-                'values' => $trendValues,
-            ];
+                $methodGroups = [];
+                foreach ($methodRows as $row) {
+                    $mName = $row->method_name ?? 'Tunai';
+                    $lower = strtolower($mName);
+                    if (str_contains($lower, 'transfer') || str_contains($lower, 'bank')) {
+                        $label = 'Transfer Bank';
+                    } elseif (str_contains($lower, 'tunai') || str_contains($lower, 'cash')) {
+                        $label = 'Tunai';
+                    } elseif (str_contains($lower, 'midtrans') || str_contains($lower, 'va') || str_contains($lower, 'virtual')) {
+                        $label = 'Virtual Account / Midtrans';
+                    } elseif (str_contains($lower, 'qris')) {
+                        $label = 'QRIS';
+                    } else {
+                        $label = ucwords($mName);
+                    }
+                    $methodGroups[$label] = ($methodGroups[$label] ?? 0) + (float)$row->total_amount;
+                }
 
-            $data['paymentMethods'] = [
-                'labels' => $methodLabels,
-                'values' => $methodValues,
-            ];
+                $methodLabels = array_keys($methodGroups);
+                $methodValues = array_values($methodGroups);
 
+                if (empty($methodLabels)) {
+                    $methodLabels = ['Tunai', 'Transfer Bank'];
+                    $methodValues = [0, 0];
+                }
+
+                return [
+                    'totalMahasiswa' => $totalMahasiswa,
+                    'totalTagihan' => $totalTagihan,
+                    'totalPembayaran' => $totalPembayaran,
+                    'totalSaldo' => $totalSaldo,
+                    'pendingPayments' => $pendingPayments,
+                    'monthlyRevenue' => $monthlyRevenue,
+                    'outstandingBalance' => $outstandingBalance,
+                    'completedPayments' => $completedPayments,
+                    'recentPayments' => $recentPayments,
+                    'recentTagihan' => $recentTagihan,
+                    'paymentTrends' => [
+                        'labels' => $trendLabels,
+                        'values' => $trendValues,
+                    ],
+                    'paymentMethods' => [
+                        'labels' => $methodLabels,
+                        'values' => $methodValues,
+                    ],
+                ];
+            });
+
+            $data = array_merge($data, $cachedMetrics);
             $data['lastUpdated'] = Carbon::now()->format('d/m/Y H:i:s');
         } catch (\Exception $e) {
             Log::error('getFinanceDashboardData failed', [
@@ -199,7 +259,7 @@ class RootController extends Controller
         try {
             $data['totalMahasiswa'] = \App\Models\Mahasantri::count();
             $data['totalDosen'] = \App\Models\Dosen::count();
-            $data['totalUsers'] = \App\Models\User::whereIn('raw_type', [1, 2, 3, 4])->count();
+            $data['totalUsers'] = \App\Models\User::whereIn('type', [1, 2, 3, 4])->count();
             $data['totalMataKuliah'] = \App\Models\Akademik\MataKuliah::count();
             $data['totalKelas'] = \App\Models\Akademik\Kelas::count();
             $data['totalProdi'] = \App\Models\Akademik\ProgramStudi::count();
@@ -398,7 +458,7 @@ class RootController extends Controller
     public function renderProfile()
     {
         $user = Auth::user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Detail";
         $data['pages'] = "Profile";

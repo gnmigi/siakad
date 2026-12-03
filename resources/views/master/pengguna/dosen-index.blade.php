@@ -1,8 +1,7 @@
 @extends('core-themes.core-backpage')
 
 @section('custom-css')
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.7/css/dataTables.bootstrap5.min.css">
+    <link rel="stylesheet" href="{{ asset('dist/assets/extensions/datatables.net-bs5/css/dataTables.bootstrap5.min.css') }}">
     <style>
         /* Stats cards */
         .bg-light-primary {
@@ -89,7 +88,19 @@
         /* Badge styling */
         .badge {
             padding: 0.5em 0.75em;
-            font-weight: 500;
+            font-weight: 600;
+        }
+        .badge.bg-success, [data-bs-theme="dark"] .badge.bg-success, .theme-dark .badge.bg-success {
+            background-color: #16a34a !important;
+            color: #ffffff !important;
+        }
+        .badge.bg-primary, [data-bs-theme="dark"] .badge.bg-primary, .theme-dark .badge.bg-primary {
+            background-color: #2563eb !important;
+            color: #ffffff !important;
+        }
+        .badge.bg-secondary, [data-bs-theme="dark"] .badge.bg-secondary, .theme-dark .badge.bg-secondary {
+            background-color: #64748b !important;
+            color: #ffffff !important;
         }
 
         /* Collapsible form */
@@ -156,23 +167,34 @@
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="mb-0">{{ $pages }}</h5>
-                    <button class="btn btn-primary" type="button" data-bs-toggle="collapse" data-bs-target="#collapseForm" aria-expanded="false" aria-controls="collapseForm">
-                        <i class="fas fa-plus-circle me-2"></i>Tambah Pengguna
-                    </button>
+                    <div class="d-flex gap-2">
+                        <a href="{{ route($spref . 'pengguna.rekap-asdos') }}" class="btn btn-outline-primary">
+                            <i class="fas fa-calendar-check me-1"></i> Rekap Kehadiran Pengajar
+                        </a>
+                        <button class="btn btn-primary" type="button" data-bs-toggle="collapse" data-bs-target="#collapseForm" aria-expanded="false" aria-controls="collapseForm">
+                            <i class="fas fa-plus-circle me-2"></i>Tambah Pengguna
+                        </button>
+                    </div>
                 </div>
                 <div class="card-body">
                     <!-- Quick Stats -->
                     <div class="row mb-4">
-                        <div class="col-md-6 mb-2">
+                        <div class="col-md-4 mb-2">
                             <div class="p-3 bg-light-primary rounded">
                                 <h6 class="mb-2">Total Pengguna</h6>
                                 <h3 class="mb-0">{{ $dosen ? count($dosen) : 0 }}</h3>
                             </div>
                         </div>
-                        <div class="col-md-6 mb-2">
+                        <div class="col-md-4 mb-2">
                             <div class="p-3 bg-light-success rounded">
-                                <h6 class="mb-2">Pengguna Aktif</h6>
-                                <h3 class="mb-0">{{ $dosen ? $dosen->where('status', 'Aktif')->count() : 0 }}</h3>
+                                <h6 class="mb-2">Dosen Aktif</h6>
+                                <h3 class="mb-0">{{ $dosen ? $dosen->where('raw_type', 1)->count() : 0 }}</h3>
+                            </div>
+                        </div>
+                        <div class="col-md-4 mb-2">
+                            <div class="p-3 bg-light-info rounded">
+                                <h6 class="mb-2">Asisten Dosen</h6>
+                                <h3 class="mb-0">{{ $dosen ? $dosen->where('raw_type', 2)->count() : 0 }}</h3>
                             </div>
                         </div>
                     </div>
@@ -207,7 +229,12 @@
                                     </div>
                                     <div class="col-md-6 mb-3">
                                         <label for="password" class="form-label">Password</label>
-                                        <input type="password" class="form-control" name="password" id="password" required>
+                                        <div class="input-group">
+                                            <input type="password" class="form-control" name="password" id="password" required>
+                                            <button class="btn btn-outline-secondary toggle-password-btn" type="button" tabindex="-1" title="Lihat/Sembunyikan Password">
+                                                <i class="fas fa-eye"></i>
+                                            </button>
+                                        </div>
                                         @error('password')
                                             <small class="text-danger">{{ $message }}</small>
                                         @enderror
@@ -218,6 +245,7 @@
                                             <option value="">Pilih Departemen</option>
                                             <option value="0">Dosen Non-Aktif</option>
                                             <option value="1">Dosen Aktif</option>
+                                            <option value="2">Asisten Dosen</option>
                                         </select>
                                         @error('type')
                                             <small class="text-danger">{{ $message }}</small>
@@ -253,19 +281,32 @@
                                         <td data-label="Nama">{{ $item->name }}</td>
                                         <td data-label="Email">{{ $item->email }}</td>
                                         <td data-label="Telepon">{{ $item->phone }}</td>
-                                        <td data-label="Status">{{ $item->type }}</td>
+                                        <td data-label="Status">
+                                            @if($item->raw_type == 1)
+                                                <span class="badge bg-success text-white"><i class="fas fa-check-circle me-1"></i> Dosen Aktif</span>
+                                            @elseif($item->raw_type == 2)
+                                                <span class="badge bg-primary text-white"><i class="fas fa-user-shield me-1"></i> Asisten Dosen</span>
+                                            @else
+                                                <span class="badge bg-secondary text-white"><i class="fas fa-times-circle me-1"></i> Dosen Non-Aktif</span>
+                                            @endif
+                                        </td>
                                         <td>
                                             <div class="btn-group" role="group">
                                                 <a href="{{ route($spref.'pengguna.dosen-views', $item->code) }}" class="btn btn-sm btn-secondary" data-bs-toggle="tooltip" title="Lihat Pengguna">
-                                                    <i class="fa-solid fa-eye"></i>
+                                                    <i class="fas fa-eye"></i>
                                                 </a>
-                                                <a href="#" data-bs-toggle="modal" data-bs-target="#editData{{ $item->code }}" class="btn btn-sm btn-primary" data-bs-toggle="tooltip" title="Edit Pengguna">
+                                                <button type="button" class="btn btn-sm btn-primary btn-edit-dosen" data-bs-toggle="tooltip" title="Edit Pengguna"
+                                                    data-action="{{ route($spref . 'pengguna.dosen-update', $item->code) }}"
+                                                    data-name="{{ $item->name }}"
+                                                    data-email="{{ $item->email }}"
+                                                    data-phone="{{ $item->phone }}"
+                                                    data-type="{{ $item->raw_type }}">
                                                     <i class="fas fa-edit"></i>
-                                                </a>
+                                                </button>
                                                 <form action="{{ route($spref . 'pengguna.dosen-delete', $item->code) }}" method="POST" class="d-inline" id="delete-form-{{ $item->code }}">
                                                     @csrf
                                                     @method('DELETE')
-                                                    <button type="button" class="btn btn-sm btn-danger" data-confirm-delete="true" data-bs-toggle="tooltip" title="Hapus Pengguna" onclick="confirmDelete('{{ $item->code }}')">
+                                                    <button type="button" class="btn btn-sm btn-danger" data-bs-toggle="tooltip" title="Hapus Pengguna" onclick="confirmDelete('{{ $item->code }}')">
                                                         <i class="fas fa-trash"></i>
                                                     </button>
                                                 </form>
@@ -320,81 +361,98 @@
         </div>
     </div>
 
-    <!-- Edit Modals -->
-    @foreach ($dosen as $item)
-        <div class="modal fade" id="editData{{ $item->code }}" tabindex="-1" role="dialog" aria-labelledby="editModalLabel{{ $item->code }}" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
-                <div class="modal-content">
-                    <form action="{{ route($spref . 'pengguna.dosen-update', $item->code) }}" method="POST">
-                        @method('patch')
-                        @csrf
-                        <div class="modal-header">
-                            <h5 class="modal-title" id="editModalLabel{{ $item->code }}">Edit Pengguna - {{ $item->name }}</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                        </div>
-                        <div class="modal-body">
-                            <div class="row">
-                                <div class="col-md-6 mb-3">
-                                    <label for="edit_name{{ $item->code }}" class="form-label">Nama Lengkap</label>
-                                    <input type="text" class="form-control" name="name" id="edit_name{{ $item->code }}" value="{{ $item->name }}" required>
-                                    @error('name')
-                                        <small class="text-danger">{{ $message }}</small>
-                                    @enderror
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="edit_email{{ $item->code }}" class="form-label">Email</label>
-                                    <input type="email" class="form-control" name="email" id="edit_email{{ $item->code }}" value="{{ $item->email }}" required>
-                                    @error('email')
-                                        <small class="text-danger">{{ $message }}</small>
-                                    @enderror
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="edit_phone{{ $item->code }}" class="form-label">Nomor Telepon</label>
-                                    <input type="text" class="form-control" name="phone" id="edit_phone{{ $item->code }}" value="{{ $item->phone }}" required>
-                                    @error('phone')
-                                        <small class="text-danger">{{ $message }}</small>
-                                    @enderror
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="edit_password{{ $item->code }}" class="form-label">Password Baru (Kosongkan jika tidak ingin mengubah)</label>
-                                    <input type="password" class="form-control" name="password" id="edit_password{{ $item->code }}">
-                                    @error('password')
-                                        <small class="text-danger">{{ $message }}</small>
-                                    @enderror
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="edit_type{{ $item->code }}" class="form-label">Departemen</label>
-                                    <select class="form-select" name="type" id="edit_type{{ $item->code }}" required>
-                                        <option value="">Pilih Departemen</option>
-                                        <option value="0" {{ $item->raw_type == 0 ? 'selected' : '' }}>Dosen Non-Aktif</option>
-                                        <option value="1" {{ $item->raw_type == 1 ? 'selected' : '' }}>Dosen Aktif</option>
-                                    </select>
-                                    @error('type')
-                                        <small class="text-danger">{{ $message }}</small>
-                                    @enderror
+    <!-- Single Shared Edit Modal -->
+    <div class="modal fade" id="editDosenModal" tabindex="-1" role="dialog" aria-labelledby="editDosenModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
+            <div class="modal-content">
+                <form id="editDosenForm" action="" method="POST">
+                    @method('patch')
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="editDosenModalLabel">Edit Pengguna - <span id="editDosenTitleName"></span></h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="edit_dsn_name" class="form-label">Nama Lengkap</label>
+                                <input type="text" class="form-control" name="name" id="edit_dsn_name" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="edit_dsn_email" class="form-label">Email</label>
+                                <input type="email" class="form-control" name="email" id="edit_dsn_email" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="edit_dsn_phone" class="form-label">Nomor Telepon</label>
+                                <input type="text" class="form-control" name="phone" id="edit_dsn_phone" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="edit_dsn_password" class="form-label">Password Baru (Kosongkan jika tidak ingin mengubah)</label>
+                                <div class="input-group">
+                                    <input type="password" class="form-control" name="password" id="edit_dsn_password" autocomplete="new-password">
+                                    <button class="btn btn-outline-secondary toggle-password-btn" type="button" tabindex="-1" title="Lihat/Sembunyikan Password" aria-label="Lihat atau sembunyikan password">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
                                 </div>
                             </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="edit_dsn_type" class="form-label">Departemen</label>
+                                <select class="form-select" name="type" id="edit_dsn_type" required>
+                                    <option value="">Pilih Departemen</option>
+                                    <option value="0">Dosen Non-Aktif</option>
+                                    <option value="1">Dosen Aktif</option>
+                                    <option value="2">Asisten Dosen</option>
+                                </select>
+                            </div>
                         </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
-                            <button type="submit" class="btn btn-primary">
-                                <i class="fas fa-save me-1"></i> Simpan Perubahan
-                            </button>
-                        </div>
-                    </form>
-                </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save me-1"></i> Simpan Perubahan
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
-    @endforeach
+    </div>
 @endsection
 
 @section('custom-js')
-    <script src="{{ asset('dist') }}/assets/extensions/jquery/jquery.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <script src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js"></script>
-    <script src="https://cdn.datatables.net/1.13.7/js/dataTables.bootstrap5.min.js"></script>
+    <script src="{{ asset('dist/assets/extensions/datatables.net/js/jquery.dataTables.min.js') }}"></script>
+    <script src="{{ asset('dist/assets/extensions/datatables.net-bs5/js/dataTables.bootstrap5.min.js') }}"></script>
 
     <script>
+        $(document).on('click', '.btn-edit-dosen', function() {
+            const btn = $(this);
+            $('#editDosenForm').attr('action', btn.attr('data-action') || '');
+            $('#editDosenTitleName').text(btn.attr('data-name') || '');
+            $('#edit_dsn_name').val(btn.attr('data-name') || '');
+            $('#edit_dsn_email').val(btn.attr('data-email') || '');
+            $('#edit_dsn_phone').val(btn.attr('data-phone') || '');
+            $('#edit_dsn_password').val('');
+            $('#edit_dsn_type').val(btn.attr('data-type') ?? '1');
+
+            const modalEl = document.getElementById('editDosenModal');
+            if (window.bootstrap && bootstrap.Modal) {
+                bootstrap.Modal.getOrCreateInstance(modalEl).show();
+            } else {
+                $(modalEl).modal('show');
+            }
+        });
+        // Toggle preview password (mata)
+        $(document).on('click', '.toggle-password-btn', function() {
+            const input = $(this).closest('.input-group').find('input');
+            const icon = $(this).find('i');
+            if (input.attr('type') === 'password') {
+                input.attr('type', 'text');
+                icon.removeClass('fa-eye').addClass('fa-eye-slash');
+            } else {
+                input.attr('type', 'password');
+                icon.removeClass('fa-eye-slash').addClass('fa-eye');
+            }
+        });
+
         // Initialize DataTable
         $(document).ready(function() {
             $('.table').DataTable({

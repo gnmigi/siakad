@@ -85,10 +85,10 @@
         box-shadow: 0 0 15px rgba(0,0,0,0.08);
     }
     
-    /* Desktop: rounded di kiri atas dan kiri bawah */
+    /* Desktop: seamless flush to left and top edges */
     @media (min-width: 992px) {
         .login-half-bg {
-            border-radius: 20px 0 0 20px;
+            border-radius: 0;
         }
     }
     
@@ -113,15 +113,18 @@
     @media (max-width: 991.98px) {
         .login-container {
             flex-direction: column;
+            overflow-x: hidden;
+            min-height: auto;
         }
         
         .login-half-bg {
             position: relative;
             width: 100%;
-            height: 250px;
-            border-radius: 20px 20px 0 0; /* Rounded top corners */
-            box-shadow: none;
-            margin-top: 1rem;
+            height: 240px;
+            border-radius: 0 0 24px 24px;
+            box-shadow: 0 6px 18px rgba(0,0,0,0.15);
+            margin-top: 0 !important;
+            overflow: hidden;
         }
         
         .login-form-container {
@@ -147,6 +150,7 @@
     @media (max-width: 767.98px) {
         .login-half-bg {
             height: 220px;
+            border-radius: 0 0 20px 20px;
         }
         
         .login-form-container {
@@ -157,7 +161,7 @@
     @media (max-width: 575.98px) {
         .login-half-bg {
             height: 200px;
-            border-radius: 15px 15px 0 0;
+            border-radius: 0 0 18px 18px;
         }
         
         .login-form-container {
@@ -172,7 +176,7 @@
     @media (max-width: 400px) {
         .login-half-bg {
             height: 180px;
-            border-radius: 12px 12px 0 0;
+            border-radius: 0 0 16px 16px;
         }
         
         .h2 {
@@ -188,9 +192,11 @@
         }
     }
     
-    /* Animation effects */
-    .login-container:hover .login-half-bg {
-        transform: scale(1.01);
+    /* Animation effects only on desktop pointer hover */
+    @media (hover: hover) and (min-width: 992px) {
+        .login-container:hover .login-half-bg {
+            transform: scale(1.01);
+        }
     }
 </style>
 @endsection
@@ -211,6 +217,27 @@ document.addEventListener('DOMContentLoaded', function() {
         window.location.replace("{{ route('auth.render-signin') }}");
     });
     
+    // Prevent premature submit while Turnstile is still loading/unverified
+    const forgotForm = document.querySelector('form[action="{{ route("auth.handle-forgot-password") }}"]');
+    if (forgotForm) {
+        forgotForm.addEventListener('submit', function(e) {
+            const turnstileEl = forgotForm.querySelector('.cf-turnstile');
+            if (!turnstileEl) return;
+
+            const tokenInput = forgotForm.querySelector('input[name="cf-turnstile-response"]');
+            if (!tokenInput || !tokenInput.value || tokenInput.value.trim() === '') {
+                e.preventDefault();
+                if (typeof turnstileEl.__showTurnstileTroubleshoot === 'function') {
+                    turnstileEl.__showTurnstileTroubleshoot(
+                        'Verifikasi keamanan belum selesai.',
+                        'Tunggu sampai tanda centang hijau muncul sebelum mengirim. Jika captcha tidak muncul, klik "Muat Ulang Captcha".'
+                    );
+                }
+                turnstileEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        });
+    }
+
     // Push a state to handle back button
     if (window.history && window.history.pushState) {
         window.history.pushState(null, null, window.location.href);

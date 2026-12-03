@@ -21,7 +21,7 @@ class InventarisBarangController extends Controller
     public function renderInventarisBarang()
     {
         $user = Auth::user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Master";
         $data['pages'] = "Inventaris Barang";

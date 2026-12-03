@@ -15,7 +15,7 @@ class InstitusiController extends Controller
     public function renderProfile()
     {
         $user = Auth::user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['pages'] = 'Profil Institusi';
         $data['menus'] = 'Master Publikasi';
@@ -91,7 +91,7 @@ class InstitusiController extends Controller
     public function renderVisionMission()
     {
         $user = Auth::user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['pages'] = 'Visi & Misi';
         $data['menus'] = 'Master Publikasi';
@@ -154,7 +154,7 @@ class InstitusiController extends Controller
     public function renderStructure()
     {
         $user = Auth::user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['pages'] = 'Struktur Organisasi';
         $data['menus'] = 'Master Publikasi';
@@ -294,7 +294,7 @@ class InstitusiController extends Controller
     public function renderFacilities()
     {
         $user = Auth::user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['pages'] = 'Fasilitas';
         $data['menus'] = 'Master Publikasi';

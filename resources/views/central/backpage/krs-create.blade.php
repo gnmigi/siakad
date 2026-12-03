@@ -1,7 +1,7 @@
 @extends('central.backpage.core-backpage-mahasiswa')
 
 @section('custom-css')
-    <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css" rel="stylesheet">
+    <link href="{{ asset('dist/assets/extensions/sweetalert2/sweetalert2.min.css') }}" rel="stylesheet">
     <style>
         /* Base Card Styling */
         .krs-card {
@@ -315,7 +315,7 @@
 @endsection
 
 @section('custom-js')
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.js"></script>
+    <script src="{{ asset('dist/assets/extensions/sweetalert2/sweetalert2.all.min.js') }}"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function() {
             const courseItems = document.querySelectorAll('.course-item');

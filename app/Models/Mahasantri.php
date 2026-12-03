@@ -22,9 +22,12 @@ class Mahasantri extends Authenticatable
     protected $guarded=[];
 
     protected $casts = [
+        'must_change_password' => 'boolean',
         'is_terminated' => 'boolean',
         'terminated_at' => 'datetime',
         'graduated_at' => 'datetime',
+        'dispensation_until' => 'date',
+        'dispensation_at' => 'datetime',
     ];
 
     public function getTypeAttribute($value)
@@ -46,7 +49,29 @@ class Mahasantri extends Authenticatable
             return asset('storage/images/profile/default.jpg');
         }
 
-        return asset('storage/images/profile/' . $value);
+        // If already a full URL
+        if (str_starts_with($value, 'http://') || str_starts_with($value, 'https://')) {
+            return $value;
+        }
+
+        // If it starts with storage/
+        if (str_starts_with($value, 'storage/')) {
+            $rel = substr($value, strlen('storage/'));
+            return is_file(storage_path('app/public/' . $rel))
+                ? asset($value)
+                : asset('storage/images/profile/default.jpg');
+        }
+
+        // If it already starts with images/profile/
+        if (str_starts_with($value, 'images/profile/')) {
+            return is_file(storage_path('app/public/' . $value))
+                ? asset('storage/' . $value)
+                : asset('storage/images/profile/default.jpg');
+        }
+
+        return is_file(storage_path('app/public/images/profile/' . $value))
+            ? asset('storage/images/profile/' . $value)
+            : asset('storage/images/profile/default.jpg');
     }
 
 
@@ -167,18 +192,108 @@ class Mahasantri extends Authenticatable
         return $this->hasMany(TagihanKuliah::class, 'mahasiswa_id');
     }
 
+    public function beasiswas()
+    {
+        return $this->hasMany(\App\Models\Beasiswa\MahasiswaBeasiswa::class, 'mahasiswa_id');
+    }
+
+    public function activeBeasiswa()
+    {
+        return $this->hasOne(\App\Models\Beasiswa\MahasiswaBeasiswa::class, 'mahasiswa_id')
+            ->where('is_active', true)
+            ->latest();
+    }
+
+    /**
+     * Get active beasiswa for a specific semester and bill type
+     */
+    public function getActiveBeasiswa($semester = null, $billType = null)
+    {
+        $targetSemester = $semester ?: $this->semester;
+
+        $activeList = $this->relationLoaded('beasiswas')
+            ? $this->beasiswas->where('is_active', true)
+            : $this->beasiswas()->where('is_active', true)->get();
+
+        return $activeList->first(function ($b) use ($targetSemester, $billType) {
+            if (!$b->isApplicableForSemester($targetSemester)) {
+                return false;
+            }
+            if ($billType && !$b->isApplicableForBillType($billType)) {
+                return false;
+            }
+            return true;
+        });
+    }
+
+    public function hasActiveBeasiswa($semester = null, $billType = null): bool
+    {
+        return $this->getActiveBeasiswa($semester, $billType) !== null;
+    }
+
     // Terminal related relationships and methods
     public function terminalBy()
     {
         return $this->belongsTo(\App\Models\User::class, 'terminated_by');
     }
 
+    public function dispensationBy()
+    {
+        return $this->belongsTo(\App\Models\User::class, 'dispensation_by');
+    }
+
     /**
-     * Check if student is currently in terminal status
+     * Check if student currently has active dispensation / keringanan
+     */
+    public function hasActiveDispensation()
+    {
+        if (empty($this->dispensation_until)) {
+            return false;
+        }
+
+        return \Carbon\Carbon::parse($this->dispensation_until)->endOfDay()->isFuture();
+    }
+
+    /**
+     * Check if student is marked as terminated in DB
+     */
+    public function isMarkedAsTerminated()
+    {
+        return (bool) $this->is_terminated;
+    }
+
+    /**
+     * Check if student is currently restricted by terminal status
+     * If they have an active dispensation agreement, they are NOT blocked!
      */
     public function isTerminal()
     {
-        return $this->is_terminated === true;
+        if ($this->hasActiveDispensation()) {
+            return false;
+        }
+
+        return (bool) $this->is_terminated;
+    }
+
+    /**
+     * Check if student is terminated but currently granted a dispensation
+     */
+    public function isTerminalWithDispensation()
+    {
+        return (bool) $this->is_terminated && $this->hasActiveDispensation();
+    }
+
+    /**
+     * Get remaining days of active dispensation
+     */
+    public function getDispensationDaysRemaining()
+    {
+        if (!$this->hasActiveDispensation()) {
+            return 0;
+        }
+
+        $until = \Carbon\Carbon::parse($this->dispensation_until)->endOfDay();
+        return (int) max(0, \Carbon\Carbon::now()->diffInDays($until, false));
     }
 
     /**
@@ -202,9 +317,17 @@ class Mahasantri extends Authenticatable
      */
     public function getTerminalStatusBadge()
     {
+        if ($this->hasActiveDispensation()) {
+            $formattedDate = \Carbon\Carbon::parse($this->dispensation_until)->format('d/m/Y');
+            $daysLeft = $this->getDispensationDaysRemaining();
+            $title = "Dispensasi s/d {$formattedDate} ({$daysLeft} hari lagi)";
+            return '<span class="badge bg-warning text-dark" title="' . e($title) . '"><i class="fas fa-handshake me-1"></i>Dispensasi (s/d ' . $formattedDate . ')</span>';
+        }
+
         if ($this->isTerminal()) {
             return '<span class="badge bg-danger text-white"><i class="fas fa-ban me-1"></i>Terminal</span>';
         }
+
         return '<span class="badge bg-success text-white"><i class="fas fa-check me-1"></i>Aktif</span>';
     }
 
@@ -213,14 +336,32 @@ class Mahasantri extends Authenticatable
      */
     public function getTerminalInfo()
     {
-        if ($this->isTerminal()) {
+        if ($this->hasActiveDispensation()) {
             return [
-                'status' => 'Terminal',
+                'status' => 'Dispensasi',
+                'is_terminated' => (bool) $this->is_terminated,
+                'dispensation_until' => $this->dispensation_until ? \Carbon\Carbon::parse($this->dispensation_until)->format('d/m/Y') : null,
+                'dispensation_reason' => $this->dispensation_reason,
+                'dispensation_by' => $this->dispensationBy ? $this->dispensationBy->name : null,
+                'dispensation_at' => $this->dispensation_at ? $this->dispensation_at->format('d/m/Y H:i') : null,
+                'days_remaining' => $this->getDispensationDaysRemaining(),
                 'reason' => $this->termination_reason,
                 'date' => $this->terminated_at ? $this->terminated_at->format('d/m/Y H:i') : null,
                 'by' => $this->terminalBy ? $this->terminalBy->name : null,
             ];
         }
+
+        if ($this->isTerminal()) {
+            return [
+                'status' => 'Terminal',
+                'is_terminated' => true,
+                'reason' => $this->termination_reason,
+                'date' => $this->terminated_at ? $this->terminated_at->format('d/m/Y H:i') : null,
+                'by' => $this->terminalBy ? $this->terminalBy->name : null,
+                'dispensation_until' => null,
+            ];
+        }
+
         return null;
     }
 
@@ -230,5 +371,15 @@ class Mahasantri extends Authenticatable
     public function getNimAttribute()
     {
         return $this->numb_nim;
+    }
+
+    public function tugasAkhir()
+    {
+        return $this->hasOne(\App\Models\Akademik\TugasAkhir::class, 'mahasiswa_id')->latestOfMany();
+    }
+
+    public function tugasAkhirs()
+    {
+        return $this->hasMany(\App\Models\Akademik\TugasAkhir::class, 'mahasiswa_id');
     }
 }

@@ -2,7 +2,7 @@
     <div class="gallery-item">
         <div class="card">
             @if($item->photo)
-                <img src="{{ asset('storage/images/galeri/' . $item->photo) }}" 
+                <img loading="lazy" decoding="async" src="{{ asset('storage/images/galeri/' . $item->photo) }}" 
                      alt="{{ $item->name }}" 
                      class="card-img-top"
                      style="height: 250px; object-fit: cover;">

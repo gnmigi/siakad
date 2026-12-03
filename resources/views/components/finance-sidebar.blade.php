@@ -34,7 +34,7 @@
     </li>
 
     <li class="nav-item dropdown" data-dropdown-group="keuangan">
-        <a class="nav-link {{ Route::is('keuangan.*', Request::path()) ? 'active' : '' }} dropdown-toggle" href="#navbar-form" data-bs-toggle="dropdown" data-bs-auto-close="false" role="button" aria-expanded="false">
+        <a class="nav-link {{ Route::is('keuangan.*', Request::path()) ? 'active' : '' }} dropdown-toggle" href="#navbar-form" data-bs-toggle="dropdown" data-bs-display="static" data-bs-auto-close="false" role="button" aria-expanded="false">
             <span class="nav-link-icon d-md-none d-lg-inline-block">
                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-adjustments-dollar">
                     <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
@@ -129,6 +129,20 @@
                 </span>
                 Billing Templates
             </a>
+            <a class="dropdown-item {{ Route::is((isset($spref) ? $spref : 'root.') . 'keuangan.beasiswa.*') ? 'active' : '' }}" href="{{ route((isset($spref) ? $spref : 'root.') . 'keuangan.beasiswa.index') }}">
+                <span class="nav-link-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-certificate me-2">
+                        <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+                        <path d="M15 15m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" />
+                        <path d="M13 17.5v4.5l2 -1.5l2 1.5v-4.5" />
+                        <path d="M10 19h-5a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -1 1" />
+                        <path d="M6 9h12" />
+                        <path d="M6 12h3" />
+                        <path d="M6 15h2" />
+                    </svg>
+                </span>
+                Manajemen Beasiswa
+            </a>
             <a class="dropdown-item {{ Route::is((isset($spref) ? $spref : 'root.') . 'keuangan.pembayaran-manual-*') ? 'active' : '' }}" href="{{ route((isset($spref) ? $spref : 'root.') . 'keuangan.pembayaran-manual-index') }}">
                 <span class="nav-link-icon">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-cash me-2">
@@ -181,6 +195,20 @@
                 </svg>
             </span>
             <span class="nav-link-title">Analisis Pembayaran</span>
+        </a>
+    </li>
+
+    <li class="nav-item">
+        <a class="nav-link {{ Route::is((isset($spref) ? $spref : 'root.') . 'pengguna.rekap-asdos*') ? 'active' : '' }}" href="{{ route((isset($spref) ? $spref : 'root.') . 'pengguna.rekap-asdos') }}">
+            <span class="nav-link-icon d-md-none d-lg-inline-block">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-user-check">
+                    <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+                    <path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0" />
+                    <path d="M6 21v-2a4 4 0 0 1 4 -4h4" />
+                    <path d="M15 19l2 2l4 -4" />
+                </svg>
+            </span>
+            <span class="nav-link-title">Rekap Kehadiran Pengajar</span>
         </a>
     </li>
 

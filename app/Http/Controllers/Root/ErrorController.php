@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 use Alert;
 use Auth;
 // Models
-use App\Models\Settings\webSettings;
+use App\Models\Pengaturan\WebSetting as webSettings;
 
 class ErrorController extends Controller
 {

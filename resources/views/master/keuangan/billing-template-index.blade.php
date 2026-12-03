@@ -21,7 +21,6 @@
 <meta name="csrf-token" content="{{ csrf_token() }}">
 
 <!-- Add SweetAlert2 CSS -->
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
 <div class="container-fluid">
     <!-- Header Section -->
     <div class="row mb-4">
@@ -32,9 +31,9 @@
                         <div class="col">
                             <h4 class="mb-0">
                                 <i class="ti ti-file-invoice me-2"></i>
-                                Billing Templates Management
+                                Manajemen Template Tagihan
                             </h4>
-                            <p class="mb-0 opacity-75">Kelola template untuk auto-generation tagihan</p>
+                            <p class="mb-0 opacity-75">Kelola template untuk pembuatan otomatis tagihan kuliah mahasantri</p>
                         </div>
                         <div class="col-auto">
                             <button class="btn btn-white" data-bs-toggle="modal" data-bs-target="#addTemplateModal">
@@ -56,7 +55,7 @@
                         <i class="ti ti-file-text fa-2x"></i>
                     </div>
                     <h3 class="mb-1">{{ $stats['total_templates'] }}</h3>
-                    <p class="text-muted mb-0">Total Templates</p>
+                    <p class="text-muted mb-0">Total Template</p>
                 </div>
             </div>
         </div>
@@ -67,7 +66,7 @@
                         <i class="ti ti-check fa-2x"></i>
                     </div>
                     <h3 class="mb-1">{{ $stats['active_templates'] }}</h3>
-                    <p class="text-muted mb-0">Active Templates</p>
+                    <p class="text-muted mb-0">Template Aktif</p>
                 </div>
             </div>
         </div>
@@ -78,7 +77,7 @@
                         <i class="ti ti-wand fa-2x"></i>
                     </div>
                     <h3 class="mb-1">{{ $stats['auto_generate_templates'] }}</h3>
-                    <p class="text-muted mb-0">Auto-Generate</p>
+                    <p class="text-muted mb-0">Pembuatan Otomatis</p>
                 </div>
             </div>
         </div>
@@ -89,7 +88,7 @@
                         <i class="ti ti-edit fa-2x"></i>
                     </div>
                     <h3 class="mb-1">{{ $stats['draft_templates'] }}</h3>
-                    <p class="text-muted mb-0">Draft Templates</p>
+                    <p class="text-muted mb-0">Draf Template</p>
                 </div>
             </div>
         </div>
@@ -102,7 +101,7 @@
                 <div class="card-header">
                     <h5 class="mb-0">
                         <i class="ti ti-chart-bar me-2"></i>
-                        Billing Statistics
+                        Statistik Tagihan
                     </h5>
                 </div>
                 <div class="card-body">
@@ -110,13 +109,13 @@
                         <div class="col-md-3">
                             <div class="text-center">
                                 <h4 class="text-primary">{{ $billing_stats['total_groups'] }}</h4>
-                                <p class="text-muted mb-0">Total Groups</p>
+                                <p class="text-muted mb-0">Total Kelompok Tagihan</p>
                             </div>
                         </div>
                         <div class="col-md-3">
                             <div class="text-center">
                                 <h4 class="text-success">{{ $billing_stats['published_groups'] }}</h4>
-                                <p class="text-muted mb-0">Published Groups</p>
+                                <p class="text-muted mb-0">Kelompok Tagihan Dirilis</p>
                             </div>
                         </div>
                         <div class="col-md-3">
@@ -128,7 +127,7 @@
                         <div class="col-md-3">
                             <div class="text-center">
                                 <h4 class="text-warning">Rp {{ number_format($billing_stats['pending_amount'], 0, ',', '.') }}</h4>
-                                <p class="text-muted mb-0">Pending Amount</p>
+                                <p class="text-muted mb-0">Total Tagihan Tertunda</p>
                             </div>
                         </div>
                     </div>
@@ -144,20 +143,20 @@
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="mb-0">
                         <i class="ti ti-list me-2"></i>
-                        Billing Templates
+                        Daftar Template Tagihan
                     </h5>
                     <div class="d-flex gap-2">
                         <button class="btn btn-sm btn-success" onclick="bulkAction('release_billing')">
-                            <i class="ti ti-rocket me-1"></i> Release Billing Multi
+                            <i class="ti ti-rocket me-1"></i> Rilis Tagihan Terpilih
                         </button>
                         <button class="btn btn-sm btn-outline-primary" onclick="bulkAction('activate')">
-                            <i class="ti ti-check me-1"></i> Activate Selected
+                            <i class="ti ti-check me-1"></i> Aktifkan Terpilih
                         </button>
                         <button class="btn btn-sm btn-outline-secondary" onclick="bulkAction('deactivate')">
-                            <i class="ti ti-player-pause me-1"></i> Deactivate Selected
+                            <i class="ti ti-player-pause me-1"></i> Nonaktifkan Terpilih
                         </button>
                         <button class="btn btn-sm btn-outline-danger" onclick="bulkAction('delete')">
-                            <i class="ti ti-trash me-1"></i> Delete Selected
+                            <i class="ti ti-trash me-1"></i> Hapus Terpilih
                         </button>
                     </div>
                 </div>
@@ -169,13 +168,13 @@
                                     <th width="50">
                                         <input type="checkbox" id="selectAll" class="form-check-input">
                                     </th>
-                                    <th>Template</th>
-                                    <th>Type</th>
-                                    <th>Base Amount</th>
+                                    <th>Template Tagihan</th>
+                                    <th>Tipe Periode</th>
+                                    <th>Nominal Dasar</th>
                                     <th>Status</th>
-                                    <th>Auto Generate</th>
-                                    <th>Usage</th>
-                                    <th>Actions</th>
+                                    <th>Otomatis</th>
+                                    <th>Penggunaan</th>
+                                    <th>Aksi</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -233,6 +232,11 @@
                                             <button class="btn btn-sm btn-outline-success" onclick="generateBilling({{ $template->id }})" title="Generate Billing">
                                                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon">
                                                     <polygon points="5,3 19,12 5,21 5,3"></polygon>
+                                                </svg>
+                                            </button>
+                                            <button class="btn btn-sm btn-outline-info" onclick="previewSyncUnbilled({{ $template->id }}, '{{ addslashes($template->name) }}')" title="⚡ Sinkronkan Mahasiswa Baru / Belum Bertagihan">
+                                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon text-primary">
+                                                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
                                                 </svg>
                                             </button>
                                             <button class="btn btn-sm btn-outline-warning" onclick="editTemplate({{ $template->id }})" title="Edit">
@@ -312,27 +316,79 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="mb-3">
-                                <label class="form-label">Base Amount *</label>
-                                <input type="number" name="base_amount" class="form-control" min="0" required>
+                                <label class="form-label">Nominal Dasar (Rp) *</label>
+                                <input type="number" name="base_amount" class="form-control" min="0" required placeholder="Contoh: 1500000">
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="mb-3">
-                                <label class="form-label">Grace Period (hari) *</label>
+                                <label class="form-label">Masa Tenggang Pembayaran (Hari) *</label>
                                 <input type="number" name="grace_period_days" class="form-control" value="7" min="0" max="365" required>
+                                <small class="form-text text-muted">Kelonggaran hari setelah tanggal jatuh tempo sebelum status tagihan dinyatakan menunggak (overdue).</small>
                             </div>
                         </div>
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Due Date Formula *</label>
-                        <select name="due_date_formula" class="form-select" required>
-                            <option value="semester_start + 30 days">30 hari setelah awal semester</option>
-                            <option value="semester_start + 45 days">45 hari setelah awal semester</option>
-                            <option value="now + 30 days">30 hari dari sekarang</option>
-                            <option value="now + 60 days">60 hari dari sekarang</option>
-                            <option value="no_due_date">Tidak ada tempo</option>
+                        <label class="form-label">Formula Tanggal Jatuh Tempo *</label>
+                        <select id="addDueDatePreset" class="form-select" onchange="handleDueDateChange('add')">
+                            <optgroup label="Setelah Awal Semester">
+                                <option value="semester_start + 3 weeks">3 minggu setelah awal semester</option>
+                                <option value="semester_start + 6 weeks">6 minggu setelah awal semester</option>
+                                <option value="semester_start + 30 days" selected>30 hari setelah awal semester</option>
+                                <option value="semester_start + 45 days">45 hari setelah awal semester</option>
+                                <option value="semester_start + 1 month">1 bulan setelah awal semester</option>
+                                <option value="semester_start + 2 months">2 bulan setelah awal semester</option>
+                            </optgroup>
+                            <optgroup label="Dari Sekarang (Saat Tagihan Dibuat)">
+                                <option value="now + 14 days">14 hari dari sekarang</option>
+                                <option value="now + 3 weeks">3 minggu dari sekarang</option>
+                                <option value="now + 6 weeks">6 minggu dari sekarang</option>
+                                <option value="now + 30 days">30 hari dari sekarang</option>
+                                <option value="now + 60 days">60 hari dari sekarang</option>
+                                <option value="now + 1 month">1 bulan dari sekarang</option>
+                                <option value="now + 2 months">2 bulan dari sekarang</option>
+                            </optgroup>
+                            <optgroup label="Opsi Lainnya">
+                                <option value="no_due_date">Tidak ada tempo</option>
+                                <option value="custom">Kustom Sendiri... (Tentukan Hari / Minggu / Bulan)</option>
+                            </optgroup>
                         </select>
+                        <input type="hidden" name="due_date_formula" id="addDueDateFormulaHidden" value="semester_start + 30 days">
+
+                        <!-- Custom Builder Box -->
+                        <div id="addDueDateCustomBox" class="p-3 border rounded mt-2" style="display: none; background-color: rgba(var(--tblr-body-color-rgb, 125, 125, 125), 0.04);">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <label class="form-label fw-bold small text-primary mb-0">
+                                    <i class="fas fa-sliders-h me-1"></i> Pengaturan Jatuh Tempo Kustom
+                                </label>
+                                <span class="badge bg-primary-lt small" id="addCustomBadge">3 minggu dari sekarang</span>
+                            </div>
+                            <div class="row g-2 align-items-center">
+                                <div class="col-4">
+                                    <label class="small text-muted mb-1 d-block">Jumlah</label>
+                                    <input type="number" id="addCustomCount" class="form-control form-control-sm" value="3" min="1" max="365" oninput="updateCustomFormula('add')">
+                                </div>
+                                <div class="col-4">
+                                    <label class="small text-muted mb-1 d-block">Satuan</label>
+                                    <select id="addCustomUnit" class="form-select form-select-sm" onchange="updateCustomFormula('add')">
+                                        <option value="days">Hari</option>
+                                        <option value="weeks" selected>Minggu</option>
+                                        <option value="months">Bulan</option>
+                                    </select>
+                                </div>
+                                <div class="col-4">
+                                    <label class="small text-muted mb-1 d-block">Dihitung Dari</label>
+                                    <select id="addCustomBase" class="form-select form-select-sm" onchange="updateCustomFormula('add')">
+                                        <option value="now" selected>Sekarang (Dibuat)</option>
+                                        <option value="semester_start">Awal Semester</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <small class="text-muted d-block mt-2">
+                                Formula tersimpan: <code id="addCustomFormulaCode">now + 3 weeks</code>
+                            </small>
+                        </div>
                     </div>
 
                     <div class="row">
@@ -410,10 +466,10 @@
                         </div>
                         <div class="col-md-6">
                             <div class="mb-3">
-                                <label class="form-label">Generation Trigger *</label>
+                                <label class="form-label">Pemicu Pembuatan Tagihan *</label>
                                 <select name="generation_trigger" class="form-select" required>
-                                    <option value="manual">Manual</option>
-                                    <option value="semester_start">Awal Semester</option>
+                                    <option value="manual">Manual (Dibuat saat dibutuhkan)</option>
+                                    <option value="semester_start">Awal Semester (Otomatis saat semester dibuka)</option>
                                     <option value="scheduled">Terjadwal</option>
                                 </select>
                             </div>
@@ -425,9 +481,9 @@
                             <div class="mb-3">
                                 <label class="form-label">Status</label>
                                 <select name="status" class="form-select">
-                                    <option value="draft">Draft</option>
-                                    <option value="active">Active</option>
-                                    <option value="inactive">Inactive</option>
+                                    <option value="draft">Draf (Belum Aktif)</option>
+                                    <option value="active">Aktif (Dapat Digunakan)</option>
+                                    <option value="inactive">Nonaktif</option>
                                 </select>
                             </div>
                         </div>
@@ -436,20 +492,20 @@
                                 <div class="form-check mt-4">
                                     <input type="checkbox" name="auto_generate" value="1" class="form-check-input" id="autoGenerate">
                                     <label class="form-check-label" for="autoGenerate">
-                                        Enable Auto Generation
+                                        Aktifkan Pembuatan Otomatis (Auto-Generate)
                                     </label>
                                 </div>
 
                                 <div class="form-check mt-3">
                                     <input type="checkbox" name="use_dynamic_naming" value="1" class="form-check-input" id="useDynamicNaming">
                                     <label class="form-check-label" for="useDynamicNaming">
-                                        <i class="ti ti-wand me-1"></i> Use Dynamic Naming
+                                        <i class="ti ti-wand me-1"></i> Gunakan Penamaan Dinamis
                                     </label>
-                                    <small class="form-text text-muted">Otomatis gunakan nama dengan tahun akademik dan semester</small>
+                                    <small class="form-text text-muted">Otomatis sertakan tahun akademik dan semester pada nama tagihan</small>
                                 </div>
 
                                 <div class="mt-3" id="dynamicNamingOptions" style="display: none;">
-                                    <label class="form-label">Dynamic Naming Pattern</label>
+                                    <label class="form-label">Pola Penamaan Dinamis</label>
                                     <select name="dynamic_naming_pattern" class="form-select" id="dynamicNamingPattern">
                                         <option value="{template_name} - {academic_year} {semester_type}">SPP Semester - 2024/2025 Ganjil</option>
                                         <option value="{template_name} {academic_year} ({semester_type})">SPP Semester 2024/2025 (Ganjil)</option>
@@ -462,7 +518,7 @@
                                     <div class="mt-2">
                                         <small class="text-info">
                                             <i class="ti ti-info-circle me-1"></i>
-                                            Preview: <span id="namingPreview" class="fw-bold text-primary">SPP Semester - 2024/2025 Ganjil</span>
+                                            Pratinjau: <span id="namingPreview" class="fw-bold text-primary">SPP Semester - 2024/2025 Ganjil</span>
                                         </small>
                                     </div>
                                 </div>
@@ -473,7 +529,7 @@
 
                     <!-- Modifiers Section -->
                     <div class="mb-3">
-                        <label class="form-label">Amount Modifiers</label>
+                        <label class="form-label">Penyesuaian Biaya Tambahan / Diskon (Modifiers)</label>
                         <div id="modifiersContainer">
                             <div class="modifier-item border rounded p-3 mb-2" style="display: none;" id="modifierTemplate">
                                 <div class="row">
@@ -606,7 +662,6 @@
 @endsection
 
 <!-- Add SweetAlert2 JS -->
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
 <script type="text/javascript">
 // Preload form data for JavaScript access
@@ -619,6 +674,169 @@ window.formData = {
 function getCSRFToken() {
     var metaTag = document.querySelector('meta[name="csrf-token"]');
     return metaTag ? metaTag.getAttribute('content') : '';
+}
+
+// ==========================================
+// DUE DATE FORMULA FUNCTIONS (PRESET & CUSTOM)
+// ==========================================
+function handleDueDateChange(prefix) {
+    var presetSelect = document.getElementById(prefix + 'DueDatePreset');
+    var customBox = document.getElementById(prefix + 'DueDateCustomBox');
+    var hiddenInput = document.getElementById(prefix + 'DueDateFormulaHidden');
+    if (!presetSelect || !customBox || !hiddenInput) return;
+
+    if (presetSelect.value === 'custom') {
+        customBox.style.display = 'block';
+        updateCustomFormula(prefix);
+    } else {
+        customBox.style.display = 'none';
+        hiddenInput.value = presetSelect.value;
+    }
+}
+
+function updateCustomFormula(prefix) {
+    var countInput = document.getElementById(prefix + 'CustomCount');
+    var unitSelect = document.getElementById(prefix + 'CustomUnit');
+    var baseSelect = document.getElementById(prefix + 'CustomBase');
+    var hiddenInput = document.getElementById(prefix + 'DueDateFormulaHidden');
+    var badge = document.getElementById(prefix + 'CustomBadge');
+    var formulaCode = document.getElementById(prefix + 'CustomFormulaCode');
+
+    if (!countInput || !unitSelect || !baseSelect || !hiddenInput) return;
+
+    var count = parseInt(countInput.value) || 1;
+    if (count < 1) count = 1;
+    var unit = unitSelect.value; // 'days', 'weeks', 'months'
+    var base = baseSelect.value; // 'now', 'semester_start'
+
+    var formula = base + ' + ' + count + ' ' + unit;
+    hiddenInput.value = formula;
+
+    var unitLabel = 'hari';
+    if (unit === 'weeks') unitLabel = 'minggu';
+    else if (unit === 'months') unitLabel = 'bulan';
+
+    var baseLabel = (base === 'semester_start') ? 'setelah awal semester' : 'dari sekarang';
+    var displayText = count + ' ' + unitLabel + ' ' + baseLabel;
+
+    if (badge) badge.innerText = displayText;
+    if (formulaCode) formulaCode.innerText = formula;
+}
+
+function generateDueDateSelectorHtml(prefix, currentFormula) {
+    currentFormula = currentFormula || 'semester_start + 30 days';
+
+    var presets = [
+        { group: 'Setelah Awal Semester', options: [
+            { val: 'semester_start + 3 weeks', label: '3 minggu setelah awal semester' },
+            { val: 'semester_start + 6 weeks', label: '6 minggu setelah awal semester' },
+            { val: 'semester_start + 30 days', label: '30 hari setelah awal semester' },
+            { val: 'semester_start + 45 days', label: '45 hari setelah awal semester' },
+            { val: 'semester_start + 1 month', label: '1 bulan setelah awal semester' },
+            { val: 'semester_start + 2 months', label: '2 bulan setelah awal semester' }
+        ]},
+        { group: 'Dari Sekarang (Saat Tagihan Dibuat)', options: [
+            { val: 'now + 14 days', label: '14 hari dari sekarang' },
+            { val: 'now + 3 weeks', label: '3 minggu dari sekarang' },
+            { val: 'now + 6 weeks', label: '6 minggu dari sekarang' },
+            { val: 'now + 30 days', label: '30 hari dari sekarang' },
+            { val: 'now + 60 days', label: '60 hari dari sekarang' },
+            { val: 'now + 1 month', label: '1 bulan dari sekarang' },
+            { val: 'now + 2 months', label: '2 bulan dari sekarang' }
+        ]},
+        { group: 'Opsi Lainnya', options: [
+            { val: 'no_due_date', label: 'Tidak ada tempo' },
+            { val: 'custom', label: 'Kustom Sendiri... (Tentukan Hari / Minggu / Bulan)' }
+        ]}
+    ];
+
+    var isPreset = false;
+    for (var g = 0; g < presets.length; g++) {
+        for (var o = 0; o < presets[g].options.length; o++) {
+            if (presets[g].options[o].val === currentFormula) {
+                isPreset = true;
+                break;
+            }
+        }
+        if (isPreset) break;
+    }
+
+    var customCount = 3;
+    var customUnit = 'weeks';
+    var customBase = 'now';
+
+    if (!isPreset && currentFormula && currentFormula !== 'no_due_date') {
+        var parts = currentFormula.split('+');
+        if (parts.length === 2) {
+            var b = parts[0].trim();
+            if (b === 'semester_start' || b === 'now') customBase = b;
+
+            var match = parts[1].trim().match(/^(\d+)\s*(days?|weeks?|months?)$/i);
+            if (match) {
+                customCount = parseInt(match[1]) || 3;
+                var u = match[2].toLowerCase();
+                if (u.indexOf('week') !== -1) customUnit = 'weeks';
+                else if (u.indexOf('month') !== -1) customUnit = 'months';
+                else customUnit = 'days';
+            }
+        }
+    }
+
+    var selectedPreset = isPreset ? currentFormula : 'custom';
+    var isCustomBoxVisible = !isPreset;
+
+    var html = '<select id="' + prefix + 'DueDatePreset" class="form-select" onchange="handleDueDateChange(\'' + prefix + '\')">';
+    for (var g = 0; g < presets.length; g++) {
+        html += '<optgroup label="' + presets[g].group + '">';
+        for (var o = 0; o < presets[g].options.length; o++) {
+            var opt = presets[g].options[o];
+            var sel = (opt.val === selectedPreset) ? ' selected' : '';
+            html += '<option value="' + opt.val + '"' + sel + '>' + opt.label + '</option>';
+        }
+        html += '</optgroup>';
+    }
+    html += '</select>';
+
+    html += '<input type="hidden" name="due_date_formula" id="' + prefix + 'DueDateFormulaHidden" value="' + currentFormula + '">';
+
+    var unitLabel = (customUnit === 'weeks') ? 'minggu' : (customUnit === 'months' ? 'bulan' : 'hari');
+    var baseLabel = (customBase === 'semester_start') ? 'setelah awal semester' : 'dari sekarang';
+    var previewDisplay = customCount + ' ' + unitLabel + ' ' + baseLabel;
+
+    html += '<div id="' + prefix + 'DueDateCustomBox" class="p-3 border rounded mt-2" style="display: ' + (isCustomBoxVisible ? 'block' : 'none') + '; background-color: rgba(var(--tblr-body-color-rgb, 125, 125, 125), 0.04);">' +
+        '<div class="d-flex align-items-center justify-content-between mb-2">' +
+            '<label class="form-label fw-bold small text-primary mb-0">' +
+                '<i class="fas fa-sliders-h me-1"></i> Pengaturan Jatuh Tempo Kustom' +
+            '</label>' +
+            '<span class="badge bg-primary-lt small" id="' + prefix + 'CustomBadge">' + previewDisplay + '</span>' +
+        '</div>' +
+        '<div class="row g-2 align-items-center">' +
+            '<div class="col-4">' +
+                '<label class="small text-muted mb-1 d-block">Jumlah</label>' +
+                '<input type="number" id="' + prefix + 'CustomCount" class="form-control form-control-sm" value="' + customCount + '" min="1" max="365" oninput="updateCustomFormula(\'' + prefix + '\')">' +
+            '</div>' +
+            '<div class="col-4">' +
+                '<label class="small text-muted mb-1 d-block">Satuan</label>' +
+                '<select id="' + prefix + 'CustomUnit" class="form-select form-select-sm" onchange="updateCustomFormula(\'' + prefix + '\')">' +
+                    '<option value="days"' + (customUnit === 'days' ? ' selected' : '') + '>Hari</option>' +
+                    '<option value="weeks"' + (customUnit === 'weeks' ? ' selected' : '') + '>Minggu</option>' +
+                    '<option value="months"' + (customUnit === 'months' ? ' selected' : '') + '>Bulan</option>' +
+                '</select>' +
+            '</div>' +
+            '<div class="col-4">' +
+                '<label class="small text-muted mb-1 d-block">Dihitung Dari</label>' +
+                '<select id="' + prefix + 'CustomBase" class="form-select form-select-sm" onchange="updateCustomFormula(\'' + prefix + '\')">' +
+                    '<option value="now"' + (customBase === 'now' ? ' selected' : '') + '>Sekarang (Dibuat)</option>' +
+                    '<option value="semester_start"' + (customBase === 'semester_start' ? ' selected' : '') + '>Awal Semester</option>' +
+                '</select>' +
+            '</div>' +
+        '</div>' +
+        '<small class="text-muted d-block mt-2">' +
+            'Formula tersimpan: <code id="' + prefix + 'CustomFormulaCode">' + currentFormula + '</code>' +
+        '</small>' +
+    '</div>';
+
+    return html;
 }
 
 // Function to close modal
@@ -779,6 +997,7 @@ function viewTemplate(templateId) {
                     '<h6>Detail Keuangan</h6>' +
                     '<table class="table table-sm">' +
                         '<tr><td><strong>Jumlah Dasar:</strong></td><td>Rp ' + (template.amount_formula && template.amount_formula.base_amount ? template.amount_formula.base_amount.toLocaleString('id-ID') : '0') + '</td></tr>' +
+                        '<tr><td><strong>Jatuh Tempo:</strong></td><td><span class="badge bg-primary-lt">' + (template.due_date_formula_display || template.due_date_formula || 'Tidak ada tempo') + '</span></td></tr>' +
                         '<tr><td><strong>Masa Tenggang:</strong></td><td>' + template.grace_period_days + ' hari</td></tr>' +
                         '<tr><td><strong>Auto Generate:</strong></td><td>' + (template.auto_generate ? '<span class="badge bg-success">Ya</span>' : '<span class="badge bg-secondary">Tidak</span>') + '</td></tr>' +
                         '<tr><td><strong>Jumlah Penggunaan:</strong></td><td>' + (template.tagihan_kuliah_groups_count || 0) + ' grup</td></tr>' +
@@ -859,27 +1078,22 @@ function editTemplate(templateId) {
             '<div class="row">' +
                 '<div class="col-md-6">' +
                     '<div class="mb-3">' +
-                        '<label class="form-label">Base Amount *</label>' +
+                        '<label class="form-label">Nominal Dasar (Rp) *</label>' +
                         '<input type="number" name="base_amount" class="form-control" value="' + (template.amount_formula && template.amount_formula.base_amount ? template.amount_formula.base_amount : 0) + '" min="0" required>' +
                     '</div>' +
                 '</div>' +
                 '<div class="col-md-6">' +
                     '<div class="mb-3">' +
-                        '<label class="form-label">Grace Period (hari) *</label>' +
+                        '<label class="form-label">Masa Tenggang Pembayaran (Hari) *</label>' +
                         '<input type="number" name="grace_period_days" class="form-control" value="' + template.grace_period_days + '" min="0" max="365" required>' +
+                        '<small class="form-text text-muted">Kelonggaran hari setelah tanggal jatuh tempo sebelum status tagihan dinyatakan menunggak (overdue).</small>' +
                     '</div>' +
                 '</div>' +
             '</div>' +
             
             '<div class="mb-3">' +
-                '<label class="form-label">Due Date Formula *</label>' +
-                '<select name="due_date_formula" class="form-select" required>' +
-                    '<option value="semester_start + 30 days" ' + (template.due_date_formula === 'semester_start + 30 days' ? 'selected' : '') + '>30 hari setelah awal semester</option>' +
-                    '<option value="semester_start + 45 days" ' + (template.due_date_formula === 'semester_start + 45 days' ? 'selected' : '') + '>45 hari setelah awal semester</option>' +
-                    '<option value="now + 30 days" ' + (template.due_date_formula === 'now + 30 days' ? 'selected' : '') + '>30 hari dari sekarang</option>' +
-                    '<option value="now + 60 days" ' + (template.due_date_formula === 'now + 60 days' ? 'selected' : '') + '>60 hari dari sekarang</option>' +
-                    '<option value="no_due_date" ' + (template.due_date_formula === 'no_due_date' ? 'selected' : '') + '>Tidak ada tempo</option>' +
-                '</select>' +
+                '<label class="form-label">Formula Tanggal Jatuh Tempo *</label>' +
+                generateDueDateSelectorHtml('edit', template.due_date_formula) +
             '</div>' +
             
             '<div class="row">' +
@@ -930,7 +1144,7 @@ function editTemplate(templateId) {
                 '</div>' +
                 '<div class="col-md-6">' +
                     '<div class="mb-3">' +
-                        '<label class="form-label">Generation Trigger *</label>' +
+                        '<label class="form-label">Pemicu Pembuatan Tagihan *</label>' +
                         '<select name="generation_trigger" class="form-select" required>' +
                             '<option value="manual" ' + (template.generation_trigger === 'manual' ? 'selected' : '') + '>Manual</option>' +
                             '<option value="semester_start" ' + (template.generation_trigger === 'semester_start' ? 'selected' : '') + '>Awal Semester</option>' +
@@ -945,9 +1159,9 @@ function editTemplate(templateId) {
                     '<div class="mb-3">' +
                         '<label class="form-label">Status</label>' +
                         '<select name="status" class="form-select">' +
-                            '<option value="draft" ' + (template.status === 'draft' ? 'selected' : '') + '>Draft</option>' +
-                            '<option value="active" ' + (template.status === 'active' ? 'selected' : '') + '>Active</option>' +
-                            '<option value="inactive" ' + (template.status === 'inactive' ? 'selected' : '') + '>Inactive</option>' +
+                            '<option value="draft" ' + (template.status === 'draft' ? 'selected' : '') + '>Draf</option>' +
+                            '<option value="active" ' + (template.status === 'active' ? 'selected' : '') + '>Aktif</option>' +
+                            '<option value="inactive" ' + (template.status === 'inactive' ? 'selected' : '') + '>Nonaktif</option>' +
                         '</select>' +
                     '</div>' +
                 '</div>' +
@@ -955,17 +1169,17 @@ function editTemplate(templateId) {
                     '<div class="mb-3">' +
                         '<div class="form-check mt-4">' +
                             '<input type="checkbox" name="auto_generate" value="1" class="form-check-input" id="editAutoGenerate" ' + (template.auto_generate ? 'checked' : '') + '>' +
-                            '<label class="form-check-label" for="editAutoGenerate">Enable Auto Generation</label>' +
+                            '<label class="form-check-label" for="editAutoGenerate">Aktifkan Pembuatan Otomatis</label>' +
                         '</div>' +
                         '<div class="form-check mt-3">' +
                             '<input type="checkbox" name="use_dynamic_naming" value="1" class="form-check-input" id="editUseDynamicNaming" ' + (template.use_dynamic_naming ? 'checked' : '') + '>' +
                             '<label class="form-check-label" for="editUseDynamicNaming">' +
-                                '<i class="ti ti-wand me-1"></i> Use Dynamic Naming' +
+                                '<i class="ti ti-wand me-1"></i> Gunakan Penamaan Dinamis' +
                             '</label>' +
                             '<small class="form-text text-muted">Otomatis gunakan nama dengan tahun akademik dan semester</small>' +
                         '</div>' +
                         '<div class="mt-3" id="editDynamicNamingOptions" style="display: ' + (template.use_dynamic_naming ? 'block' : 'none') + ';">' +
-                            '<label class="form-label">Dynamic Naming Pattern</label>' +
+                            '<label class="form-label">Pola Penamaan Dinamis</label>' +
                             '<select name="dynamic_naming_pattern" class="form-select" id="editDynamicNamingPattern">' +
                                 '<option value="{template_name} - {academic_year} {semester_type}" ' + (template.dynamic_naming_pattern === '{template_name} - {academic_year} {semester_type}' ? 'selected' : '') + '>SPP Semester - 2024/2025 Ganjil</option>' +
                                 '<option value="{template_name} {academic_year} ({semester_type})" ' + (template.dynamic_naming_pattern === '{template_name} {academic_year} ({semester_type})' ? 'selected' : '') + '>SPP Semester 2024/2025 (Ganjil)</option>' +
@@ -988,7 +1202,7 @@ function editTemplate(templateId) {
             
             // Add Modifiers Section for Edit
             '<div class="mb-3">' +
-                '<label class="form-label">Amount Modifiers</label>' +
+                '<label class="form-label">Penyesuaian Biaya Tambahan / Diskon (Modifiers)</label>' +
                 '<div id="editModifiersContainer">' +
                     '<div class="modifier-item border rounded p-3 mb-2" style="display: none;" id="editModifierTemplate">' +
                         '<div class="row">' +
@@ -1784,5 +1998,123 @@ function updateEditNamingPreview() {
             .replace('{student_semester}', '5');
         previewSpan.textContent = preview;
     }
+}
+
+// Preview Sync Unbilled Students (Safe & Idempotent)
+function previewSyncUnbilled(templateId, templateName) {
+    Swal.fire({
+        title: 'Memeriksa Data...',
+        text: 'Sedang memeriksa mahasiswa yang belum memiliki tagihan...',
+        allowOutsideClick: false,
+        didOpen: () => Swal.showLoading()
+    });
+
+    fetch('/keuangan/billing-templates/' + templateId + '/preview-sync', {
+        method: 'GET',
+        headers: {
+            'X-CSRF-TOKEN': getCSRFToken(),
+            'Accept': 'application/json'
+        }
+    })
+    .then(function(res) { return res.json(); })
+    .then(function(data) {
+        if (!data.success) {
+            Swal.fire('Error', data.message || 'Gagal memuat data preview', 'error');
+            return;
+        }
+
+        var p = data.data;
+        if (p.total_unbilled === 0) {
+            Swal.fire({
+                icon: 'info',
+                title: 'Semua Mahasiswa Sudah Bertagihan',
+                text: 'Tidak ada mahasiswa aktif yang belum memiliki tagihan untuk template ini di tahun akademik ' + p.tahun_akademik + '.'
+            });
+            return;
+        }
+
+        var html = '<div class="text-start" style="font-size: 0.9rem;">' +
+            '<div class="alert alert-info py-2 mb-3">' +
+                '<strong>Template:</strong> ' + p.template.name + '<br>' +
+                '<strong>Tahun Akademik:</strong> ' + p.tahun_akademik +
+            '</div>' +
+            '<div class="row g-2 mb-3 text-center">' +
+                '<div class="col-4">' +
+                    '<div class="p-2 border rounded bg-light text-dark">' +
+                        '<div class="fw-bold fs-4">' + p.regular_count + '</div>' +
+                        '<small class="text-muted">Reguler (Penuh)</small>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="col-4">' +
+                    '<div class="p-2 border rounded bg-warning-lt text-warning">' +
+                        '<div class="fw-bold fs-4">' + p.beasiswa_partial_count + '</div>' +
+                        '<small class="text-dark">Beasiswa Parsial</small>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="col-4">' +
+                    '<div class="p-2 border rounded bg-success-lt text-success">' +
+                        '<div class="fw-bold fs-4">' + p.beasiswa_full_count + '</div>' +
+                        '<small class="text-dark">Beasiswa 100% (Lunas)</small>' +
+                    '</div>' +
+                '</div>' +
+            '</div>' +
+            '<p class="mb-2">Ditemukan <strong>' + p.total_unbilled + ' mahasiswa</strong> yang belum memiliki tagihan. Apakah Anda ingin menerbitkan tagihannya sekarang?</p>' +
+            '<div class="alert alert-warning py-1 small mb-0">' +
+                '<i class="ti ti-shield-check me-1"></i> Sistem memiliki proteksi anti-duplikasi: Mahasiswa yang sudah punya tagihan tidak akan diduplikasi.' +
+            '</div>' +
+        '</div>';
+
+        Swal.fire({
+            title: 'Sinkronisasi Tagihan Mahasiswa Baru',
+            html: html,
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: '⚡ Terbitkan Tagihan Sekarang',
+            cancelButtonText: 'Batal',
+            confirmButtonColor: '#206bc4',
+            width: '600px'
+        }).then(function(result) {
+            if (result.isConfirmed) {
+                executeSyncUnbilled(templateId);
+            }
+        });
+    })
+    .catch(function(err) {
+        Swal.fire('Error', err.message, 'error');
+    });
+}
+
+function executeSyncUnbilled(templateId) {
+    Swal.fire({
+        title: 'Menerbitkan Tagihan...',
+        text: 'Mohon tunggu, proses pembuatan tagihan sedang berlangsung...',
+        allowOutsideClick: false,
+        didOpen: () => Swal.showLoading()
+    });
+
+    fetch('/keuangan/billing-templates/' + templateId + '/sync-unbilled', {
+        method: 'POST',
+        headers: {
+            'X-CSRF-TOKEN': getCSRFToken(),
+            'Accept': 'application/json'
+        }
+    })
+    .then(function(res) { return res.json(); })
+    .then(function(data) {
+        if (data.success) {
+            Swal.fire({
+                icon: 'success',
+                title: 'Berhasil!',
+                text: data.message
+            }).then(function() {
+                location.reload();
+            });
+        } else {
+            Swal.fire('Gagal', data.message || 'Gagal menerbitkan tagihan', 'error');
+        }
+    })
+    .catch(function(err) {
+        Swal.fire('Error', err.message, 'error');
+    });
 }
 </script>

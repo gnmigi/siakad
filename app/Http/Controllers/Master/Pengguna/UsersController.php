@@ -20,7 +20,7 @@ class UsersController extends Controller
     public function renderUsers()
     {
         $user = Auth::user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Master";
         $data['pages'] = "Pengguna";
@@ -35,7 +35,7 @@ class UsersController extends Controller
     public function viewUsers($code)
     {
         $user = Auth::user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Master";
         $data['pages'] = "Detail Pengguna";
@@ -128,9 +128,9 @@ class UsersController extends Controller
                 'numb_staff' => 'nullable|string|max:20'
             ]);
 
-            $request->validate($rules);
+            $validatedData = $request->validate($rules);
 
-            $updateData = $request->except(['_token', '_method', 'photo']);
+            $updateData = \Illuminate\Support\Arr::except($validatedData, ['photo']);
             
             // Handle photo upload
             if ($request->hasFile('photo')) {

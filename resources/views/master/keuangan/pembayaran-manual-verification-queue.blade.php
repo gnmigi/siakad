@@ -98,6 +98,7 @@ const VERIFICATION_DATA_URL_FALLBACK = `${window.location.origin}/keuangan/pemba
 const VERIFICATION_SHOW_URL_BASE = "{{ url('keuangan/pembayaran-manual') }}";
 const APPROVE_URL_TEMPLATE = "{{ url('keuangan/pembayaran-manual/verifikasi/__ID__/approve') }}";
 const REJECT_URL_TEMPLATE = "{{ url('keuangan/pembayaran-manual/verifikasi/__ID__/reject') }}";
+const RESEND_WA_URL_TEMPLATE = "{{ url('keuangan/pembayaran-manual/verifikasi/__ID__/resend-wa') }}";
 const CSRF_TOKEN = "{{ csrf_token() }}";
 
 let currentPage = 1;
@@ -159,6 +160,15 @@ function renderRows(items) {
             ? `<a href="${VERIFICATION_SHOW_URL_BASE}/${item.transaction_id}" class="text-decoration-none">${escapeHtml(item.transaction_code)}</a>`
             : '-';
 
+        const resendWaHtml = `
+                <form action="${RESEND_WA_URL_TEMPLATE.replace('__ID__', item.id)}" method="POST" class="mt-2">
+                    <input type="hidden" name="_token" value="${CSRF_TOKEN}">
+                    <button class="btn btn-sm btn-outline-info w-100" type="submit" title="Kirim ulang notifikasi beserta struk ke WA Admin Keuangan">
+                        <i class="fab fa-whatsapp me-1"></i> Kirim Ulang Notifikasi
+                    </button>
+                </form>
+        `;
+
         const aksiHtml = isPending
             ? `
                 <form action="${APPROVE_URL_TEMPLATE.replace('__ID__', item.id)}" method="POST" class="mb-2">
@@ -171,8 +181,9 @@ function renderRows(items) {
                     <input type="text" name="reason" class="form-control form-control-sm mb-2" placeholder="Alasan tolak" required>
                     <button class="btn btn-sm btn-danger w-100" type="submit">Tolak</button>
                 </form>
+                ${resendWaHtml}
             `
-            : `<div class="text-muted small">Sudah diproses</div>`;
+            : `<div class="text-muted small">Sudah diproses</div>${resendWaHtml}`;
 
         return `
             <tr>

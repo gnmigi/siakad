@@ -172,7 +172,7 @@
         letter-spacing: 0.5px;
         box-shadow: 0 2px 10px rgba(79, 70, 229, 0.3);
         border: 2px solid transparent;
-        transition: all 0.3s ease;
+        transition: transform 0.3s ease, opacity 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease;
     }
     
     /* Dark mode category styling */
@@ -298,7 +298,7 @@
         text-decoration: none;
         color: #374151;
         font-weight: 500;
-        transition: all 0.2s ease;
+        transition: transform 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
         font-size: 0.9rem;
     }
     
@@ -368,7 +368,7 @@
         border-radius: 0.75rem;
         text-decoration: none;
         color: #374151;
-        transition: all 0.3s ease;
+        transition: transform 0.3s ease, opacity 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease;
         border: 1px solid #e5e7eb;
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
     }
@@ -454,7 +454,7 @@
         display: inline-flex;
         align-items: center;
         gap: 0.5rem;
-        transition: all 0.3s ease;
+        transition: transform 0.3s ease, opacity 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease;
         border: none;
         box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
     }
@@ -475,7 +475,7 @@
         display: inline-flex;
         align-items: center;
         gap: 0.5rem;
-        transition: all 0.3s ease;
+        transition: transform 0.3s ease, opacity 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease;
         border: none;
     }
     
@@ -566,7 +566,7 @@
                             </span>
                         </div>
                         @if($pengumuman->photo)
-                            <img src="{{ asset('storage/images/pengumuman/' . $pengumuman->photo) }}" alt="{{ $pengumuman->name }}" class="article-image" />
+                            <img loading="lazy" decoding="async" src="{{ asset('storage/images/pengumuman/' . $pengumuman->photo) }}" alt="{{ $pengumuman->name }}" class="article-image" />
                         @endif
                     </header>
                     

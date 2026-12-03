@@ -7,9 +7,9 @@
 
 @if($terminalStatus['status'] === 'terminal')
     <div class="alert alert-danger d-flex align-items-center" role="alert">
-        <i class="fas fa-ban me-2"></i>
+        <i class="fas fa-lock me-2"></i>
         <div>
-            <strong>Status Terminal:</strong> {{ $terminalStatus['message'] }}
+            <strong>Akun Dibekukan:</strong> {{ $terminalStatus['message'] }}
             @if(isset($terminalStatus['terminal_info']['reason']))
                 <br><small>{{ $terminalStatus['terminal_info']['reason'] }}</small>
             @endif

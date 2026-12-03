@@ -86,7 +86,7 @@ class SyncPendingPayments extends Command
                             'sync_reason' => 'Automatic sync for settled transaction'
                         ]);
                         
-                        $webhookResult = $gatewayService->handleWebhook($webhookData);
+                        $webhookResult = $gatewayService->handleWebhook($webhookData, true);
                         
                         if ($webhookResult['success']) {
                             $this->info("  ✅ Synced successfully");

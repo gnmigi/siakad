@@ -10,7 +10,7 @@ class GelombangPendaftaranController extends Controller
 {
     public function index()
     {
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = 'master.';
         $data['menus'] = 'PMB';
         $data['pages'] = 'GelombangPendaftaran';

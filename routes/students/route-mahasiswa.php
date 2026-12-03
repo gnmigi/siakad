@@ -19,6 +19,15 @@ use App\Http\Controllers\Private\Mahasantri\KhsController;
 // Mahasantri Routes (Require Authentication)
 Route::prefix('mahasiswa')->name('mahasiswa.')->group(function () {
     Route::middleware(['mhs.access'])->group(function () {
+        // Root Mahasiswa Redirect to Dashboard
+        Route::get('/', function() {
+            return redirect()->route('mahasiswa.dashboard-render');
+        });
+
+        // Force Change Password (setelah admin reset password)
+        Route::get('/force-change-password', [RootController::class, 'renderForceChangePassword'])->name('force-change-password');
+        Route::post('/force-change-password', [RootController::class, 'handleForceChangePassword'])->name('force-change-password.post');
+
         // Dashboard
         Route::get('/dashboard', [RootController::class, 'renderDashboard'])->name('dashboard-render');
         
@@ -55,6 +64,36 @@ Route::prefix('mahasiswa')->name('mahasiswa.')->group(function () {
         // Status Kelulusan Routes
         Route::prefix('kelulusan')->name('kelulusan.')->group(function () {
             Route::get('/', [KhsController::class, 'kelulusan'])->name('index');
+        });
+        
+        // Layanan Surat Mahasiswa (Surat Aktif Kuliah dsb)
+        Route::prefix('surat')->name('surat.')->group(function () {
+            Route::get('/', [\App\Http\Controllers\Private\Mahasantri\SuratMahasiswaController::class, 'index'])->name('index');
+            Route::post('/download-aktif-kuliah', [\App\Http\Controllers\Private\Mahasantri\SuratMahasiswaController::class, 'downloadAktifKuliah'])->name('download-aktif-kuliah');
+            Route::get('/redownload/{id}', [\App\Http\Controllers\Private\Mahasantri\SuratMahasiswaController::class, 'reDownload'])->name('redownload');
+        });
+
+        // Pengajuan Cuti Akademik Mahasiswa
+        Route::prefix('cuti')->name('cuti.')->group(function () {
+            Route::get('/', [\App\Http\Controllers\Private\Mahasantri\CutiMahasiswaController::class, 'index'])->name('index');
+            Route::post('/', [\App\Http\Controllers\Private\Mahasantri\CutiMahasiswaController::class, 'store'])->name('store');
+            Route::delete('/{id}/batalkan', [\App\Http\Controllers\Private\Mahasantri\CutiMahasiswaController::class, 'batalkan'])->name('batalkan');
+            Route::get('/{id}/download-surat', [\App\Http\Controllers\Private\Mahasantri\CutiMahasiswaController::class, 'downloadSurat'])->name('download-surat');
+        });
+
+        // Risalah Ilmiah / Tugas Akhir & Munaqasyah Mahasantri
+        Route::prefix('tugas-akhir')->name('tugas-akhir.')->group(function () {
+            Route::get('/', [\App\Http\Controllers\Private\Mahasantri\TugasAkhirMahasiswaController::class, 'index'])->name('index');
+            Route::get('/cek-kemiripan', [\App\Http\Controllers\Private\Mahasantri\TugasAkhirMahasiswaController::class, 'cekKemiripanJudul'])->name('cek-kemiripan');
+            Route::get('/pustaka-judul', [\App\Http\Controllers\Private\Mahasantri\TugasAkhirMahasiswaController::class, 'pustakaJudul'])->name('pustaka-judul');
+            Route::post('/ajukan-judul', [\App\Http\Controllers\Private\Mahasantri\TugasAkhirMahasiswaController::class, 'ajukanJudul'])->name('ajukan-judul');
+            Route::delete('/batalkan/{id}', [\App\Http\Controllers\Private\Mahasantri\TugasAkhirMahasiswaController::class, 'batalkan'])->name('batalkan');
+            Route::post('/bimbingan', [\App\Http\Controllers\Private\Mahasantri\TugasAkhirMahasiswaController::class, 'storeBimbingan'])->name('bimbingan.store');
+            Route::post('/daftar-sidang', [\App\Http\Controllers\Private\Mahasantri\TugasAkhirMahasiswaController::class, 'daftarSidang'])->name('daftar-sidang');
+            Route::get('/cetak-lembar-persetujuan', [\App\Http\Controllers\Private\Mahasantri\TugasAkhirMahasiswaController::class, 'downloadLembarPersetujuan'])->name('cetak-lembar-persetujuan');
+            Route::get('/cetak-formulir-pendaftaran', [\App\Http\Controllers\Private\Mahasantri\TugasAkhirMahasiswaController::class, 'downloadFormulirPendaftaran'])->name('cetak-formulir-pendaftaran');
+            Route::get('/cetak-kartu-bimbingan', [\App\Http\Controllers\Private\Mahasantri\TugasAkhirMahasiswaController::class, 'downloadKartuBimbingan'])->name('cetak-kartu-bimbingan');
+            Route::get('/download-kartu-bimbingan', [\App\Http\Controllers\Private\Mahasantri\TugasAkhirMahasiswaController::class, 'downloadKartuBimbingan'])->name('download-kartu-bimbingan');
         });
         
         // Payment Routes

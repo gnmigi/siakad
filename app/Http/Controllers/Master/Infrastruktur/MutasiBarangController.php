@@ -21,7 +21,7 @@ class MutasiBarangController extends Controller
     public function renderMutasiBarang()
     {
         $user = Auth::user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Master";
         $data['pages'] = "Mutasi Barang";

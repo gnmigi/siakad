@@ -26,9 +26,13 @@
                         </p>
                         <p class="text-primary fw-bold mb-0">{{ $email }}</p>
                         
-                        <div class="countdown-info mt-3">
+                        @php
+                            $expiresAtMs = isset($status['expires_at']) ? \Carbon\Carbon::parse($status['expires_at'])->timestamp * 1000 : null;
+                            $remSec = isset($status['time_remaining']) ? max(0, (int)$status['time_remaining']) : 600;
+                        @endphp
+                        <div class="countdown-info mt-3" style="{{ $remSec <= 0 ? 'display: none;' : '' }}">
                             <small class="text-muted">
-                                Sisa waktu: <span id="countdown" class="text-primary fw-bold">10 menit</span>
+                                Sisa waktu: <span id="countdown" class="text-primary fw-bold">{{ floor($remSec / 60) }} menit {{ str_pad($remSec % 60, 2, '0', STR_PAD_LEFT) }} detik</span>
                             </small>
                         </div>
                     </div>
@@ -45,7 +49,7 @@
                         </div>
                     @endif
 
-                    <form action="{{ route('auth.verify-reset-password') }}" method="POST" id="verifyForm">
+                    <form action="{{ route('auth.handle-verify-reset-password') }}" method="POST" id="verifyForm">
                         @csrf
                         <input type="hidden" name="email" value="{{ $email }}">
                         
@@ -109,7 +113,7 @@
                     </form>
 
                     <div class="text-center mt-3">
-                        <div class="resend-section" style="display: none;">
+                        <div class="resend-section" style="{{ $remSec <= 0 ? 'display: block;' : 'display: none;' }}">
                             <form action="{{ route('auth.resend-reset-code') }}" method="POST" class="d-inline">
                                 @csrf
                                 <input type="hidden" name="email" value="{{ $email }}">
@@ -157,7 +161,7 @@
     
     @media (min-width: 992px) {
         .login-half-bg {
-            border-radius: 20px 0 0 20px;
+            border-radius: 0;
         }
     }
     
@@ -221,15 +225,18 @@
     @media (max-width: 991.98px) {
         .login-container {
             flex-direction: column;
+            overflow-x: hidden;
+            min-height: auto;
         }
         
         .login-half-bg {
             position: relative;
             width: 100%;
-            height: 250px;
-            border-radius: 20px 20px 0 0;
-            box-shadow: none;
-            margin-top: 1rem;
+            height: 240px;
+            border-radius: 0 0 24px 24px;
+            box-shadow: 0 6px 18px rgba(0,0,0,0.15);
+            margin-top: 0 !important;
+            overflow: hidden;
         }
         
         .login-form-container {
@@ -259,7 +266,7 @@
     @media (max-width: 575.98px) {
         .login-half-bg {
             height: 200px;
-            border-radius: 15px 15px 0 0;
+            border-radius: 0 0 18px 18px;
         }
         
         .login-form-container {
@@ -286,23 +293,32 @@
 @section('custom-js')
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    // Countdown timer - Fixed calculation
-    let timeLeft = 600; // 10 minutes in seconds
+    // Countdown timer - synced with database expiry timestamp
+    const targetTime = {{ $expiresAtMs ? $expiresAtMs : 'null' }};
+    let timeLeft = targetTime ? Math.max(0, Math.floor((targetTime - Date.now()) / 1000)) : {{ $remSec }};
     const countdownElement = document.getElementById('countdown');
     const countdownContainer = document.querySelector('.countdown-info');
     const resendContainer = document.querySelector('.resend-section');
     
     function updateCountdown() {
+        if (targetTime) {
+            timeLeft = Math.max(0, Math.floor((targetTime - Date.now()) / 1000));
+        }
         if (timeLeft <= 0) {
-            countdownContainer.style.display = 'none';
-            resendContainer.style.display = 'block';
+            if (countdownContainer) countdownContainer.style.display = 'none';
+            if (resendContainer) resendContainer.style.display = 'block';
+            if (typeof countdownInterval !== 'undefined') clearInterval(countdownInterval);
             return;
         }
         
         const minutes = Math.floor(timeLeft / 60);
         const seconds = timeLeft % 60;
-        countdownElement.textContent = `${minutes} menit ${seconds.toString().padStart(2, '0')} detik`;
-        timeLeft--;
+        if (countdownElement) {
+            countdownElement.textContent = `${minutes} menit ${seconds.toString().padStart(2, '0')} detik`;
+        }
+        if (!targetTime) {
+            timeLeft--;
+        }
     }
     
     // Update countdown every second

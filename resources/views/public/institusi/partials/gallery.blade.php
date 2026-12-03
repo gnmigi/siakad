@@ -257,7 +257,7 @@ function viewGallery(code) {
                     <div class="row g-0">
                         <div class="col-lg-8">
                             <div class="position-relative" style="height: 80vh; background: #f8f9fa;">
-                                <img src="${item.photo ? '/storage/images/galeri/' + item.photo : '/storage/images/galeri/default.jpg'}" 
+                                <img loading="lazy" decoding="async" src="${item.photo ? '/storage/images/galeri/' + item.photo : '/storage/images/galeri/default.jpg'}" 
                                      class="w-100 h-100" 
                                      alt="${item.name || 'Gallery Image'}"
                                      style="object-fit: contain; cursor: pointer;"

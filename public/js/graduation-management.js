@@ -29,7 +29,13 @@ function initializeGraduationManagement() {
 
         // Populate modal with selected students data
         populateBulkGraduationModal(selectedStudents);
-        $('#bulkGraduationModal').modal('show');
+        if (typeof showModalSafe === 'function') {
+            showModalSafe('bulkGraduationModal');
+        } else if (window.bootstrap && bootstrap.Modal) {
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('bulkGraduationModal')).show();
+        } else if ($.fn.modal) {
+            $('#bulkGraduationModal').modal('show');
+        }
     });
 
     // Bulk graduation form submission

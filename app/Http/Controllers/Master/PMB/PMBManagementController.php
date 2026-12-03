@@ -35,14 +35,14 @@ class PMBManagementController extends Controller
         ];
         
         $pages = 'Manajemen PMB';
-        $routeParts = explode('.', request()->route()->getName());
-        $validPrefixes = ['web-admin', 'akademik', 'finance', 'kemahasiswaan', 'it', 'library', 'umum', 'admisi'];
-        $prefix = (!empty($routeParts[0]) && in_array($routeParts[0], $validPrefixes))
-            ? $routeParts[0]
-            : (auth()->user() ? str_replace('.', '', auth()->user()->prefix) : 'web-admin');
+        $user = Auth::user();
+        $prefix = ($user && !empty($user->prefix)) 
+            ? str_replace('.', '', $user->prefix) 
+            : 'web-admin';
         $spref = $prefix . '.';
+        $webs = \App\Models\Pengaturan\WebSetting::getSettings();
         
-        return view('master.pmb.management-index', compact('periodes', 'jalurs', 'pendaftars', 'stats', 'pages', 'takas', 'spref'));
+        return view('master.pmb.management-index', compact('periodes', 'jalurs', 'pendaftars', 'stats', 'pages', 'takas', 'spref', 'webs'));
     }
 
     public function storePeriode(Request $request)
@@ -225,14 +225,14 @@ class PMBManagementController extends Controller
                 ->keyBy('requirement_id');
             
             $pages = 'Detail Calon Mahasiswa';
-            $routeParts = explode('.', request()->route()->getName());
-            $validPrefixes = ['web-admin', 'akademik', 'finance', 'kemahasiswaan', 'it', 'library', 'umum', 'admisi'];
-            $prefix = (!empty($routeParts[0]) && in_array($routeParts[0], $validPrefixes))
-                ? $routeParts[0]
-                : (auth()->user() ? str_replace('.', '', auth()->user()->prefix) : 'web-admin');
+            $user = Auth::user();
+            $prefix = ($user && !empty($user->prefix)) 
+                ? str_replace('.', '', $user->prefix) 
+                : 'web-admin';
             $spref = $prefix . '.';
+            $webs = \App\Models\Pengaturan\WebSetting::getSettings();
             
-            return view('master.pmb.pendaftar-detail', compact('pendaftar', 'requirements', 'uploads', 'pages', 'spref'));
+            return view('master.pmb.pendaftar-detail', compact('pendaftar', 'requirements', 'uploads', 'pages', 'spref', 'webs'));
         } catch (\Exception $e) {
             return redirect()->back()->with('error', 'Calon mahasiswa tidak ditemukan');
         }

@@ -69,7 +69,15 @@ class Pengumuman extends Model
     {
         parent::boot();
 
-        static::deleting(function ($pengumuman) {
+        $clearCache = function () {
+            \Illuminate\Support\Facades\Cache::forget('floating_announcement_active');
+            \Illuminate\Support\Facades\Cache::forget('homepage_public_data');
+            \Illuminate\Support\Facades\Cache::forget('camaba_header_notifications');
+        };
+
+        static::saved($clearCache);
+        static::deleted(function ($pengumuman) use ($clearCache) {
+            $clearCache();
             if ($pengumuman->attachments) {
                 foreach ($pengumuman->attachments as $attachment) {
                     if ($attachment['type'] === 'file' && isset($attachment['path'])) {

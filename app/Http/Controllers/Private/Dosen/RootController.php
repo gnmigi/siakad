@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 // USE MODELS
 use App\Models\Pengaturan\WebSetting;
@@ -22,15 +23,27 @@ use Intervention\Image\Drivers\Gd\Driver;
 
 class RootController extends Controller
 {
+    private function hasCachedTable(string $table): bool
+    {
+        return Cache::remember("schema_has_table_{$table}", 3600, function () use ($table) {
+            return DB::getSchemaBuilder()->hasTable($table);
+        });
+    }
+
     public function renderDashboard()
     {
         $user = Auth::guard('dosen')->user();
+
+        // Jika akun adalah Asisten Dosen (raw_type == 2), arahkan langsung ke dashboard khusus asdos
+        if ($user && ((int)($user->raw_type ?? 0) === 2 || (method_exists($user, 'isAsdos') && $user->isAsdos()))) {
+            return redirect()->route('asdos.dashboard-render');
+        }
         
         // Load mahasiswa bimbingan relationship
         if ($user) {
             $user = \App\Models\Dosen::with(['mahasiswaBimbingan.prodi', 'mahasiswaBimbingan.kelas'])->find($user->id);
         }
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Dashboard";
         $data['pages'] = "Dashboard Ustadz";
@@ -76,14 +89,14 @@ class RootController extends Controller
                 
                 if ($mataKuliahIds->count() > 0) {
                     // Cek dari KRS Detail Mahasiswa - gunakan krs_mahasiswa_id untuk mendapatkan mahasiswa_id yang unik
-                    if (DB::getSchemaBuilder()->hasTable('krs_detail_mahasiswa')) {
+                    if ($this->hasCachedTable('krs_detail_mahasiswa')) {
                         // Get unique mahasiswa IDs from KRS mahasiswa table
                         $krsIds = DB::table('krs_detail_mahasiswa')
                             ->whereIn('mata_kuliah_id', $mataKuliahIds)
                             ->pluck('krs_mahasiswa_id')
                             ->unique();
                         
-                        if (DB::getSchemaBuilder()->hasTable('krs_mahasiswa')) {
+                        if ($this->hasCachedTable('krs_mahasiswa')) {
                             $totalMahasantriSudahKRS = DB::table('krs_mahasiswa')
                                 ->whereIn('id', $krsIds)
                                 ->distinct('mahasiswa_id')
@@ -144,7 +157,7 @@ class RootController extends Controller
                 $hariIni = $hariIndonesia[$today] ?? 'Senin';
                 
                 $jadwalHariIni = collect();
-                if (DB::getSchemaBuilder()->hasTable('jadwal_kuliahs')) {
+                if ($this->hasCachedTable('jadwal_kuliahs')) {
                     try {
                         $jadwalHariIni = \App\Models\Akademik\JadwalKuliah::with(['mataKuliah', 'ruang'])
                             ->where('dosen_id', $user->id)
@@ -268,9 +281,9 @@ class RootController extends Controller
                         'has_pending_data' => $data['tugas_terbaru']->count() > 0 ? 'Yes' : 'No'
                     ],
                     'query_validation' => [
-                        'krs_table_exists' => DB::getSchemaBuilder()->hasTable('krs_detail_mahasiswa'),
-                        'nilai_table_exists' => DB::getSchemaBuilder()->hasTable('nilai_mahasiswa'),
-                        'mahasiswa_table_exists' => DB::getSchemaBuilder()->hasTable('mahasiswas')
+                        'krs_table_exists' => $this->hasCachedTable('krs_detail_mahasiswa'),
+                        'nilai_table_exists' => $this->hasCachedTable('nilai_mahasiswa'),
+                        'mahasiswa_table_exists' => $this->hasCachedTable('mahasiswas')
                     ]
                 ]);
                 
@@ -373,7 +386,7 @@ class RootController extends Controller
             }
 
             // Strategy 2: If no students found from program studi, try KRS (Course Registration System)
-            if ($mahasiswaWithNilai->isEmpty() && DB::getSchemaBuilder()->hasTable('krs_detail_mahasiswa')) {
+            if ($mahasiswaWithNilai->isEmpty() && $this->hasCachedTable('krs_detail_mahasiswa')) {
                 $mahasiswaWithNilai = DB::table('krs_detail_mahasiswa as kd')
                     ->join('krs_mahasiswa as km', 'kd.krs_mahasiswa_id', '=', 'km.id')
                     ->join('mahasiswas as m', 'km.mahasiswa_id', '=', 'm.id')
@@ -528,7 +541,7 @@ class RootController extends Controller
     public function renderProfile()
     {
         $user = Auth::guard('dosen')->user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Detail";
         $data['pages'] = "Profile Dosen";

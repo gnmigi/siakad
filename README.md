@@ -1,479 +1,194 @@
-<p align="center"><a href="https://siakad-pt.idev-fun.org" target="_blank"><img src="./public/logo.png" width="400" alt="Neco Siakad"></a></p>
+<p align="center"><a href="https://maalamin.ac.id" target="_blank"><img src="./public/logo.png" width="380" alt="SIAKAD Ma'had Aly"></a></p>
 
 <p align="center">
-<a href="changelog.md">Neco Siakad By Esec Academy | v2.0 - Changelogs</a>
-<br>
-<span>Latest Update: 13 Juni 2025</span>
+  <strong>SIAKAD (Sistem Informasi Akademik) Ma'had Aly</strong><br>
+  <a href="changelog.md"><strong>v2.2.0 - Changelog</strong></a> • 
+  <a href="docs/ARCHITECTURE.md">Arsitektur</a> • 
+  <a href="docs/NOTIFIKASI.md">Notifikasi In-App</a> • 
+  <a href="docs/WHATSAPP_BOT.md">WhatsApp Bot</a> • 
+  <a href="docs/DEPLOYMENT_HOSTINGER.md">Panduan Deployment</a>
+  <br>
+  <span>Rilis Pembaruan: Oktober 2026</span>
 </p>
 
 <p align="center">
-<a href="https://github.com/mjaya69703"><img src="https://img.shields.io/badge/github-%23121011.svg?style=for-the-badge&logo=github&logoColor=white" alt="GitHub"></a>
-<a href="https://facebook.com/kyouma052"><img src="https://img.shields.io/badge/Facebook-%231877F2.svg?style=for-the-badge&logo=Facebook&logoColor=white" alt="Facebook"></a>
-<a href="https://instagram.com/mjaya69703"><img src="https://img.shields.io/badge/Instagram-%23E4405F.svg?style=for-the-badge&logo=Instagram&logoColor=white" alt="Instagram"></a>
-<a href="mailto:mjaya69703@gmail.com"><img src="https://img.shields.io/badge/Gmail-D14836?style=for-the-badge&logo=gmail&logoColor=white" alt="Gmail"></a>
+  <img src="https://img.shields.io/badge/Laravel-10%2F12-FF2D20.svg?style=for-the-badge&logo=laravel&logoColor=white" alt="Laravel">
+  <img src="https://img.shields.io/badge/PHP-8.3%2B-777BB4.svg?style=for-the-badge&logo=php&logoColor=white" alt="PHP">
+  <img src="https://img.shields.io/badge/MySQL-8.0%2B-4479A1.svg?style=for-the-badge&logo=mysql&logoColor=white" alt="MySQL">
+  <img src="https://img.shields.io/badge/Node.js-18%2B-339933.svg?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js">
+  <img src="https://img.shields.io/badge/WhatsApp-Baileys%20Gateway-25D366.svg?style=for-the-badge&logo=whatsapp&logoColor=white" alt="WhatsApp">
 </p>
 
-<p align="center">
-<a href="https://github.com/mjaya69703/siakad-pt.internal-dev.id/fork">
-<img src="https://img.shields.io/badge/Contribute-Fork%20Project-blue?style=for-the-badge&logo=github" alt="Fork Project">
-</a>
-<a href="https://github.com/mjaya69703/siakad-pt.internal-dev.id/issues">
-<img src="https://img.shields.io/badge/Report%20Issue-GitHub%20Issues-red?style=for-the-badge&logo=github" alt="Report Issue">
-</a>
-</p>
+---
 
+## 📌 Status Sistem & Fitur Utama
 
-## Status Pengembangan
-> **Catatan Penting**: Proyek ini sedang dalam proses re-adaptasi total dan migrasi ke source code baru. Saat ini, fitur-fitur berikut yang sudah berfungsi penuh:
-> - Dashboard/Home
-> - Manajemen Profil
-> - Sistem Absensi
-> - Manajemen Data Master Akademik ( Done )
-> - Manajemen Data Master Pengguna ( Done )
-> - Manajemen Data Master Publikasi ( Done )
-> - Manajemen Data Master PMB ( Done )
-> - Manajemen Data Master Infrastruktur ( Done )
-> - Manajemen Data Master Keuangan ( Progress )
-> - Manajemen Data Master Pendaftaran ( Done Merge with MASTER PMB )
->
-> Fitur-fitur lainnya masih dalam tahap pengembangan dan akan diimplementasikan secara bertahap.
+SIAKAD telah diperbarui dan dioptimalkan secara menyeluruh dengan penambahan modul real-time dan otomasi komunikasi kampus:
 
-## Preview Images
-<img src="./storage/demo/demo-homepage.png" style="width: 100%;" align="center">
-<p align="center">Halaman Utama</p>
-<hr>
-<img src="./storage/demo/demo-signin.png" style="width: 100%;" align="center">
-<p align="center">Halaman Login Authentikasi</p>
-<hr>
-<img src="./storage/demo/demo-profile.png" style="width: 100%;" align="center">
-<p align="center">Halaman Profile User</p>
+- ✅ **Sistem Notifikasi Real-Time In-App Multi-Role** (Polling 25 detik, Tabs Filter: *Semua, KRS, Pengumuman, Keuangan, Sistem*, unread counter dinamis, navigasi scroll horizontal via chevron & mouse drag, instant dismiss `[x]`, mark all read & clear all).
+- ✅ **WhatsApp Gateway & Bot Engine (`whatsapp-bot/`)** (Otomasi pesan berbasis antrean database `wa_outbox`, notifikasi persetujuan/penolakan KRS, konfirmasi pembayaran, dan broadcast pengumuman).
+- ✅ **Banner Pengumuman Berjalan (Lower-Third Marquee Ticker)** (Ticker berita dinamis dengan gradient mask halus, auto-dismiss progress bar, dan tombol tutup).
+- ✅ **Role-Based Access Control (RBAC)** (Bypass Superadmin global untuk `Web Administrator` lintas rute departemen tanpa terjebak *redirect loop*).
+- ✅ **Modul Akademik & KRS Terpadu** (Alur pengajuan KRS mahasantri, validasi SKS & kuota, verifikasi Dosen Pembimbing Akademik, cetak dokumen PDF).
+- ✅ **Modul PMB & Branding Terintegrasi** (Fallback otomatis `WebSetting` untuk logo resmi Ma'had Aly dan identitas institusi di seluruh halaman).
+- ✅ **Sistem Log Aktivitas Audit Trail (`HasLogAktivitas`)** (Pencatatan riwayat perubahan data model via background queue).
+- ✅ **Arsitektur Dual-Root Deployment** (Dukungan server produksi Hostinger / cPanel LiteSpeed dengan pemisahan direktori `siakad/` dan `public_html/`).
 
-## Tentang Neco Siakad
-Neco Siakad — singkatan dari New Ecosystem — lahir dari sebuah visi untuk menyatukan semua aplikasi dan layanan penting kampus yang selama ini terpisah-pisah ke dalam satu platform digital yang terintegrasi dan mudah digunakan. Bayangkan kemudahan mengelola pendataan infrastruktur, pembayaran kuliah, absensi dosen dan mahasiswa, e-learning, serta layanan akademik lainnya secara terpusat dalam satu sistem: itulah ekosistem baru yang kami hadirkan.
+---
 
-Kami memahami bahwa banyak perguruan tinggi mengalami kesulitan karena sistem yang tersebar dan biaya tinggi untuk berbagai vendor berbeda. Dengan Neco Siakad, kami ingin memberikan solusi yang tidak hanya efisien dan lancar, tapi juga berkualitas tinggi dan lebih terjangkau. Semua ini dibangun di atas teknologi modern Laravel 12 yang handal, dengan fokus pada keamanan, skalabilitas, dan kemudahan penggunaan untuk seluruh civitas akademika.
+## 📑 Dokumentasi Teknis
 
-Yang membuat Neco Siakad istimewa adalah sifatnya yang open source dan kolaboratif. Kami mengajak developer, pendidik, dan pengguna untuk bersama-sama mengembangkan sistem ini menjadi standar baru kampus digital di Indonesia. Bersama, kita bisa menciptakan pengalaman akademik yang lebih mudah, efisien, dan berdampak positif bagi seluruh komunitas pendidikan.
+Untuk kemudahan pemeliharaan dan pengembangan lanjutan, dokumentasi teknis telah dipisahkan ke dalam modul khusus:
 
+| Dokumen | Deskripsi |
+| :--- | :--- |
+| 📄 **[CHANGELOG.md](changelog.md)** | Catatan lengkap versi, fitur baru, dan perbaikan bug historis. |
+| 🏛️ **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** | Arsitektur kernel Laravel, skema database utama, dan diagram alur sistem. |
+| 🔔 **[docs/NOTIFIKASI.md](docs/NOTIFIKASI.md)** | Spesifikasi frontend `in-app-notifications.js`, tab kategori, navigasi scroll, dismiss, dan API. |
+| 💬 **[docs/WHATSAPP_BOT.md](docs/WHATSAPP_BOT.md)** | Setup bot WhatsApp Baileys, pairing QR, listener antrean `wa_outbox`, dan panduan PM2. |
+| 🚀 **[docs/DEPLOYMENT_HOSTINGER.md](docs/DEPLOYMENT_HOSTINGER.md)** | Panduan deployment server produksi Hostinger / cPanel Dual-Root (`siakad/` + `public_html/`). |
 
-## Fitur yang Sudah Tersedia
+---
 
-### Staff / Karyawan
-1. **Dashboard Admin** ✅
-   - Statistik real-time
-   - Grafik kinerja
-   - Notifikasi sistem
+## 🌟 Fitur Berdasarkan Peran Pengguna
 
-2. **Manajemen Profil** ✅
-   - Edit informasi pribadi
-   - Manajemen akun dan keamanan
-   - Upload dan update foto profil
-   - Riwayat aktivitas
+### 1. Web Administrator / Staff Akademik & Keuangan
+- **Dashboard Ringkasan Real-Time**: Statistik jumlah santri aktif, dosen, permohonan KRS pending, dan grafik pendaftaran PMB.
+- **Bell Notifikasi Interaktif**: Filter notifikasi berdasarkan kategori (*Semua, KRS, Pengumuman, Keuangan, Sistem*) dengan tombol navigasi chevron dan tombol hapus instan.
+- **Manajemen Akademik**: Tahun Akademik, Program Studi, Kurikulum, Mata Kuliah, Jadwal Kuliah, Ruang, dan Verifikasi KRS.
+- **Manajemen Keuangan**: Pos tarif pendaftaran PMB, tagihan semester, dan integrasi Midtrans Payment Gateway.
+- **Manajemen Publikasi & Landing Page**: Berita kampus, pengumuman marquee berjalan, galeri, dan konfigurasi identitas instansi.
+- **Log Aktivitas**: Pemantauan audit aktivitas staf, dosen, dan santri secara terperinci.
 
-3. **Menu Rutinitas** 🔄
-   - Absensi harian (Check-in/Check-out) ✅
-   - Manajemen izin dan cuti ✅
-   - Support ticket online 🔄
+### 2. Dosen Pembimbing Akademik (DPA) & Pengajar
+- **Dashboard Dosen**: Jadwal mengajar mingguan dan kalender akademik.
+- **Review & Approval KRS**: Notifikasi instan saat mahasantri bimbingan mengajukan KRS, dengan opsi Setujui atau Tolak disertai catatan revisi.
+- **Presensi & Nilai**: Input presensi perkuliahan harian dan penilaian akhir semester.
 
-4. **Menu Akademik** ✅
-   - Manajemen Tahun Akademik
-   - Manajemen Fakultas
-   - Manajemen Program Studi
-   - Manajemen Kurikulum
-   - Manajemen MataKuliah
-   - Manajemen Jenis Kelas
-   - Manajemen Kelas
-   - Manajemen Waktu Kuliah
-   - Manajemen Jadwal Kuliah
+### 3. Mahasantri
+- **Portal Akademik & KRS Online**: Pemilihan mata kuliah sesuai semester dan kurikulum aktif, validasi kuota kelas, serta unduh KRS berformat resmi.
+- **Notifikasi Personal**: Pembaruan status KRS, pengumuman akademik, dan rincian pembayaran langsung di bell notifikasi dan WhatsApp.
+- **Kartu Hasil Studi (KHS) & Transkrip**: Pantauan Indeks Prestasi Kumulatif (IPK) dan riwayat nilai semester.
 
-5. **Menu PMB** ✅
-   - Manajemen Periode Pendaftaran
-   - Manajemen Jalur Pendaftaran
-   - Manajemen Biaya Pendaftaran
-   - Manajemen Syarat Pendaftaran
-   - Manajemen Gelombang Pendaftaran
-   - Manajemen Jadwal PMB
-   - Manajemen Calon Mahasantri
+---
 
-6. **Menu Publikasi** ✅
-   - Manajemen Kategori
-   - Manajemen Berita
-   - Manajemen Pengumuman
-   - Manajemen Galeri Foto
+## 💻 Persyaratan Sistem
 
-7. **Menu Keuangan** 🔄
-   - Saldo Keuangan
-   - Tagihan Kuliah Online
+- **PHP**: Versi **8.3+** (ekstensi `bcmath`, `ctype`, `curl`, `dom`, `fileinfo`, `json`, `mbstring`, `openssl`, `pdo_mysql`, `tokenizer`, `xml`)
+- **Database**: **MySQL 8.0+** atau **MariaDB 10.5+**
+- **Web Server**: Apache / LiteSpeed / Nginx
+- **Node.js & NPM**: Node.js **v18+** / NPM **v9+** (untuk asset build dan WhatsApp Bot)
+- **Composer**: Versi **2.6+**
 
-8. **Menu Pengguna** ✅
-   - Manajemen Staff
-   - Manajemen Mahasantri
-   - Manajemen Dosen
+---
 
-9. **Menu Infrastruktur** ✅
-   - Manajemen Gedung
-   - Manajemen Ruang
-   - Manajemen Barang
-   - Manajemen Mutasi Barang
-   - Manajemen Kategori Barang
-   - Manajemen Pengadaan Barang
-   - Manajemen Inventaris Barang
+## 🚀 Panduan Instalasi Lokal (Laragon / XAMPP)
 
-10. **Sistem Log Aktivitas** ✅
-    - Pencatatan otomatis aksi Create, Update, Delete pada model yang diaktifkan.
-    - Pelacakan detail perubahan data (nilai lama dan baru).
-    - Penyimpanan log yang efisien menggunakan Queue.
-    - Antarmuka untuk melihat, memfilter, dan menghapus log aktivitas.
-
-
-### Dosen 🔄
-1. **Dashboard Dosen**
-   - Jadwal mengajar
-   - Statistik kehadiran
-   - Notifikasi tugas
-
-2. **Manajemen Profil**
-   - Edit data pribadi
-   - Ubah password
-   - Upload foto profil
-
-3. **Menu Akademik**
-   - Jadwal perkuliahan
-   - Manajemen absensi
-   - Penilaian tugas
-   - Feedback mahasiswa
-
-### Mahasantri 🔄
-1. **Dashboard Mahasantri**
-   - Jadwal kuliah
-   - Status kehadiran
-   - Notifikasi tugas
-
-2. **Manajemen Profil**
-   - Edit data pribadi
-   - Ubah password
-   - Upload foto profil
-
-3. **Menu Akademik**
-   - Absensi online
-   - Pengumpulan tugas
-   - Feedback dosen
-
-4. **Menu Finansial**
-   - Tagihan online
-   - Pembayaran digital
-   - Riwayat transaksi
-
-5. **Menu Bantuan**
-   - Support ticket
-   - FAQ
-   - Panduan sistem
-
-> **Keterangan Status**:
-> - ✅ Fitur sudah tersedia dan berfungsi penuh
-> - 🔄 Fitur dalam tahap pengembangan
-> - ⏳ Fitur akan segera diimplementasikan
-
-## Sistem Log Aktivitas
-
-Sistem log aktivitas di Neco Siakad dirancang untuk mencatat dan melacak perubahan penting yang terjadi pada data dalam aplikasi. Ini membantu dalam audit, pemecahan masalah, dan memahami aktivitas pengguna.
-
-**Cara Kerja:**
-
-Sistem ini menggunakan PHP Trait `HasLogAktivitas` yang ditambahkan ke model Eloquent. Ketika sebuah model yang menggunakan trait ini dibuat, diperbarui, atau dihapus, event terkait (Eloquent events) akan memicu proses logging secara otomatis.
-
-Untuk model dengan banyak kolom atau data besar, proses logging dilakukan secara asinkron melalui **Queue** untuk menghindari beban berlebih pada request HTTP dan mencegah error memori.
-
-**Data yang Dicatat:**
-
-Setiap entri log aktivitas mencatat informasi berikut:
-
-*   **User:** Pengguna yang melakukan tindakan (Administrator, Mahasantri, atau Dosen), beserta tipe dan ID-nya.
-*   **Aksi:** Jenis tindakan yang dilakukan (Membuat, Mengubah, Menghapus).
-*   **Model:** Model Eloquent yang terpengaruh oleh aksi (misalnya, `App\Models\Akademik\Fakultas`, `App\Models\User`, dll.), beserta ID objek model tersebut.
-*   **Perubahan Data:** Untuk aksi 'Mengubah', sistem mencatat detail setiap field yang berubah, menampilkan nilai lama dan nilai baru. Untuk aksi 'Membuat', mencatat nilai baru field yang diisi. Untuk aksi 'Menghapus', mencatat nilai lama objek sebelum dihapus.
-*   **Deskripsi:** Ringkasan tindakan yang dilakukan (misalnya, "Mengubah data Fakultas").
-*   **Waktu:** Timestamp kapan aksi dilakukan.
-*   **IP Address:** Alamat IP pengguna yang melakukan aksi.
-*   **User Agent:** Informasi browser atau aplikasi yang digunakan pengguna.
-
-**Penggunaan:**
-
-Untuk mengaktifkan logging pada model Eloquent, cukup tambahkan trait `App\Traits\HasLogAktivitas` ke definisi class model tersebut:
-
-```php
-<?php
-
-namespace App\Models\YourModule;
-
-use Illuminate\Database\Eloquent\Model;
-use App\Traits\HasLogAktivitas;
-
-class YourModel extends Model
-{
-    use HasLogAktivitas;
-
-    // ... other model properties and methods
-}
-```
-
-Pastikan model Anda memiliki properti `$fillable` yang mendefinisikan kolom mana yang aman untuk mass assignment, atau gunakan `$guarded = []` jika semua kolom (kecuali yang dijaga secara internal oleh Laravel) boleh diisi. Sistem log akan menggunakan informasi ini untuk menentukan detail perubahan yang relevan.
-
-**Melihat Log Aktivitas:**
-
-Log aktivitas dapat dilihat melalui antarmuka pengguna di bagian Pengaturan > Log Aktivitas (URL: `/pengaturan/log-aktivitas`). Halaman ini menyediakan daftar semua log, filter berdasarkan tipe user, aksi, dan rentang tanggal, serta tampilan detail untuk setiap entri log yang menampilkan semua informasi yang dicatat, termasuk perubahan data secara rinci.
-
-Anda juga bisa mengakses log terkait model tertentu melalui relasi `activityLogs()` atau mendapatkan aktivitas terbaru yang dilakukan oleh user melalui method `recentActivity()` jika model tersebut menggunakan trait tersebut dan merupakan model User/Mahasantri/Dosen.
-
-```php
-// Mengambil semua log terkait model tertentu
-$model->activityLogs;
-
-// Mengambil aktivitas terbaru yang dilakukan oleh user ini
-$user->recentActivity(10);
-```
-
-## Demo
-```
-Link: https://siakad-pt.idev-fun.org
-
-Demo Admin:
-Link: https://siakad-pt.idev-fun.org/signin
-1. Super Admin
-   User: admin
-   Pass: Admin123
-
-<!-- Under This Coming Soon -->
-2. Admin Staff 
-   User: admin2
-   Pass: Admin123
-
-3. Finance Staff
-   User: finance
-   Pass: Admin123
-
-4. Academic Staff
-   User: academic
-   Pass: Admin123
-
-5. Officer Staff
-   User: officer
-   Pass: Admin123
-
-6. Support Staff
-   User: support
-   Pass: Admin123
-
-Demo Dosen:
-Link: https://siakad-pt.idev-fun.org/dosen/auth-signin
-User: dosen.a@example.com (a-d)
-Pass: Dosen123
-
-Demo Mahasantri:
-Link: https://siakad-pt.idev-fun.org/mahasiswa/auth-signin
-User: mahasiswa.a@example.com (a-d)
-Pass: Mahasiswa123
-```
-
-## Persyaratan Sistem
-- PHP v8.3+
-- MariaDB v10.5+ / MySQL v8.0+
-- Docker v27.0+ (Opsional)
-- Composer v2.6+
-- Node.js v20.0+
-- NPM v10.0+
-
-## Instalasi
-
-1. Clone Repository
+### 1. Clone Repository
 ```bash
-git clone https://github.com/mjaya69703/siakad-pt.internal-dev.id.git
-cd siakad-pt.internal-dev.id
+git clone https://github.com/mjaya69703/siakad-pt.internal-dev.id.git siakad
+cd siakad
 ```
 
-2. Install Dependencies
+### 2. Install Dependensi PHP
 ```bash
-# Windows
-setup.bat
-
-# Linux
-chmod +x setup.sh
-./setup.sh
-
-# Docker
-chmod +x docker.sh
-./docker.sh
+composer install
 ```
 
-3. Konfigurasi Environment
+### 3. Konfigurasi Environment (`.env`)
+Salin file `.env.example` ke `.env`:
+```bash
+copy .env.example .env
+php artisan key:generate
+```
+
+Sesuaikan konfigurasi koneksi database di `.env`:
 ```env
-# Database
+APP_NAME="SIAKAD Ma'had Aly"
+APP_ENV=local
+APP_DEBUG=true
+APP_URL=http://127.0.0.1:8000
+
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
 DB_PORT=3306
-DB_DATABASE=laravel
+DB_DATABASE=siakad
 DB_USERNAME=root
 DB_PASSWORD=
 
-# Email (Brevo)
-MAIL_DRIVER=smtp
-MAIL_HOST="smtp-relay.brevo.com"
-MAIL_PORT=587
-MAIL_USERNAME="your@email.xyz"
-MAIL_PASSWORD="yourpassword"
-MAIL_ENCRYPTION=tls
-MAIL_FROM_ADDRESS="${MAIL_USERNAME}"
-MAIL_FROM_NAME="${APP_NAME}"
-
-# Midtrans
-MIDTRANS_CLIENT_KEY=SB-Mid-client-xxxx
-MIDTRANS_SERVER_KEY=SB-Mid-server-xxxx
-MIDTRANS_IS_PRODUCTION=false
-MIDTRANS_IS_SANITIZED=true
-MIDTRANS_IS_3DS=true
-
-# Security
-SIAKAD_SECRET_KEY=xxxxxxxx
-
-# Queue Configuration (for Activity Logging)
-QUEUE_CONNECTION=database # Or redis, sqs, etc.
+QUEUE_CONNECTION=database
 ```
 
-Pastikan untuk mengisi detail koneksi database dan email/lainnya sesuai kebutuhan Anda. Untuk fitur Log Aktivitas, **penting** untuk mengatur `QUEUE_CONNECTION` ke selain `sync` (disarankan `database` atau `redis`) agar proses logging model yang besar dapat berjalan di background dan tidak membebani request HTTP.
-
-4. Jalankan Migrasi Database
-
-Jalankan migrasi untuk membuat tabel yang diperlukan, termasuk tabel log aktivitas dan tabel queue (jika menggunakan driver `database`):
-
+### 4. Migrasi & Seeder Database
 ```bash
-# Jika menggunakan driver database untuk queue, jalankan migrasi tabel queue:
-php artisan queue:table
-php artisan migrate
+php artisan migrate --seed
 ```
 
-5. Jalankan Aplikasi dan Worker Queue
+### 5. Buat Symlink Storage
+```bash
+php artisan storage:link
+```
 
-Jalankan aplikasi Laravel Anda:
-
+### 6. Menjalankan Aplikasi & Queue Worker
+Jalankan server pengembangan Laravel:
 ```bash
 php artisan serve
 ```
 
-Untuk memproses log aktivitas yang dikirim ke queue, Anda perlu menjalankan worker queue. Buka **terminal baru** di root proyek Anda dan jalankan:
-
+Di terminal terpisah, jalankan antrean worker untuk memproses log aktivitas dan pengiriman pesan:
 ```bash
-php artisan queue:work
+php artisan queue:work database --sleep=3 --tries=3
 ```
 
-**Penting:** Biarkan terminal worker queue ini tetap berjalan di background (atau gunakan tools seperti Supervisor di produksi) agar log aktivitas dapat diproses dan tersimpan di database secara otomatis.
-
-**Deploying Queue Worker with Supervisor (Produksi)**
-
-Untuk menjalankan worker queue secara persistent di server produksi, disarankan menggunakan process monitor seperti [Supervisor](http://supervisord.org/). Supervisor akan memastikan worker queue Anda terus berjalan dan me-restart-nya secara otomatis jika terjadi kegagalan.
-
-Langkah-langkah umum menggunakan Supervisor:
-
-1.  **Instal Supervisor:** Instal Supervisor di server Linux Anda. Instruksi instalasi bervariasi tergantung distribusi Linux (misalnya, `sudo apt-get install supervisor` di Ubuntu).
-
-2.  **Buat File Konfigurasi:** Buat file konfigurasi baru untuk worker queue Laravel Anda di direktori konfigurasi Supervisor (biasanya `/etc/supervisor/conf.d/`). Beri nama file yang deskriptif, misalnya `laravel-worker.conf`.
-
-3.  **Isi File Konfigurasi:** Tambahkan konfigurasi berikut. Sesuaikan `directory`, `command`, `user`, dan `numprocs` sesuai dengan setup server dan kebutuhan Anda:
-
-    ```ini
-    [program:laravel-worker]
-    process_name=%(program_name)s_%(process_num)02d
-    command=php /path/to/your/laravel/project/artisan queue:work database --sleep=3 --tries=3 --max-time=3600
-    autostart=true
-    autorestart=true
-    stopafterwait=5
-    redirect_stderr=true
-    stdout_logfile=/path/to/your/laravel/project/storage/logs/worker.log
-    numprocs=1
-    user=your_server_user
-    directory=/path/to/your/laravel/project
-    environment=ASUSER="your_server_user"
-    ```
-
-    *   Ganti `/path/to/your/laravel/project` dengan path absolut ke root proyek Laravel Anda.
-    *   Ganti `your_server_user` dengan user sistem yang Anda gunakan untuk menjalankan aplikasi (misalnya `www-data` atau `forge`).
-    *   `queue:work database`: Ganti `database` jika Anda menggunakan driver queue lain (misalnya `redis`).
-    *   `--sleep=3`: Berapa detik worker akan tidur jika tidak ada Job baru.
-    *   `--tries=3`: Berapa kali Job akan dicoba sebelum dianggap gagal permanen.
-    *   `--max-time=3600`: Worker akan restart setelah 3600 detik (1 jam) untuk menghindari akumulasi memori atau masalah lainnya.
-    *   `numprocs=1`: Jumlah worker yang ingin dijalankan. Tingkatkan jika perlu memproses banyak Job secara paralel.
-
-4.  **Perbarui dan Jalankan Supervisor:** Beri tahu Supervisor untuk membaca konfigurasi baru dan mulai menjalankan worker:
-
-    ```bash
-    sudo supervisorctl reread
-    sudo supervisorctl update
-    sudo supervisorctl start laravel-worker:*
-    ```
-
-Worker queue sekarang akan berjalan di background, dipantau dan dikelola oleh Supervisor.
-
-
-## Shortcut Commands
-
-### Windows
+### 7. Menjalankan WhatsApp Bot (Opsional)
 ```bash
-# Migrate & Seed
-seed.bat
-
-# Clear Cache
-clear.bat
-
-# Install
-setup.bat
+cd whatsapp-bot
+npm install
+npm start
 ```
+Pindai kode QR yang muncul di terminal menggunakan nomor WhatsApp resmi kampus.
 
-### Linux
-```bash
-# Migrate & Seed
-./seed.sh
+---
 
-# Clear Cache
-./clear.sh
+## 🌐 Panduan Deployment Produksi (Hostinger / cPanel)
 
-# Install
-./setup.sh
-```
+Pada server produksi dengan arsitektur Dual-Root:
+1. Letakkan source code Laravel di:  
+   `/home/USERNAME/domains/DOMAIN/siakad/`
+2. Konfigurasikan direktori publik LiteSpeed/Apache di:  
+   `/home/USERNAME/domains/DOMAIN/public_html/`
+3. **PENTING**: Ketika mengubah file JS atau CSS di `public/`, selalu pastikan disinkronkan ke `public_html/`:
+   ```bash
+   cp -ru ~/domains/DOMAIN/siakad/public/js/* ~/domains/DOMAIN/public_html/js/
+   cp -ru ~/domains/DOMAIN/siakad/public/css/* ~/domains/DOMAIN/public_html/css/
+   ```
+4. Baca panduan lengkap di **[docs/DEPLOYMENT_HOSTINGER.md](docs/DEPLOYMENT_HOSTINGER.md)**.
 
-### Docker
-```bash
-# Install
-./docker.sh
-```
+---
 
-## Keamanan
-- Implementasi Cloudflare Turnstile (Opsional)
-- Validasi input
-- Sanitasi data
-- Enkripsi password
-- Rate limiting
-- CSRF protection
-- XSS protection
-- SQL injection prevention
+## 🔑 Akun Demo Pengujian
 
-## Kontribusi
-Kami sangat menghargai kontribusi dari komunitas untuk pengembangan Neco Siakad. Jika Anda ingin berkontribusi:
+Setelah menjalankan `php artisan db:seed`, Anda dapat menguji sistem menggunakan akun bawaan berikut:
 
-1. Fork repositori ini
-2. Buat branch fitur baru (`git checkout -b fitur-baru`)
-3. Commit perubahan Anda (`git commit -m 'Menambahkan fitur baru'`)
-4. Push ke branch (`git push origin fitur-baru`)
-5. Buat Pull Request
+| Peran | URL Login | Username / Email | Password Default |
+| :--- | :--- | :--- | :--- |
+| **Super Admin (Web Administrator)** | `/signin` | `admin` | `Admin123` |
+| **Staf Akademik** | `/signin` | `academic` | `Admin123` |
+| **Staf Keuangan** | `/signin` | `finance` | `Admin123` |
+| **Dosen** | `/dosen/auth-signin` | `dosen.a@example.com` | `Dosen123` |
+| **Mahasantri** | `/mahasiswa/auth-signin` | `mahasiswa.a@example.com` | `Mahasiswa123` |
 
-Jika Anda menemukan bug atau memiliki saran untuk peningkatan, silakan buat issue di [GitHub Issues](https://github.com/mjaya69703/siakad-pt.internal-dev.id/issues).
+---
 
-Untuk melihat source code versi lama dari proyek ini, Anda dapat mengakses [branch oldest](https://github.com/mjaya69703/siakad-pt.internal-dev.id/tree/oldest).
+## 🛡️ Keamanan
 
-## Credits
-- Framework: [Laravel 12](https://laravel.com)
-- UI/UX: 
-  - [Argon Dashboard 2](https://www.creative-tim.com/product/argon-dashboard)
-  - [Mazer Dashboard](https://github.com/zuramai/mazer)
-  - [Tabler Dashboard](https://github.com/tabler/tabler)
-- Docker: [Laravel Docker](https://github.com/refactorian/laravel-docker)
-- Payment: [Midtrans](https://midtrans.com)
+- **CSRF & XSS Protection**: Proteksi otomatis melalui token CSRF Laravel dan sanitasi Blade engine.
+- **SQL Injection Prevention**: Penggunaan prepared statement melalui Eloquent ORM.
+- **Role Isolation**: Pemisahan notifikasi privat dan data sensitif antar-mahasantri.
+- **Bypass Superadmin Aman**: Validasi ganda pada middleware `checkUser` untuk menjaga integritas rute.
 
-## Lisensi
-Proyek ini dilisensikan di bawah [MIT License](LICENSE.md).
+---
+
+## 🤝 Kontribusi & Lisensi
+
+Proyek ini dikembangkan di bawah lisensi **[MIT License](LICENSE)**. Kontribusi terbuka untuk komunitas pengembang ekosistem pendidikan dan Ma'had Aly di seluruh Indonesia.

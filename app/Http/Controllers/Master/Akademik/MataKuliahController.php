@@ -20,15 +20,34 @@ class MataKuliahController extends Controller
     public function renderMataKuliah()
     {
         $user = Auth::user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Master";
         $data['pages'] = "Mata Kuliah";
         $data['academy'] = $data['webs']->school_apps . ' oleh ' . $data['webs']->school_name;
-        $data['mata_kuliah'] = MataKuliah::with(['kurikulum', 'programStudi', 'dosen1', 'dosen2', 'dosen3'])->get();
+        $data['mata_kuliah'] = MataKuliah::with(['kurikulum', 'programStudi', 'dosen1', 'dosen2', 'dosen3'])
+            ->orderBy('semester', 'asc')
+            ->orderBy('code', 'asc')
+            ->get();
         $data['kurikulum'] = Kurikulum::where('status', 'Masih Berlaku')->get();
         $data['program_studi'] = ProgramStudi::where('status', 'Aktif')->get();
-        $data['dosens'] = Dosen::all();
+        $data['dosens'] = Dosen::orderBy('name')->get();
+
+        // Recent mata kuliah ordered by created_at DESC for sidebar
+        $data['recent_mata_kuliah'] = MataKuliah::with(['kurikulum', 'programStudi', 'dosen1', 'dosen2', 'dosen3'])
+            ->orderBy('created_at', 'desc')
+            ->take(15)
+            ->get();
+
+        // Recent activity logs related to MataKuliah if any
+        $data['recent_logs'] = \App\Models\Pengaturan\LogAktivitas::with('user')
+            ->where(function($q) {
+                $q->where('model_type', 'like', '%MataKuliah%')
+                  ->orWhere('description', 'like', '%mata kuliah%');
+            })
+            ->orderBy('created_at', 'desc')
+            ->take(15)
+            ->get();
         
         // Get unique semesters for filter dropdown
         $data['semesters'] = MataKuliah::select('semester')
@@ -53,8 +72,18 @@ class MataKuliahController extends Controller
             if ($request->filled('prodi_id') && $request->prodi_id != '') {
                 $query->where('prodi_id', $request->prodi_id);
             }
+
+            // Apply dosen filter
+            if ($request->filled('dosen_id') && $request->dosen_id != '') {
+                $dosenId = $request->dosen_id;
+                $query->where(function($q) use ($dosenId) {
+                    $q->where('dosen1_id', $dosenId)
+                      ->orWhere('dosen2_id', $dosenId)
+                      ->orWhere('dosen3_id', $dosenId);
+                });
+            }
             
-            // Apply search filter if provided
+            // Apply search filter if provided (name, code, prodi, or lecturer name)
             if ($request->filled('search') && $request->search != '') {
                 $search = $request->search;
                 $query->where(function($q) use ($search) {
@@ -62,18 +91,39 @@ class MataKuliahController extends Controller
                       ->orWhere('code', 'like', "%{$search}%")
                       ->orWhereHas('programStudi', function($subQ) use ($search) {
                           $subQ->where('name', 'like', "%{$search}%");
+                      })
+                      ->orWhereHas('dosen1', function($subQ) use ($search) {
+                          $subQ->where('name', 'like', "%{$search}%");
+                      })
+                      ->orWhereHas('dosen2', function($subQ) use ($search) {
+                          $subQ->where('name', 'like', "%{$search}%");
+                      })
+                      ->orWhereHas('dosen3', function($subQ) use ($search) {
+                          $subQ->where('name', 'like', "%{$search}%");
                       });
                 });
             }
             
-            $mataKuliah = $query->get();
+            $mataKuliah = $query->orderBy('semester', 'asc')->orderBy('code', 'asc')->get();
             
             $data = [];
             foreach ($mataKuliah as $key => $item) {
+                $dosens = [];
+                if ($item->dosen1) {
+                    $dosens[] = ['name' => $item->dosen1->name, 'label' => 'Dosen 1'];
+                }
+                if ($item->dosen2) {
+                    $dosens[] = ['name' => $item->dosen2->name, 'label' => 'Dosen 2'];
+                }
+                if ($item->dosen3) {
+                    $dosens[] = ['name' => $item->dosen3->name, 'label' => 'Dosen 3'];
+                }
+
                 $data[] = [
                     'no' => $key + 1,
                     'name' => $item->name,
                     'code' => $item->code,
+                    'dosens' => $dosens,
                     'program_studi' => $item->programStudi->name ?? '-',
                     'semester' => $item->semester,
                     'bsks' => $item->bsks,

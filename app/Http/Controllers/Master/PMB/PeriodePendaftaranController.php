@@ -12,7 +12,7 @@ class PeriodePendaftaranController extends Controller
 {
     public function renderPeriode()
     {
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = '';
         $data['menus'] = 'PMB';
         $data['pages'] = 'Periode Pendaftaran';
