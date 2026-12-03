@@ -30,6 +30,9 @@ php artisan package:discover --ansi || true
 # Storage link
 php artisan storage:link || true
 
+# Run pending database migrations safely on startup
+php artisan migrate --force || true
+
 # Clear stale caches then warm production caches
 php artisan config:clear || true
 php artisan route:clear || true
