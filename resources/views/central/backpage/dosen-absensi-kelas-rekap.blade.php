@@ -101,7 +101,7 @@ body.colorblind-mode .table-rekap .badge.bg-danger { background-color: #000 !imp
                         <div class="text-muted small">Ket: <strong>H = Hadir</strong>, <strong>S = Sakit</strong>, <strong>I = Izin</strong>, <strong>A = Alpa/Absen</strong></div>
                     </div>
                     <div class="d-flex flex-column flex-sm-row gap-2 w-100 w-md-auto">
-                        <a href="{{ route('dosen.absensi-kelas.show', $selectedMatkul->id) }}" class="btn btn-primary shadow-sm w-100 w-sm-auto">
+                        <a href="{{ route('dosen.absensi-kelas.show', ['mata_kuliah_id' => $selectedMatkul->id, 'kelompok' => $kelompokPilih ?? null, 'krs_only' => isset($krs_only) && $krs_only ? 1 : 0]) }}" class="btn btn-primary shadow-sm w-100 w-sm-auto">
                             <i class="fas fa-edit me-2"></i> Isi Absen
                         </a>
                         <a href="{{ route('dosen.absensi-kelas.export', ['mata_kuliah_id' => $selectedMatkul->id, 'kelompok' => $kelompokPilih, 'krs_only' => isset($krs_only) && $krs_only ? 1 : 0]) }}" class="btn btn-success shadow-sm w-100 w-sm-auto" onclick="showExportLoader()">
@@ -113,6 +113,73 @@ body.colorblind-mode .table-rekap .badge.bg-danger { background-color: #000 !imp
                     </div>
                 </div>
             </div>
+
+            @if(isset($pertemuansList) && $pertemuansList->isNotEmpty())
+            <div class="card mb-4 shadow-sm">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h4 class="card-title text-primary mb-0">
+                        <i class="fas fa-chalkboard-teacher me-2"></i>Daftar Petugas Pengajar / Asisten Dosen per Pertemuan
+                    </h4>
+                    <span class="badge bg-blue-lt">{{ count($pertemuansList) }} Pertemuan Tercatat</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-vcenter table-striped table-hover mb-0">
+                        <thead class="table-dark">
+                            <tr>
+                                <th class="w-1 text-center">P-Ke</th>
+                                <th>Tanggal</th>
+                                <th>Kelas / Kelompok</th>
+                                <th>Topik / Materi</th>
+                                <th>Petugas Pengajar / Pengabsen</th>
+                                <th class="text-center">Status Akun</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($pertemuansList->sortBy('pertemuan_ke') as $p)
+                            @php
+                                $assignedIds = $p->mataKuliah ? array_filter([
+                                    $p->mataKuliah->dosen1_id ?? null,
+                                    $p->mataKuliah->dosen2_id ?? null,
+                                    $p->mataKuliah->dosen3_id ?? null,
+                                ]) : [];
+                                $isPengganti = (bool)$p->is_dosen_pengganti || ($p->dosen && !empty($assignedIds) && !in_array($p->dosen_id, $assignedIds) && (int)$p->dosen->raw_type === 1);
+                            @endphp
+                            <tr>
+                                <td class="text-center fw-bold">P-{{ $p->pertemuan_ke }}</td>
+                                <td>{{ date('d/m/Y', strtotime($p->tanggal)) }}</td>
+                                <td><span class="badge bg-blue-lt">{{ $p->kelompok }}</span></td>
+                                <td><span class="text-muted">{{ $p->materi ?: '-' }}</span></td>
+                                <td>
+                                    <div class="fw-bold text-primary">{{ $p->dosen->name ?? 'Dosen Pengampu' }}</div>
+                                    @if($isPengganti && $p->mataKuliah && $p->mataKuliah->dosen1)
+                                        <div class="text-muted small">Menggantikan: {{ $p->mataKuliah->dosen1->name }}</div>
+                                    @endif
+                                    @if($p->asdos)
+                                        <div class="mt-1">
+                                            <span class="badge bg-purple text-white" style="font-size: 0.72rem;">
+                                                <i class="fas fa-user-shield me-1"></i> Asdos: {{ $p->asdos->name }}
+                                            </span>
+                                        </div>
+                                    @endif
+                                </td>
+                                <td class="text-center">
+                                    @if($isPengganti)
+                                        <span class="badge bg-orange text-white"><i class="fas fa-exchange-alt me-1"></i> Dosen Pengganti</span>
+                                    @elseif($p->dosen && (int)$p->dosen->raw_type === 2)
+                                        <span class="badge bg-primary text-white"><i class="fas fa-user-shield me-1"></i> Asisten Dosen</span>
+                                    @elseif($p->dosen && (int)$p->dosen->raw_type === 1)
+                                        <span class="badge bg-success text-white"><i class="fas fa-user-tie me-1"></i> Dosen Aktif</span>
+                                    @else
+                                        <span class="badge bg-secondary text-white">Dosen</span>
+                                    @endif
+                                </td>
+                            </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            @endif
 
             @if($rekapDataByKelas->isNotEmpty())
             <div class="card mb-4 shadow-sm">

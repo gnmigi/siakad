@@ -20,20 +20,29 @@ class AbsensiKelasController extends Controller
     public function index()
     {
         $user = Auth::guard('dosen')->user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Absensi Kelas";
         $data['pages'] = "Daftar Mata Kuliah";
         $data['academy'] = $data['webs']->school_apps . ' oleh ' . $data['webs']->school_name;
 
-        $data['mataKuliah'] = MataKuliah::with(['programStudi'])
-            ->where(function($query) use ($user) {
-                $query->where('dosen1_id', $user->id)
-                      ->orWhere('dosen2_id', $user->id)
-                      ->orWhere('dosen3_id', $user->id);
-            })
-            ->orderBy('name', 'asc')
-            ->get();
+        $isAsdos = $user && (int)$user->raw_type === 2;
+        $data['isAsdos'] = $isAsdos;
+
+        if ($isAsdos) {
+            $data['mataKuliah'] = MataKuliah::with(['programStudi'])
+                ->orderBy('name', 'asc')
+                ->get();
+        } else {
+            $data['mataKuliah'] = MataKuliah::with(['programStudi'])
+                ->where(function($query) use ($user) {
+                    $query->where('dosen1_id', $user->id)
+                          ->orWhere('dosen2_id', $user->id)
+                          ->orWhere('dosen3_id', $user->id);
+                })
+                ->orderBy('name', 'asc')
+                ->get();
+        }
 
         return view('central.backpage.dosen-absensi-kelas-index', $data, compact('user'));
     }
@@ -41,46 +50,144 @@ class AbsensiKelasController extends Controller
     public function show(Request $request, $mata_kuliah_id)
     {
         $user = Auth::guard('dosen')->user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Isi Absensi";
         $data['pages'] = "Absensi Mahasantri";
         $data['academy'] = $data['webs']->school_apps . ' oleh ' . $data['webs']->school_name;
 
-        $mataKuliah = MataKuliah::where('id', $mata_kuliah_id)
-            ->where(function($query) use ($user) {
-                $query->where('dosen1_id', $user->id)->orWhere('dosen2_id', $user->id)->orWhere('dosen3_id', $user->id);
-            })->firstOrFail();
+        $isAsdos = $user && (int)$user->raw_type === 2;
+        $data['isAsdos'] = $isAsdos;
+
+        if ($isAsdos) {
+            $mataKuliah = MataKuliah::with(['programStudi', 'dosen1', 'dosen2', 'dosen3'])->findOrFail($mata_kuliah_id);
+        } else {
+            $mataKuliah = MataKuliah::with(['programStudi', 'dosen1', 'dosen2', 'dosen3'])
+                ->where('id', $mata_kuliah_id)
+                ->where(function($query) use ($user) {
+                    $query->where('dosen1_id', $user->id)->orWhere('dosen2_id', $user->id)->orWhere('dosen3_id', $user->id);
+                })->firstOrFail();
+        }
+        $data['asistenDosenList'] = \App\Models\Dosen::where('type', 2)->orderBy('name', 'asc')->get();
+
+        $excludedDosenIds = array_filter([
+            $mataKuliah->dosen1_id,
+            $mataKuliah->dosen2_id,
+            $mataKuliah->dosen3_id,
+        ]);
+        $data['dosenPenggantiList'] = \App\Models\Dosen::where('type', 1)
+            ->when(!empty($excludedDosenIds), function($q) use ($excludedDosenIds) {
+                $q->whereNotIn('id', $excludedDosenIds);
+            })
+            ->orderBy('name', 'asc')
+            ->get();
 
         $data['mataKuliah'] = $mataKuliah;
-        $pertemuan_ke = $request->query('pertemuan_ke', 1);
-        $data['pertemuan_ke'] = $pertemuan_ke;
 
         // TANGKAP TOGGLE KRS
         $onlyKrs = $request->query('krs_only') == '1';
         $data['krs_only'] = $onlyKrs;
 
-        $pertemuansRaw = PertemuanKuliah::where('mata_kuliah_id', $mata_kuliah_id)
-            ->where('pertemuan_ke', $pertemuan_ke)
-            ->get();
-
         // PANGGIL MAHASISWA DENGAN FILTER KRS
         $mahasiswaList = $this->getMahasiswaDataByMataKuliah($mata_kuliah_id, $onlyKrs);
 
-        $absensiData = [];
-        if ($pertemuansRaw->isNotEmpty()) {
-            $absensiData = AbsensiMahasiswa::whereIn('pertemuan_id', $pertemuansRaw->pluck('id'))
-                ->pluck('status', 'mahasiswa_id')
-                ->toArray();
-        }
-
-        $groupedMahasiswa = $mahasiswaList->map(function ($mhs) use ($absensiData) {
-            $mhs->status_absen = $absensiData[$mhs->id] ?? 'Hadir';
+        $groupedMahasiswa = $mahasiswaList->map(function ($mhs) {
+            $mhs->status_absen = 'Hadir';
             $kelas = $mhs->kelas_name ?? 'Tanpa Kelas';
             $semester = $mhs->semester ? ' (Semester Aktif ' . $mhs->semester . ')' : '';
             $mhs->kelompok = $kelas . $semester;
             return $mhs;
-        })->groupBy('kelompok');
+        })->groupBy('kelompok')->sortBy(function ($mhsList, $kelompok) {
+            $upper = strtoupper($kelompok);
+            if (str_contains($upper, 'REG A') || str_contains($upper, 'REGULER A')) {
+                return '0_' . $kelompok;
+            }
+            return '1_' . $kelompok;
+        });
+
+        // Tentukan kelas terpilih berdasarkan query ?kelompok= (exact atau nama dasar kelas),
+        // jika tidak ada, pilih otomatis kelas yang semester aktifnya paling sesuai dengan semester mata kuliah
+        $selectedKelompokParam = $request->query('kelompok');
+        $selectedKelompok = $groupedMahasiswa->keys()->first();
+        $matchedByParam = false;
+        if ($selectedKelompokParam && $groupedMahasiswa->isNotEmpty()) {
+            if ($groupedMahasiswa->has($selectedKelompokParam)) {
+                $selectedKelompok = $selectedKelompokParam;
+                $matchedByParam = true;
+            } else {
+                $cleanParam = explode(' (', $selectedKelompokParam)[0];
+                $matchedKey = $groupedMahasiswa->keys()->first(function ($k) use ($cleanParam) {
+                    return explode(' (', $k)[0] === $cleanParam;
+                });
+                if ($matchedKey) {
+                    $selectedKelompok = $matchedKey;
+                    $matchedByParam = true;
+                }
+            }
+        }
+
+        if (!$matchedByParam && $groupedMahasiswa->isNotEmpty()) {
+            $mkSemester = $mataKuliah->semester ? (int) $mataKuliah->semester : null;
+            if ($mkSemester) {
+                $selectedKelompok = $groupedMahasiswa->sortBy(function ($mhsList, $kelompok) use ($mkSemester) {
+                    $firstMhs = $mhsList->first();
+                    $mhsSem = $firstMhs && $firstMhs->semester ? (int) $firstMhs->semester : 999;
+
+                    if ($mhsSem === $mkSemester) {
+                        $semRank = 0;
+                    } elseif ($mhsSem > $mkSemester) {
+                        $semRank = 100 + ($mhsSem - $mkSemester);
+                    } else {
+                        $semRank = 500 + ($mkSemester - $mhsSem);
+                    }
+
+                    $upper = strtoupper($kelompok);
+                    $regRank = (str_contains($upper, 'REG A') || str_contains($upper, 'REGULER A')) ? 0 : 1;
+
+                    return sprintf('%04d_%d_%s', $semRank, $regRank, $kelompok);
+                })->keys()->first();
+            }
+        }
+        $selectedKelompokClean = $selectedKelompok ? explode(' (', $selectedKelompok)[0] : '';
+
+        // Ambil nama kelompok/kelas yang sudah absen di tiap pertemuan
+        $meetingGroups = PertemuanKuliah::where('mata_kuliah_id', $mata_kuliah_id)
+            ->select('pertemuan_ke', 'kelompok')
+            ->get()
+            ->groupBy('pertemuan_ke')
+            ->map(function($meetings) {
+                return $meetings->pluck('kelompok')->toArray();
+            })
+            ->toArray();
+
+        // Jika ?pertemuan_ke= tidak dikirim eksplisit, otomatis pilih pertemuan berikutnya yang belum diabsen untuk kelas terpilih
+        if ($request->filled('pertemuan_ke')) {
+            $pertemuan_ke = max(1, min(14, (int) $request->query('pertemuan_ke')));
+        } else {
+            $pertemuan_ke = 14;
+            for ($i = 1; $i <= 14; $i++) {
+                $savedForMeeting = $meetingGroups[$i] ?? [];
+                $alreadySaved = false;
+                if ($selectedKelompokClean !== '') {
+                    foreach ($savedForMeeting as $g) {
+                        if (explode(' (', (string) $g)[0] === $selectedKelompokClean) {
+                            $alreadySaved = true;
+                            break;
+                        }
+                    }
+                }
+                if (!$alreadySaved) {
+                    $pertemuan_ke = $i;
+                    break;
+                }
+            }
+        }
+        $data['pertemuan_ke'] = $pertemuan_ke;
+
+        $pertemuansRaw = PertemuanKuliah::with('dosen')
+            ->where('mata_kuliah_id', $mata_kuliah_id)
+            ->where('pertemuan_ke', $pertemuan_ke)
+            ->get();
 
         $pertemuans = collect();
         foreach ($groupedMahasiswa as $kelompok => $mhsList) {
@@ -100,19 +207,31 @@ class AbsensiKelasController extends Controller
                 $pertemuans->put($kelompok, $match);
             }
         }
+
+        // Ambil absensi per pertemuan kelas masing-masing agar tidak bercampur antar kelas
+        $absensiByPertemuan = collect();
+        if ($pertemuans->isNotEmpty()) {
+            $absensiByPertemuan = AbsensiMahasiswa::whereIn('pertemuan_id', $pertemuans->pluck('id')->unique())
+                ->get()
+                ->groupBy('pertemuan_id');
+        }
+
+        foreach ($groupedMahasiswa as $kelompok => $mhsList) {
+            $matchPertemuan = $pertemuans->get($kelompok);
+            $statusMap = $matchPertemuan
+                ? ($absensiByPertemuan->get($matchPertemuan->id)?->pluck('status', 'mahasiswa_id') ?? collect())
+                : collect();
+
+            foreach ($mhsList as $mhs) {
+                $mhs->status_absen = $statusMap->get($mhs->id, 'Hadir');
+            }
+        }
+
         $data['pertemuans'] = $pertemuans;
-
         $data['groupedMahasiswa'] = $groupedMahasiswa;
-
-        // Ambil nama kelompok/kelas yang sudah absen di tiap pertemuan
-        $data['meetingGroups'] = PertemuanKuliah::where('mata_kuliah_id', $mata_kuliah_id)
-            ->select('pertemuan_ke', 'kelompok')
-            ->get()
-            ->groupBy('pertemuan_ke')
-            ->map(function($meetings) {
-                return $meetings->pluck('kelompok')->toArray();
-            })
-            ->toArray();
+        $data['selectedKelompok'] = $selectedKelompok;
+        $data['selectedKelompokClean'] = $selectedKelompokClean;
+        $data['meetingGroups'] = $meetingGroups;
         $data['totalGroups'] = count($groupedMahasiswa);
 
         return view('central.backpage.dosen-absensi-kelas-show', $data, compact('user'));
@@ -126,6 +245,11 @@ class AbsensiKelasController extends Controller
             'kelompok' => 'required|string',
             'tanggal' => 'required|date',
             'materi' => 'nullable|string',
+            'metode' => 'nullable|string|in:Offline,Online,Tugas',
+            'dosen_id' => 'nullable|exists:dosens,id',
+            'dosen_pengganti_id' => 'nullable|required_if:is_dosen_pengganti,1|exists:dosens,id',
+            'is_dosen_pengganti' => 'nullable|boolean',
+            'asdos_id' => 'nullable|exists:dosens,id',
             'absensi' => 'required|array',
         ]);
 
@@ -147,26 +271,70 @@ class AbsensiKelasController extends Controller
                 })
                 ->first();
 
+            $metode = in_array($request->input('metode'), ['Offline', 'Online', 'Tugas']) ? $request->input('metode') : 'Offline';
+            $matkul = MataKuliah::find($request->mata_kuliah_id);
+            $isUserAsdos = $user && (int)$user->raw_type === 2;
+
+            // Tentukan Dosen Pengampu Utama atau Dosen Pengganti (jangan sampai tertimpa akun Asdos kecuali dipilih sebagai pengganti)
+            $isDosenPengganti = $request->boolean('is_dosen_pengganti');
+            if ($isDosenPengganti && $request->filled('dosen_pengganti_id')) {
+                $dosenId = $request->input('dosen_pengganti_id');
+            } else {
+                $isDosenPengganti = false;
+                $dosenId = $request->input('dosen_id');
+            }
+            if (!$dosenId && $request->input('petugas_id')) {
+                $petugasObj = \App\Models\Dosen::find($request->input('petugas_id'));
+                if ($petugasObj && (int)$petugasObj->raw_type === 1) {
+                    $dosenId = $petugasObj->id;
+                }
+            }
+            if (!$dosenId) {
+                if ($isUserAsdos) {
+                    $dosenId = $matkul ? ($matkul->dosen1_id ?: $matkul->dosen2_id ?: $matkul->dosen3_id) : null;
+                } else {
+                    $dosenId = $user->id;
+                }
+            }
+            if (!$dosenId && $matkul) {
+                $dosenId = $matkul->dosen1_id;
+            }
+
+            // Tentukan Asisten Dosen (asdos_id)
+            $asdosId = $request->input('asdos_id');
+            if (!$asdosId && $isUserAsdos) {
+                $asdosId = $user->id;
+            } elseif (!$asdosId && $request->input('petugas_id')) {
+                $petugasObj = \App\Models\Dosen::find($request->input('petugas_id'));
+                if ($petugasObj && (int)$petugasObj->raw_type === 2) {
+                    $asdosId = $petugasObj->id;
+                }
+            }
+            if ($asdosId && $asdosId == $dosenId) {
+                $asdosId = null;
+            }
+
+            $meetingData = [
+                'kelompok' => $request->kelompok,
+                'dosen_id' => $dosenId,
+                'asdos_id' => $asdosId,
+                'is_dosen_pengganti' => $isDosenPengganti,
+                'tanggal' => $request->tanggal,
+                'materi' => $request->materi,
+                'metode' => $metode,
+                'status' => 'Selesai'
+            ];
+
+            $isExistingPertemuan = (bool) $pertemuan;
+
             if ($pertemuan) {
                 // Update the existing record and update kelompok name to the current one
-                $pertemuan->update([
-                    'kelompok' => $request->kelompok,
-                    'dosen_id' => $user->id,
-                    'tanggal' => $request->tanggal,
-                    'materi' => $request->materi,
-                    'status' => 'Selesai'
-                ]);
+                $pertemuan->update($meetingData);
             } else {
                 // Create a new meeting
-                $pertemuan = PertemuanKuliah::create([
-                    'mata_kuliah_id' => $request->mata_kuliah_id,
-                    'pertemuan_ke' => $request->pertemuan_ke,
-                    'kelompok' => $request->kelompok,
-                    'dosen_id' => $user->id,
-                    'tanggal' => $request->tanggal,
-                    'materi' => $request->materi,
-                    'status' => 'Selesai'
-                ]);
+                $meetingData['mata_kuliah_id'] = $request->mata_kuliah_id;
+                $meetingData['pertemuan_ke'] = $request->pertemuan_ke;
+                $pertemuan = PertemuanKuliah::create($meetingData);
             }
 
             foreach ($request->absensi as $mahasiswa_id => $status) {
@@ -197,7 +365,45 @@ class AbsensiKelasController extends Controller
             }
 
             DB::commit();
-            return redirect()->back()->with('success', 'Absensi ' . $request->kelompok . ' berhasil disimpan!' . ($syncNilai ? ' (Nilai Keaktifan Disinkronkan)' : ''));
+
+            $statusCounts = array_count_values($request->absensi);
+            $mkLabel = $matkul ? (($matkul->code ? $matkul->code . ' - ' : '') . $matkul->name) : ('MK #' . $request->mata_kuliah_id);
+            $logAction = $isExistingPertemuan ? 'update' : 'create';
+            $logPrefix = $isExistingPertemuan ? 'Memperbarui Absensi' : 'Mengisi Absensi';
+            $logDesc = sprintf(
+                '%s %s — %s, Pertemuan Ke-%d (%s, %s) | H:%d S:%d I:%d A:%d',
+                $logPrefix,
+                $mkLabel,
+                $request->kelompok,
+                (int) $request->pertemuan_ke,
+                $metode,
+                date('d/m/Y', strtotime($request->tanggal)),
+                $statusCounts['Hadir'] ?? 0,
+                $statusCounts['Sakit'] ?? 0,
+                $statusCounts['Izin'] ?? 0,
+                $statusCounts['Alpa'] ?? 0
+            );
+            \App\Services\LogAktivitasService::logEntry($logAction, $pertemuan, $logDesc, [
+                'mata_kuliah' => $mkLabel,
+                'kelompok' => $request->kelompok,
+                'pertemuan_ke' => (int) $request->pertemuan_ke,
+                'metode' => $metode,
+                'tanggal' => $request->tanggal,
+                'rekap_status' => [
+                    'Hadir' => $statusCounts['Hadir'] ?? 0,
+                    'Sakit' => $statusCounts['Sakit'] ?? 0,
+                    'Izin' => $statusCounts['Izin'] ?? 0,
+                    'Alpa' => $statusCounts['Alpa'] ?? 0,
+                ],
+                'sync_nilai' => $syncNilai,
+            ]);
+
+            return redirect()->route('dosen.absensi-kelas.show', [
+                'mata_kuliah_id' => $request->mata_kuliah_id,
+                'pertemuan_ke' => $request->pertemuan_ke,
+                'kelompok' => $request->kelompok,
+                'krs_only' => $request->input('krs_only', 0),
+            ])->with('success', 'Absensi ' . $request->kelompok . ' berhasil disimpan!' . ($syncNilai ? ' (Nilai Keaktifan Disinkronkan)' : ''));
 
         } catch (\Exception $e) {
             DB::rollBack();
@@ -206,74 +412,14 @@ class AbsensiKelasController extends Controller
         }
     }
 
-    private function syncToNilai($mkId, $mhsId, $dsnId, $skorKeaktifan) {
-        $nilaiMhs = DB::table('nilai_mahasiswa')->where('mata_kuliah_id', $mkId)->where('mahasiswa_id', $mhsId)->first();
-
-        $gradeData = [
-            'mata_kuliah_id' => $mkId, 'mahasiswa_id' => $mhsId, 'dosen_id' => $dsnId,
-            'quiz' => $skorKeaktifan, 'updated_at' => now()
-        ];
-
-        // Ambil komponen aktif dan bobotnya
-        try {
-            $activeComponents = \App\Models\Akademik\BobotNilaiSetting::getActiveComponents();
-            $weights = \App\Models\Akademik\BobotNilaiSetting::getWeightsArray();
-        } catch (\Exception $e) {
-            // Fallback jika model/table belum siap
-            $activeComponents = collect();
-            $weights = ['tugas' => 20, 'quiz' => 15, 'uts' => 30, 'uas' => 35];
-        }
-
-        // Siapkan nilai saat ini (dari DB atau dari sinkronisasi baru)
-        $currentValues = [
-            'tugas' => $nilaiMhs->tugas ?? null,
-            'quiz' => $skorKeaktifan, // Nilai baru dari sinkron
-            'uts' => $nilaiMhs->uts ?? null,
-            'uas' => $nilaiMhs->uas ?? null,
-        ];
-
-        // Cek apakah semua komponen aktif sudah memiliki nilai (bukan NULL)
-        $allFilled = true;
-        if ($activeComponents->isNotEmpty()) {
-            foreach ($activeComponents as $component) {
-                $key = $component->component_key;
-                if (!isset($currentValues[$key]) || $currentValues[$key] === null) {
-                    $allFilled = false;
-                    break;
-                }
-            }
-        } else {
-            // Fallback lama jika setting tidak ditemukan
-            $allFilled = ($currentValues['tugas'] !== null && $currentValues['uts'] !== null && $currentValues['uas'] !== null);
-        }
-
-        // Hanya hitung nilai_akhir jika SEMUA komponen sudah terisi
-        if ($allFilled) {
-            $nilaiAkhir = 0;
-            if ($activeComponents->isNotEmpty()) {
-                foreach ($activeComponents as $component) {
-                    $key = $component->component_key;
-                    $weight = ($weights[$key] ?? 0) / 100;
-                    $nilaiAkhir += ($currentValues[$key] * $weight);
-                }
-            } else {
-                // Fallback kalkulasi lama
-                $nilaiAkhir = ($currentValues['tugas'] * 0.2) + ($skorKeaktifan * 0.15) + ($currentValues['uts'] * 0.3) + ($currentValues['uas'] * 0.35);
-            }
-
-            $gradeData['nilai_akhir'] = $nilaiAkhir;
-            $gradeData['huruf_nilai'] = $this->getGradeLetterFallback($nilaiAkhir);
-        } else {
-            // Jika belum lengkap, nilai_akhir dan huruf_nilai tetap NULL agar statusnya "Belum Dinilai"
-            $gradeData['nilai_akhir'] = null;
-            $gradeData['huruf_nilai'] = null;
-        }
-
-        DB::table('nilai_mahasiswa')->updateOrInsert(['mata_kuliah_id' => $mkId, 'mahasiswa_id' => $mhsId], array_merge($gradeData, ['created_at' => now()]));
-    }
-    private function getGradeLetterFallback($nilai)
+    private function syncToNilai($mkId, $mhsId, $dsnId, $skorKeaktifan)
     {
-        return \App\Models\NilaiMahasiswa::convertToLetterGrade($nilai);
+        \App\Models\NilaiMahasiswa::syncParticipationScore(
+            (int) $mkId,
+            (int) $mhsId,
+            (int) $dsnId,
+            (float) $skorKeaktifan
+        );
     }
 
     // FUNGSI INI SUDAH DILENGKAPI FILTER KRS YANG SUPER KETAT
@@ -350,7 +496,7 @@ class AbsensiKelasController extends Controller
     public function rekap(Request $request)
     {
         $user = Auth::guard('dosen')->user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $data['menus'] = "Rekap Absensi";
         $data['pages'] = "Rekap Kehadiran Mahasantri";
@@ -359,9 +505,16 @@ class AbsensiKelasController extends Controller
         $mataKuliahId = $request->query('mata_kuliah_id');
         $kelompokPilih = $request->query('kelompok');
 
-        $data['mataKuliahList'] = MataKuliah::where(function($query) use ($user) {
-            $query->where('dosen1_id', $user->id)->orWhere('dosen2_id', $user->id)->orWhere('dosen3_id', $user->id);
-        })->get();
+        $isAsdos = $user && (int)$user->raw_type === 2;
+        $data['isAsdos'] = $isAsdos;
+
+        if ($isAsdos) {
+            $data['mataKuliahList'] = MataKuliah::with(['programStudi'])->orderBy('name', 'asc')->get();
+        } else {
+            $data['mataKuliahList'] = MataKuliah::where(function($query) use ($user) {
+                $query->where('dosen1_id', $user->id)->orWhere('dosen2_id', $user->id)->orWhere('dosen3_id', $user->id);
+            })->get();
+        }
 
         $data['selectedMatkul'] = null;
         $data['groupedMahasiswa'] = collect();
@@ -395,7 +548,8 @@ class AbsensiKelasController extends Controller
 
             $data['kelompokPilih'] = $kelompokPilih;
 
-            $pertemuans = PertemuanKuliah::where('mata_kuliah_id', $mataKuliahId)->get();
+            $pertemuans = PertemuanKuliah::with(['dosen', 'asdos', 'mataKuliah.dosen1'])->where('mata_kuliah_id', $mataKuliahId)->get();
+            $data['pertemuansList'] = $pertemuans;
             $absensiData = [];
             if ($pertemuans->isNotEmpty()) {
                 $absensiData = AbsensiMahasiswa::whereIn('pertemuan_id', $pertemuans->pluck('id'))->get();
@@ -476,7 +630,8 @@ class AbsensiKelasController extends Controller
             return $mhs;
         });
 
-        $pertemuans = PertemuanKuliah::where('mata_kuliah_id', $mataKuliahId)->get();
+        $pertemuans = PertemuanKuliah::with('dosen')->where('mata_kuliah_id', $mataKuliahId)->get();
+            $data['pertemuansList'] = $pertemuans;
         $absensiData = $pertemuans->isNotEmpty() ? AbsensiMahasiswa::whereIn('pertemuan_id', $pertemuans->pluck('id'))->get() : collect();
 
         $rekap = [];
@@ -620,25 +775,7 @@ class AbsensiKelasController extends Controller
 
                     if ($syncNilai) {
                         $persentaseKehadiran = ($totalValidMeetings > 0) ? round(($totalHadir / $totalValidMeetings) * 100, 2) : 100;
-                        $nilaiMhs = DB::table('nilai_mahasiswa')->where('mata_kuliah_id', $mataKuliahId)->where('mahasiswa_id', $mahasiswa->id)->first();
-
-                        $gradeData = ['mata_kuliah_id' => $mataKuliahId, 'mahasiswa_id' => $mahasiswa->id, 'dosen_id' => $user->id, 'quiz' => $persentaseKehadiran, 'updated_at' => now()];
-
-                        if ($nilaiMhs) {
-                            try { $bobot = \App\Models\Akademik\BobotNilaiSetting::getWeightsArray(); }
-                            catch (\Exception $e) { $bobot = ['tugas' => 20, 'quiz' => 15, 'uts' => 30, 'uas' => 35]; }
-
-                            $nilaiAkhir = 0;
-                            if ($nilaiMhs->tugas !== null) $nilaiAkhir += ($nilaiMhs->tugas * (($bobot['tugas'] ?? 20) / 100));
-                            $nilaiAkhir += ($persentaseKehadiran * (($bobot['quiz'] ?? 15) / 100));
-                            if ($nilaiMhs->uts !== null) $nilaiAkhir += ($nilaiMhs->uts * (($bobot['uts'] ?? 30) / 100));
-                            if ($nilaiMhs->uas !== null) $nilaiAkhir += ($nilaiMhs->uas * (($bobot['uas'] ?? 35) / 100));
-
-                            $gradeData['nilai_akhir'] = $nilaiAkhir;
-                            try { $gradeData['huruf_nilai'] = \App\Models\Akademik\GradeScaleSetting::convertToLetterGrade($nilaiAkhir); } catch (\Exception $e) { }
-                        }
-
-                        DB::table('nilai_mahasiswa')->updateOrInsert(['mata_kuliah_id' => $mataKuliahId, 'mahasiswa_id' => $mahasiswa->id], array_merge($gradeData, ['created_at' => now()]));
+                        $this->syncToNilai($mataKuliahId, $mahasiswa->id, $user->id, $persentaseKehadiran);
                     }
                     $successCount++;
                 }

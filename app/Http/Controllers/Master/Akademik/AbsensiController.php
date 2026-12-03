@@ -91,7 +91,7 @@ class AbsensiController extends Controller
     public function rekap(Request $request)
     {
         $user = Auth::user();
-        $data['webs'] = WebSetting::first();
+        $data['webs'] = WebSetting::getSettings();
         $data['spref'] = $user ? $user->prefix : '';
         $user = Auth::user();
         $spref = $user && !empty($user->prefix)
@@ -139,7 +139,10 @@ class AbsensiController extends Controller
             
             $data['kelompokPilih'] = $kelompokPilih;
 
-            $pertemuans = PertemuanKuliah::where('mata_kuliah_id', $mataKuliahId)->get();
+            $pertemuans = PertemuanKuliah::with(['dosen', 'asdos'])
+                ->where('mata_kuliah_id', $mataKuliahId)
+                ->orderBy('pertemuan_ke')
+                ->get();
             $absensiData = [];
             if ($pertemuans->isNotEmpty()) {
                 $absensiData = AbsensiMahasiswa::whereIn('pertemuan_id', $pertemuans->pluck('id'))->get();
@@ -185,15 +188,33 @@ class AbsensiController extends Controller
 
             foreach($rekap as $id => $dataRekap) {
                 $studentGroup = $dataRekap['mhs']->kelompok;
-                $groupPertemuanCount = $pertemuans->where('kelompok', $studentGroup)->count();
+                $cleanStudentGroup = explode(' (', $studentGroup)[0];
+                $mhsBaseKelas = $dataRekap['mhs']->kelas_name ?? '';
+                $groupPertemuanCount = $pertemuans->filter(function($p) use ($studentGroup, $cleanStudentGroup, $mhsBaseKelas) {
+                    $cleanP = explode(' (', $p->kelompok ?? '')[0];
+                    return $p->kelompok == $studentGroup || 
+                           $cleanP == $cleanStudentGroup ||
+                           (!empty($mhsBaseKelas) && $cleanP == $mhsBaseKelas);
+                })->count();
                 $rekap[$id]['persentase'] = ($groupPertemuanCount > 0) 
                     ? round(($dataRekap['total_hadir'] / $groupPertemuanCount) * 100, 0)
                     : 100;
             }
 
-            $data['rekapDataByKelas'] = collect($rekap)->groupBy(function($item) {
+            $rekapByKelas = collect($rekap)->groupBy(function($item) {
                 return $item['mhs']->kelompok;
             });
+            $data['rekapDataByKelas'] = $rekapByKelas;
+
+            $pertemuansByKelas = [];
+            foreach ($rekapByKelas as $kelasKey => $items) {
+                $cleanStudentGroup = explode(' (', $kelasKey)[0];
+                $pertemuansByKelas[$kelasKey] = $pertemuans->filter(function ($p) use ($kelasKey, $cleanStudentGroup) {
+                    $cleanP = explode(' (', $p->kelompok ?? '')[0];
+                    return $p->kelompok == $kelasKey || (!empty($cleanStudentGroup) && $cleanP == $cleanStudentGroup);
+                })->values();
+            }
+            $data['pertemuansByKelas'] = $pertemuansByKelas;
         }
 
         // Tampilkan view Admin
@@ -254,7 +275,14 @@ class AbsensiController extends Controller
 
         foreach($rekap as $id => $dataRekap) {
             $studentGroup = $dataRekap['mhs']->kelompok;
-            $groupPertemuanCount = $pertemuans->where('kelompok', $studentGroup)->count();
+            $cleanStudentGroup = explode(' (', $studentGroup)[0];
+            $mhsBaseKelas = $dataRekap['mhs']->kelas_name ?? '';
+            $groupPertemuanCount = $pertemuans->filter(function($p) use ($studentGroup, $cleanStudentGroup, $mhsBaseKelas) {
+                $cleanP = explode(' (', $p->kelompok ?? '')[0];
+                return $p->kelompok == $studentGroup || 
+                       $cleanP == $cleanStudentGroup ||
+                       (!empty($mhsBaseKelas) && $cleanP == $mhsBaseKelas);
+            })->count();
             $rekap[$id]['persentase'] = ($groupPertemuanCount > 0) 
                 ? round(($dataRekap['total_hadir'] / $groupPertemuanCount) * 100, 0)
                 : 100;
@@ -356,25 +384,12 @@ class AbsensiController extends Controller
 
                     if ($syncNilai) {
                         $persentaseKehadiran = ($totalValidMeetings > 0) ? round(($totalHadir / $totalValidMeetings) * 100, 2) : 100;
-                        $nilaiMhs = DB::table('nilai_mahasiswa')->where('mata_kuliah_id', $mataKuliahId)->where('mahasiswa_id', $mahasiswa->id)->first();
-
-                        $gradeData = ['mata_kuliah_id' => $mataKuliahId, 'mahasiswa_id' => $mahasiswa->id, 'dosen_id' => $dosenPenanggungJawab, 'quiz' => $persentaseKehadiran, 'updated_at' => now()];
-
-                        if ($nilaiMhs) {
-                            try { $bobot = \App\Models\Akademik\BobotNilaiSetting::getWeightsArray(); } 
-                            catch (\Exception $e) { $bobot = ['tugas' => 20, 'quiz' => 15, 'uts' => 30, 'uas' => 35]; }
-                            
-                            $nilaiAkhir = 0;
-                            if ($nilaiMhs->tugas !== null) $nilaiAkhir += ($nilaiMhs->tugas * (($bobot['tugas'] ?? 20) / 100));
-                            $nilaiAkhir += ($persentaseKehadiran * (($bobot['quiz'] ?? 15) / 100)); 
-                            if ($nilaiMhs->uts !== null) $nilaiAkhir += ($nilaiMhs->uts * (($bobot['uts'] ?? 30) / 100));
-                            if ($nilaiMhs->uas !== null) $nilaiAkhir += ($nilaiMhs->uas * (($bobot['uas'] ?? 35) / 100));
-
-                            $gradeData['nilai_akhir'] = $nilaiAkhir;
-                            try { $gradeData['huruf_nilai'] = \App\Models\Akademik\GradeScaleSetting::convertToLetterGrade($nilaiAkhir); } catch (\Exception $e) { }
-                        }
-
-                        DB::table('nilai_mahasiswa')->updateOrInsert(['mata_kuliah_id' => $mataKuliahId, 'mahasiswa_id' => $mahasiswa->id], array_merge($gradeData, ['created_at' => now()]));
+                        \App\Models\NilaiMahasiswa::syncParticipationScore(
+                            (int) $mataKuliahId,
+                            (int) $mahasiswa->id,
+                            (int) $dosenPenanggungJawab,
+                            (float) $persentaseKehadiran
+                        );
                     }
                     $successCount++;
                 }
@@ -484,6 +499,33 @@ class AbsensiController extends Controller
         $namaFile = 'Absensi_Semester_' . $semester . '_' . $safeKelas . '.xlsx';
 
         return \Maatwebsite\Excel\Facades\Excel::download(new \App\Exports\MasterSemesterExport($allRekapByMatkul, $kelasName, $semester), $namaFile);
+    }
+
+    public function deletePertemuan(Request $request, $id)
+    {
+        try {
+            $info = PertemuanKuliah::cancelSessionAndSyncGrades((int) $id);
+            $msg = "Sesi Pertemuan ke-{$info['pertemuan_ke']} ({$info['mata_kuliah']} - {$info['kelompok']}) berhasil dibatalkan.";
+
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => $msg,
+                    'data' => $info,
+                ]);
+            }
+
+            return redirect()->back()->with('success', $msg);
+        } catch (\Throwable $e) {
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Gagal membatalkan sesi: ' . $e->getMessage(),
+                ], 500);
+            }
+
+            return redirect()->back()->with('error', 'Gagal membatalkan sesi: ' . $e->getMessage());
+        }
     }
 
 }
